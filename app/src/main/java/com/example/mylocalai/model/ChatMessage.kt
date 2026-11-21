@@ -17,7 +17,13 @@ data class ChatMessage(
     val toolResults: List<ToolResultDto> = emptyList(),
     val isThinkingExpanded: Boolean = false,
     val isActionExpanded: Boolean = true,
-    val isStreaming: Boolean = false
+    val isStreaming: Boolean = false,
+    val jobStatus: String? = null,
+    val elapsedSeconds: Long? = null,
+    val isJobFailure: Boolean = false,
+    val latestEvent: String? = null,
+    val delegatedTaskId: String? = null,
+    val delegatedSummary: String? = null
 )
 
 data class StreamChunk(

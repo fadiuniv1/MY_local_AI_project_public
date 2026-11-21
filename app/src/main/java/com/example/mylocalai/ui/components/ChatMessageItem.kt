@@ -39,6 +39,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mylocalai.model.ChatMessage
@@ -71,15 +73,16 @@ fun ChatMessageItem(
     onFileClick: (String) -> Unit = {},
     onRetryClick: () -> Unit = {},
     onDiagnoseClick: (String) -> Unit = {},
+    onCopyClick: (String) -> Unit = {},
+    onRegenerateClick: () -> Unit = {},
+    onEditClick: (String) -> Unit = {},
+    onOpenTask: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val isUser = message.role == "user"
-    val hasError = message.content.contains("[Error") ||
-        message.content.contains("[Connection Error") ||
-        Regex("(?i)\\b(failed|failure|error)\\b").containsMatchIn(message.content) ||
-        Regex("(?i)stderr:\\s*\\S").containsMatchIn(message.actionSummary) ||
-        Regex("(?i)exit_code:\\s*[1-9]\\d*").containsMatchIn(message.actionSummary) ||
-        message.toolResults.any { it.timed_out == true || (it.exit_code != null && it.exit_code != 0) }
+    // Only real job/HTTP failures set this flag — ordinary prose containing "error"
+    // must not turn into a retry/diagnose prompt.
+    val hasError = message.isJobFailure
 
     Box(
         modifier = modifier
@@ -132,6 +135,10 @@ fun ChatMessageItem(
                             color = Color.White
                         )
                     }
+                    TextButton(
+                        onClick = { onEditClick(message.content) },
+                        modifier = Modifier.padding(top = 2.dp)
+                    ) { Text("Edit", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f)) }
                 } else {
                     if (message.content.isNotBlank()) {
                         MarkdownCodeMessageView(
@@ -141,20 +148,47 @@ fun ChatMessageItem(
                             terminalTheme = terminalTheme
                         )
 
+                        if (message.isStreaming && message.jobStatus != null) {
+                            Text(
+                                text = buildString {
+                                    append(if (message.jobStatus.equals("queued", true)) "Waiting…" else "Working…")
+                                    message.elapsedSeconds?.let { append(" · ").append(it).append("s") }
+                                    message.latestEvent?.takeIf(String::isNotBlank)?.let { append("\n").append(it) }
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF89DCEB),
+                                modifier = Modifier.padding(vertical = 6.dp)
+                            )
+                        }
+
+                        if (!message.isStreaming && !hasError) {
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AssistChip(onClick = { onCopyClick(message.content) }, label = { Text("⧉ Copy") })
+                                AssistChip(onClick = onRegenerateClick, label = { Text("↻ Regenerate") })
+                            }
+                        }
+
                         // 4. Retry Chip on Error
                         if (hasError && !message.isStreaming) {
+                            val isTimeout = message.content.contains("[Request Timed Out]", ignoreCase = true)
                             Spacer(modifier = Modifier.size(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AssistChip(
                                     onClick = onRetryClick,
-                                    label = { Text("🔄 Edit & Retry", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)) },
+                                    label = {
+                                        Text(
+                                            text = if (isTimeout) "⚠️ Restore Prompt (Caution)" else "🔄 Edit & Retry",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                                        )
+                                    },
                                     colors = AssistChipDefaults.assistChipColors(
                                         containerColor = MaterialTheme.colorScheme.errorContainer,
                                         labelColor = MaterialTheme.colorScheme.onErrorContainer
                                     ),
                                     border = null
                                 )
-                                if (!message.content.contains("[Connection Error]", ignoreCase = true)) {
+                                if (!message.content.contains("[Connection Error]", ignoreCase = true) && !isTimeout) {
                                     AssistChip(
                                         onClick = { onDiagnoseClick(message.id) },
                                         label = { Text("🩺 Ask AI to Diagnose") },
@@ -193,6 +227,27 @@ fun ChatMessageItem(
                             AssistChip(onClick = onRetryClick, label = { Text("Restore last prompt") })
                         }
                     }
+                }
+
+                if (!isUser && message.delegatedTaskId != null) {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenTask(message.delegatedTaskId.orEmpty()) },
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Text("Delegated software task", style = MaterialTheme.typography.labelMedium)
+                            Text(
+                                message.delegatedSummary ?: message.delegatedTaskId.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text("Tap to open", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    Spacer(modifier = Modifier.size(6.dp))
                 }
 
                 if (!isUser && message.toolResults.isNotEmpty()) {

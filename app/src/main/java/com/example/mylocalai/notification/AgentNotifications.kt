@@ -19,17 +19,33 @@ object AgentNotifications {
     private const val CHANNEL_ID = "agent_replies"
     private const val TASK_CHANNEL_ID = "software_task_progress"
 
-    fun notifyReply(context: Context, sessionId: String, prompt: String, answer: String) {
+    /** Called once from Application.onCreate — never create channels per notification. */
+    fun createChannels(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, "Agent replies", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Alerts when a remote AI response arrives while the app is in the background"
+            }
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(TASK_CHANNEL_ID, "Software task progress", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Progress updates for persistent Agent Bridge software tasks"
+            }
+        )
+    }
+
+    fun notifyReply(
+        context: Context,
+        sessionId: String,
+        prompt: String,
+        answer: String,
+        requestId: String? = null,
+        baseUrl: String? = null,
+    ) {
         try {
             val notificationId = (System.currentTimeMillis() and 0x7fffffff).toInt()
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                manager.createNotificationChannel(
-                    NotificationChannel(CHANNEL_ID, "Agent replies", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                        description = "Alerts when a remote AI response arrives while the app is in the background"
-                    }
-                )
-            }
             val intent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 putExtra("notification_session_id", sessionId)
@@ -40,7 +56,7 @@ object AgentNotifications {
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            val builder = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.stat_notify_chat)
                 .setContentTitle("Your Ubuntu request is finished")
                 .setContentText(answer.trim().replace('\n', ' ').take(150).ifBlank { "Your request has finished." })
@@ -52,7 +68,20 @@ object AgentNotifications {
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-                .build()
+            if (!requestId.isNullOrBlank() && !baseUrl.isNullOrBlank()) {
+                val stopIntent = Intent(context, ChatJobActionReceiver::class.java).apply {
+                    putExtra("chat_job_id", requestId)
+                    putExtra("chat_job_base_url", baseUrl)
+                }
+                val stopPending = PendingIntent.getBroadcast(
+                    context,
+                    notificationId,
+                    stopIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                builder.addAction(android.R.drawable.ic_delete, "Stop", stopPending)
+            }
+            val notification = builder.build()
             manager.notify(notificationId, notification)
         } catch (error: SecurityException) {
             Log.w("AgentNotifications", "Notification permission is unavailable", error)
@@ -72,13 +101,6 @@ object AgentNotifications {
     ) {
         try {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                manager.createNotificationChannel(
-                    NotificationChannel(TASK_CHANNEL_ID, "Software task progress", NotificationManager.IMPORTANCE_LOW).apply {
-                        description = "Progress updates for persistent Agent Bridge software tasks"
-                    }
-                )
-            }
             val intent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 putExtra("software_task_id", taskId)

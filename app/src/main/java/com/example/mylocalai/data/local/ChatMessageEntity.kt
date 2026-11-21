@@ -27,4 +27,10 @@ data class ChatMessageEntity(
     val actionSummary: String,
     @ColumnInfo(defaultValue = "'[]'") val toolResultsJson: String = "[]",
     val createdAt: Long,
+    @ColumnInfo(defaultValue = "NULL") val jobStatus: String? = null,
+    @ColumnInfo(defaultValue = "NULL") val elapsedSeconds: Long? = null,
+    @ColumnInfo(defaultValue = "0") val isJobFailure: Boolean = false,
+    @ColumnInfo(defaultValue = "NULL") val latestEvent: String? = null,
+    @ColumnInfo(defaultValue = "NULL") val delegatedTaskId: String? = null,
+    @ColumnInfo(defaultValue = "NULL") val delegatedSummary: String? = null,
 )

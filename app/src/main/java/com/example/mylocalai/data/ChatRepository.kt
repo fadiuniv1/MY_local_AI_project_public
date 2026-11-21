@@ -6,9 +6,15 @@ import com.example.mylocalai.data.local.ChatSessionSummary
 import com.example.mylocalai.model.ChatMessage
 import com.example.mylocalai.model.ChatRequest
 import com.example.mylocalai.model.ConnectionMode
+import com.example.mylocalai.model.AsyncChatJobCreated
+import com.example.mylocalai.model.AsyncChatJobStatus
+import com.example.mylocalai.model.AsyncChatJobEventsPage
+import com.example.mylocalai.model.AsyncChatJobEvent
 import com.example.mylocalai.model.StreamChunk
 import com.example.mylocalai.model.SystemStats
 import com.example.mylocalai.model.RemoteFileEntry
+import com.example.mylocalai.model.RemoteFileListing
+import com.example.mylocalai.model.FileTransferRequest
 import com.example.mylocalai.model.RemoteFileDownload
 import com.example.mylocalai.model.CommandRequest
 import com.example.mylocalai.model.CommandResponse
@@ -24,6 +30,7 @@ import com.example.mylocalai.model.AgentNotesResponse
 import com.example.mylocalai.model.AgentNoteRequest
 import com.example.mylocalai.model.SoftwareTaskRequest
 import com.example.mylocalai.model.SoftwareTaskResumeRequest
+import com.example.mylocalai.model.SessionResetResponse
 import com.example.mylocalai.data.remote.RetrofitClient
 import com.example.mylocalai.data.remote.JobResponseParser
 import kotlinx.coroutines.Dispatchers
@@ -68,10 +75,83 @@ class ChatRepository(context: Context) {
     suspend fun renameSession(sessionId: String, title: String) = localHistory.renameSession(sessionId, title)
     suspend fun saveMessage(sessionId: String, message: ChatMessage) = localHistory.saveMessage(sessionId, message)
     suspend fun deleteSession(sessionId: String) = localHistory.deleteSession(sessionId)
+    suspend fun clearMessagesForSession(sessionId: String) = localHistory.clearMessagesForSession(sessionId)
+    suspend fun clearMessagesForSessions(sessionIds: List<String>) = localHistory.clearMessagesForSessions(sessionIds)
+    suspend fun resetServerSession(baseUrl: String, sessionId: String): SessionResetResponse =
+        service(baseUrl).resetSession(sessionId)
 
     private fun service(baseUrl: String) = RetrofitClient.createApiService(baseUrl)
 
     suspend fun requestAgentChat(baseUrl: String, request: ChatRequest, idempotencyKey: String) = service(baseUrl).chat(idempotencyKey, request)
+    suspend fun createAgentChatJob(baseUrl: String, request: ChatRequest, idempotencyKey: String): AsyncChatJobCreated =
+        service(baseUrl).createAgentChatJob(idempotencyKey, request)
+    suspend fun getAgentChatJob(baseUrl: String, requestId: String): AsyncChatJobStatus =
+        service(baseUrl).getAgentChatJob(requestId)
+    suspend fun getAgentChatJobEvents(baseUrl: String, requestId: String, afterId: Long): AsyncChatJobEventsPage =
+        service(baseUrl).getAgentChatJobEvents(requestId, afterId)
+    suspend fun streamAgentChatJobEvents(
+        baseUrl: String,
+        requestId: String,
+        afterId: Long = 0,
+        onEvent: (AsyncChatJobEvent) -> Unit,
+        onTerminalStatus: (String) -> Unit,
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val cleanUrl = baseUrl.trim().removeSuffix("/")
+        val request = Request.Builder()
+            .url("$cleanUrl/api/chat/jobs/$requestId/events/stream?after_id=$afterId")
+            .get()
+            .build()
+        try {
+            sseClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use
+                val body = response.body ?: return@use
+                val source = body.source()
+                var eventType = ""
+                var terminalSeen = false
+                val dataLines = mutableListOf<String>()
+
+                fun dispatch() {
+                    val data = dataLines.joinToString("\n").trim()
+                    dataLines.clear()
+                    if (data.isBlank()) return
+                    if (eventType == "status") {
+                        // The job is finished: stop the stream.
+                        terminalSeen = true
+                        val status = runCatching {
+                            JSONObject(data).optString("status").takeIf { it.isNotBlank() }
+                        }.getOrNull()
+                        onTerminalStatus(status ?: "running")
+                        return
+                    }
+                    val parsed = runCatching { JSONObject(data) }.getOrNull()
+                    val event = parsed?.let { json ->
+                        AsyncChatJobEvent(
+                            event_id = json.optLong("event_id", 0),
+                            event_type = json.optString("event_type", eventType).ifBlank { eventType },
+                            message = json.optString("message", ""),
+                            created_at = json.optString("created_at", ""),
+                        )
+                    }
+                    if (event != null) onEvent(event)
+                }
+
+                while (!terminalSeen && !source.exhausted()) {
+                    val line = source.readUtf8Line() ?: break
+                    when {
+                        line.isEmpty() -> dispatch()
+                        line.startsWith("event:") -> eventType = line.removePrefix("event:").trim()
+                        line.startsWith("data:") -> dataLines.add(line.removePrefix("data:").trim())
+                    }
+                }
+                if (!terminalSeen) dispatch()
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+    suspend fun cancelAgentChatJob(baseUrl: String, requestId: String): String =
+        service(baseUrl).cancelAgentChatJob(requestId).use { it.string() }
     suspend fun runCommand(baseUrl: String, request: CommandRequest): CommandResponse = service(baseUrl).runCommand(request)
     suspend fun startJob(baseUrl: String, request: CommandRequest): JobDto =
         service(baseUrl).startJob(request).job ?: throw java.io.IOException("The bridge did not return a job record.")
@@ -111,31 +191,58 @@ class ChatRepository(context: Context) {
     suspend fun deleteSoftwareTaskWorktree(baseUrl: String, taskId: String): String =
         service(baseUrl).deleteSoftwareTaskWorktree(taskId, confirm = true).use { it.string() }
 
-    suspend fun listRemoteFiles(baseUrl: String, path: String): Result<List<RemoteFileEntry>> = withContext(Dispatchers.IO) {
+    suspend fun listRemoteFiles(baseUrl: String, path: String, asRoot: Boolean = false): Result<RemoteFileListing> = withContext(Dispatchers.IO) {
         runCatching {
-            // The bridge does not expose a directory-list route. Use its supported command
-            // endpoint and GNU find, with the path shell-quoted to avoid interpreting user input.
-            val shellPath = when {
-                path == "~" -> "\"\$HOME\""
-                path.startsWith("~/") -> "\"\$HOME\"/${shellQuote(path.removePrefix("~/"))}"
-                else -> shellQuote(path)
+            // The bridge exposes GET /api/files for whole-filesystem browsing.
+            val raw = service(baseUrl).listFiles(path, limit = 500, asRoot = asRoot).use { it.string() }
+            val root = runCatching { JSONObject(raw) }.getOrNull()
+                ?: throw java.io.IOException("The server returned an invalid directory listing.")
+            val detail = listOf("detail", "message", "error").firstNotNullOfOrNull { key ->
+                root.optString(key).takeIf { it.isNotBlank() && it != "null" }
             }
-            val request = CommandRequest(
-                command = "find -- $shellPath -mindepth 1 -maxdepth 1 -printf '%f\\t%y\\t%p\\n'",
-                timeout_seconds = 30,
+            if (!detail.isNullOrBlank()) throw java.io.IOException(detail)
+            val array = root.optJSONArray("entries") ?: org.json.JSONArray()
+            val entries = buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val name = item.optString("name").takeIf(String::isNotBlank) ?: continue
+                    val entryPath = item.optString("path").takeIf(String::isNotBlank)
+                        ?: "$path/$name".replace("//", "/")
+                    val kind = item.optString("kind")
+                    val isDirectory = kind.equals("dir", true) || item.optBoolean("is_dir") ||
+                        kind.equals("directory", true)
+                    add(
+                        RemoteFileEntry(
+                            name = name,
+                            path = entryPath,
+                            isDirectory = isDirectory,
+                            isSymlink = item.optBoolean("is_symlink"),
+                            size = item.optLong("size", -1).takeIf { it >= 0 },
+                            modified = item.optString("modified").takeIf(String::isNotBlank),
+                        )
+                    )
+                }
+            }
+            RemoteFileListing(
+                entries = entries,
+                truncated = root.optBoolean("truncated"),
+                elevated = root.optBoolean("elevated"),
             )
-            val response = service(baseUrl).runCommand(request)
-            val commandResult = response.result
-            if (!response.error.isNullOrBlank() || (commandResult?.exit_code != null && commandResult.exit_code != 0)) {
-                throw java.io.IOException(response.error ?: commandResult?.stderr?.takeIf { it.isNotBlank() }
-                    ?: response.message?.content ?: "Could not list this remote directory.")
-            }
-            val displayBase = path.trimEnd('/')
-            commandResult?.stdout.orEmpty().lineSequence().mapNotNull { line ->
-                val fields = line.split('\t', limit = 3)
-                if (fields.size < 3 || fields[0].isBlank()) null
-                else RemoteFileEntry(fields[0], "$displayBase/${fields[0]}", fields[1] == "d")
-            }.sortedWith(compareByDescending<RemoteFileEntry> { it.isDirectory }.thenBy { it.name.lowercase() }).toList()
+        }
+    }
+
+    suspend fun transferRemoteFile(
+        baseUrl: String,
+        source: String,
+        destination: String,
+        operation: String,
+        asRoot: Boolean = false,
+        confirm: Boolean = true,
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            service(baseUrl).transferFile(
+                FileTransferRequest(source, destination, operation, asRoot, confirm)
+            ).use { it.string() }
         }
     }
 
@@ -153,7 +260,7 @@ class ChatRepository(context: Context) {
         val service = RetrofitClient.createApiService(baseUrl)
         val call = service.streamChat(request)
         val readerJob = launch(Dispatchers.IO) {
-            try {
+            try {   
                 val response = call.execute()
                 if (response.code() == 404) {
                     response.raw().close()
@@ -266,6 +373,14 @@ class ChatRepository(context: Context) {
         .retryOnConnectionFailure(false)
         .build()
 
+    // SSE needs fast failure detection so the app can reconnect with backoff.
+    private val sseClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(90, TimeUnit.SECONDS)
+        .writeTimeout(20, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .build()
+
     suspend fun fetchModels(baseUrl: String, refresh: Boolean = false): Result<List<String>> = withContext(Dispatchers.IO) {
         val cleanUrl = baseUrl.trim().removeSuffix("/")
         val request = Request.Builder()
@@ -288,11 +403,13 @@ class ChatRepository(context: Context) {
 
                 for (i in 0 until modelsArray.length()) {
                     val modelObj = modelsArray.optJSONObject(i)
-                    if (modelObj != null) {
-                        val name = modelObj.optString("name", "")
-                        if (name.isNotBlank()) {
-                            modelNames.add(name)
-                        }
+                    val name = if (modelObj != null) {
+                        modelObj.optString("name", "").ifBlank { modelObj.optString("model", "") }
+                    } else {
+                        modelsArray.optString(i, "")
+                    }
+                    if (name.isNotBlank() && name !in modelNames) {
+                        modelNames.add(name)
                     }
                 }
 
@@ -312,6 +429,9 @@ class ChatRepository(context: Context) {
         fileName: String,
         fileBytes: ByteArray,
         mimeType: String,
+        destination: String = "workspace",
+        asRoot: Boolean = false,
+        confirm: Boolean = false,
         onProgress: (sentBytes: Long, totalBytes: Long) -> Unit = { _, _ -> }
     ): Result<String> = withContext(Dispatchers.IO) {
         val cleanUrl = baseUrl.trim().removeSuffix("/")
@@ -324,11 +444,11 @@ class ChatRepository(context: Context) {
                 fileName,
                 ProgressRequestBody(fileBytes, mediaType, onProgress)
             )
-            .addFormDataPart("destination", "workspace")
+            .addFormDataPart("destination", destination)
             .build()
 
         val request = Request.Builder()
-            .url("$cleanUrl/api/upload")
+            .url("$cleanUrl/api/upload?destination=${URLEncoder.encode(destination, "UTF-8")}&as_root=$asRoot&confirm=$confirm")
             .post(requestBody)
             .build()
 
@@ -381,10 +501,10 @@ class ChatRepository(context: Context) {
         }
     }
 
-    suspend fun fetchServerLogs(baseUrl: String): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun fetchServerLogs(baseUrl: String, lines: Int = 200): Result<String> = withContext(Dispatchers.IO) {
         val cleanUrl = baseUrl.trim().removeSuffix("/")
         val request = Request.Builder()
-            .url("$cleanUrl/api/logs?lines=200")
+            .url("$cleanUrl/api/logs?lines=$lines")
             .get()
             .build()
 
@@ -458,6 +578,47 @@ class ChatRepository(context: Context) {
         }
     }
 
+    suspend fun downloadFileBytes(
+        baseUrl: String,
+        filePath: String,
+        asRoot: Boolean = false,
+        onProgress: (receivedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> }
+    ): Result<ByteArray> = withContext(Dispatchers.IO) {
+        val cleanUrl = baseUrl.trim().removeSuffix("/")
+        val encodedPath = URLEncoder.encode(filePath, "UTF-8")
+        val request = Request.Builder()
+            .url("$cleanUrl/api/download?path=$encodedPath&as_root=$asRoot")
+            .get()
+            .build()
+
+        try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    val errBody = response.body?.string() ?: ""
+                    return@withContext Result.failure(Exception("Download Error ${response.code}: $errBody"))
+                }
+                val body = response.body ?: return@withContext Result.failure(Exception("The download response was empty."))
+                val contentLength = body.contentLength()
+                val bytes = body.byteStream().use { input ->
+                    val output = ByteArrayOutputStream()
+                    val chunk = ByteArray(16 * 1024)
+                    var totalBytes = 0L
+                    while (true) {
+                        val read = input.read(chunk)
+                        if (read < 0) break
+                        totalBytes += read
+                        output.write(chunk, 0, read)
+                        onProgress(totalBytes, contentLength)
+                    }
+                    output.toByteArray()
+                }
+                Result.success(bytes)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     private fun extensionMimeType(extension: String): String = when (extension) {
         "png" -> "image/png"
         "jpg", "jpeg" -> "image/jpeg"
@@ -495,11 +656,11 @@ class ChatRepository(context: Context) {
         }
     }
 
-    suspend fun deleteFile(baseUrl: String, filePath: String): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun deleteFile(baseUrl: String, filePath: String, asRoot: Boolean = false): Result<String> = withContext(Dispatchers.IO) {
         val cleanUrl = baseUrl.trim().removeSuffix("/")
         val encodedPath = URLEncoder.encode(filePath, "UTF-8")
         val request = Request.Builder()
-            .url("$cleanUrl/api/file?path=$encodedPath")
+            .url("$cleanUrl/api/file?path=$encodedPath&as_root=$asRoot")
             .delete()
             .build()
 

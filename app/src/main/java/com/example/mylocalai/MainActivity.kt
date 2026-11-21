@@ -15,8 +15,19 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +37,15 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.example.mylocalai.model.ConnectionMode
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -37,6 +57,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SwipeToDismissBox
@@ -65,6 +87,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mylocalai.ui.ChatViewModel
 import com.example.mylocalai.ui.components.BottomInputBar
+import com.example.mylocalai.ui.components.defaultMacroShortcuts
 import com.example.mylocalai.ui.components.ChatMessageItem
 import com.example.mylocalai.ui.components.FileViewerDialog
 import com.example.mylocalai.ui.components.ServerLogsDialog
@@ -121,23 +144,24 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     var pendingCommand by remember { mutableStateOf<String?>(null) }
     var pendingNotificationAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var pendingTaskDiffExport by remember { mutableStateOf<SoftwareTaskDiff?>(null) }
+    var showUbuntuMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         val activity = context as? MainActivity
         val notificationSessionId = activity?.intent?.getStringExtra("notification_session_id")
         if (!notificationSessionId.isNullOrBlank()) {
             viewModel.switchSession(notificationSessionId)
-            activity?.intent?.removeExtra("notification_session_id")
+            activity.intent?.removeExtra("notification_session_id")
         }
         if (activity?.intent?.getStringExtra("completed_job_id") != null) {
             viewModel.openJobs()
-            activity?.intent?.removeExtra("completed_job_id")
+            activity.intent?.removeExtra("completed_job_id")
         }
         val softwareTaskId = activity?.intent?.getStringExtra("software_task_id")
         if (!softwareTaskId.isNullOrBlank()) {
             viewModel.openSoftwareTasks()
             viewModel.selectSoftwareTask(softwareTaskId)
-            activity?.intent?.removeExtra("software_task_id")
+            activity.intent?.removeExtra("software_task_id")
         }
     }
 
@@ -181,6 +205,9 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri -> uri?.let { viewModel.addChatImage(it, context) } }
+    val remoteUploadLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri -> uri?.let { viewModel.uploadToRemoteFolder(it, context) } }
     val speechLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -252,39 +279,11 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                     ) { Text("＋ New Chat") }
                     TextButton(
                         onClick = {
-                            viewModel.openRemoteFiles()
+                            showUbuntuMenu = true
                             coroutineScope.launch { drawerState.close() }
                         },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-                    ) { Text("Browse remote files") }
-                    TextButton(
-                        onClick = {
-                            viewModel.openBridgeTools()
-                            coroutineScope.launch { drawerState.close() }
-                        },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-                    ) { Text("Ubuntu Bridge Tools") }
-                    TextButton(
-                        onClick = {
-                            withCompletionNotifications { viewModel.openJobs() }
-                            coroutineScope.launch { drawerState.close() }
-                        },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-                    ) { Text("Background jobs") }
-                    TextButton(
-                        onClick = {
-                            viewModel.openAuditHistory()
-                            coroutineScope.launch { drawerState.close() }
-                        },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-                    ) { Text("Local action history") }
-                    TextButton(
-                        onClick = {
-                            viewModel.openAgentNotes()
-                            coroutineScope.launch { drawerState.close() }
-                        },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-                    ) { Text("Sync with server agent") }
+                    ) { Text("🖥️ Ubuntu PC · files, tools, jobs, health") }
                     OutlinedTextField(
                         value = uiState.sessionSearchQuery,
                         onValueChange = viewModel::updateSessionSearch,
@@ -350,15 +349,16 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 onModeToggle = { viewModel.setConnectionMode(it) },
                 onModelSelected = { viewModel.selectModel(it) },
                 onNewChatClick = {
-                    viewModel.clearHistory()
-                    Toast.makeText(context, "Conversation context reset", Toast.LENGTH_SHORT).show()
+                    viewModel.createNewSession()
                 },
                 onStatsClick = { viewModel.openSystemStats() },
                 onLogsClick = { viewModel.openServerLogs() },
                 onSettingsClick = { viewModel.openSettings() },
                 onRetryConnection = { viewModel.refreshServerCapabilities() },
                 onRefreshModels = { viewModel.refreshServerCapabilities() },
-                onNavigationClick = { coroutineScope.launch { drawerState.open() } }
+                onNavigationClick = { coroutineScope.launch { drawerState.open() } },
+                onClearConversationClick = { viewModel.requestClearCurrentConversation() },
+                onClearAllChatsClick = { viewModel.requestClearAllChats() }
             )
         },
         bottomBar = {
@@ -404,41 +404,86 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                items(
-                    items = uiState.messages,
-                    key = { message -> message.id }
-                ) { message ->
-                    ChatMessageItem(
-                        message = message,
-                        onCopyCode = handleCopyCode,
-                        onRunCode = { submitPrompt(it) },
-                        onResendPrompt = { viewModel.updateInputText(it) },
-                        terminalTheme = uiState.terminalTheme,
-                        onToggleThinking = { messageId ->
-                            viewModel.toggleThinkingExpanded(messageId)
+            val health = uiState.serverHealthMetrics
+            val lowMemory = health?.availableMemoryBytes?.let { it < 1_073_741_824L } == true
+            val stuck = (health?.staleTaskHeartbeats ?: 0) > 0
+            if (lowMemory || stuck) {
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { viewModel.openSystemStats() }
+                ) {
+                    Text(
+                        text = buildString {
+                            append("⚠ ")
+                            if (lowMemory) append("Low RAM on Ubuntu PC")
+                            if (lowMemory && stuck) append(" · ")
+                            if (stuck) append("Stuck worker detected")
+                            append(" · tap for details")
                         },
-                        onToggleAction = { messageId ->
-                            viewModel.toggleActionExpanded(messageId)
-                        },
-                        onFileClick = { filePath ->
-                            viewModel.openFileViewer(filePath)
-                        },
-                        onRetryClick = {
-                            viewModel.retryLastMessage()
-                        },
-                        onDiagnoseClick = viewModel::askAgentToDiagnose
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                     )
                 }
             }
+            Box(modifier = Modifier.fillMaxSize().weight(1f)) {
+            if (uiState.messages.isEmpty()) {
+                ChatEmptyState(
+                    connectionMode = uiState.connectionMode,
+                    isConnected = uiState.isConnected,
+                    onSuggestionClick = { prompt ->
+                        viewModel.updateInputText(prompt)
+                    },
+                    onOpenFilesClick = { viewModel.openRemoteFiles() },
+                    onOpenStatsClick = { viewModel.openSystemStats() }
+                )
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(
+                        items = uiState.messages,
+                        key = { message -> message.id }
+                    ) { message ->
+                        ChatMessageItem(
+                            message = message,
+                            onCopyCode = handleCopyCode,
+                            onRunCode = { submitPrompt(it) },
+                            onResendPrompt = { viewModel.updateInputText(it) },
+                            terminalTheme = uiState.terminalTheme,
+                            onToggleThinking = { messageId ->
+                                viewModel.toggleThinkingExpanded(messageId)
+                            },
+                            onToggleAction = { messageId ->
+                                viewModel.toggleActionExpanded(messageId)
+                            },
+                            onFileClick = { filePath ->
+                                viewModel.openFileViewer(filePath)
+                            },
+                            onRetryClick = {
+                                viewModel.retryLastMessage()
+                            },
+                            onDiagnoseClick = viewModel::askAgentToDiagnose,
+                            onCopyClick = { handleCopyCode(it) },
+                            onRegenerateClick = { viewModel.regenerateLastAssistant() },
+                            onEditClick = { viewModel.updateInputText(it) },
+                            onOpenTask = { taskId ->
+                                viewModel.openSoftwareTasks()
+                                viewModel.selectSoftwareTask(taskId)
+                            }
+                        )
+                    }
+                }
+            }
+        }
         }
     }
     }
@@ -452,6 +497,10 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             currentSystemPrompt = uiState.systemPrompt,
             currentModel = uiState.selectedModel,
             currentTerminalTheme = uiState.terminalTheme,
+            availableModels = uiState.availableModels,
+            forceLegacyChat = uiState.forceLegacyChat,
+            onForceLegacyChatChange = { viewModel.setForceLegacyChat(it) },
+            onRefreshModels = { viewModel.refreshServerCapabilities() },
             onDismiss = { viewModel.closeSettings() },
             onSave = { mode, agentUrl, pureChatUrl, systemPrompt, model, terminalTheme ->
                 viewModel.saveSettings(mode, agentUrl, pureChatUrl, systemPrompt, model, terminalTheme)
@@ -590,9 +639,19 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             entries = uiState.remoteFiles,
             isLoading = uiState.isLoadingRemoteFiles,
             error = uiState.remoteFilesError,
+            truncated = uiState.remoteFilesTruncated,
+            elevated = uiState.remoteFilesElevated,
+            asRoot = uiState.remoteFilesAsRoot,
+            onNavigateTo = { viewModel.refreshRemoteFiles(it) },
             onNavigateUp = { viewModel.navigateRemoteFilesUp() },
             onRefresh = { viewModel.refreshRemoteFiles() },
             onEntryClick = { viewModel.openRemoteFile(it) },
+            onDownloadClick = { viewModel.downloadRemoteFileToPhone(it.path, asRoot = uiState.remoteFilesAsRoot) },
+            onUploadClick = { remoteUploadLauncher.launch("*/*") },
+            onCopyClick = { viewModel.transferRemoteFile(it.path, uiState.remoteFilesPath, "copy") },
+            onMoveClick = { viewModel.transferRemoteFile(it.path, uiState.remoteFilesPath, "move") },
+            onDeleteClick = { viewModel.deleteFile(it.path, asRoot = uiState.remoteFilesAsRoot) },
+            onToggleRoot = { viewModel.setRemoteFilesAsRoot(it) },
             onDismiss = { viewModel.closeRemoteFiles() }
         )
     }
@@ -602,7 +661,12 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
         SystemStatsDialog(
             stats = uiState.systemStats,
             isLoading = uiState.isFetchingStats,
-            onRefresh = { viewModel.fetchSystemStats() },
+            serverMetrics = uiState.serverHealthMetrics,
+            serverMetricsLoading = uiState.serverMetricsLoading,
+            serverMetricsError = uiState.serverMetricsError,
+            activeChatJobElapsedSeconds = uiState.activeChatJobElapsedSeconds,
+            tasks = uiState.softwareTasks,
+            onRefresh = { viewModel.fetchSystemStats(); viewModel.fetchServerMetrics() },
             onViewServerLogs = { viewModel.openServerLogs() },
             onDismiss = { viewModel.closeSystemStats() }
         )
@@ -669,6 +733,247 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             },
             onDismiss = viewModel::closeHealthDiagnostics
         )
+    }
+
+    // Clear conversation confirmation dialog
+    if (uiState.showClearConversationDialog) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissClearConversationDialog,
+            title = { Text("Clear conversation") },
+            text = { Text("Clear server-side history for this conversation and remove local messages? The session will be kept for future use.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.dismissClearConversationDialog()
+                    viewModel.clearCurrentConversation()
+                }) { Text("Clear") }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissClearConversationDialog) { Text("Cancel") }
+            }
+        )
+    }
+
+    // Clear all chats confirmation dialog
+    if (uiState.showClearAllChatsDialog) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissClearAllChatsDialog,
+            title = { Text("Clear all chats") },
+            text = { Text("Clear server-side history and local messages for all conversations? Session IDs are retained. Tasks, jobs, and notes are not affected.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.dismissClearAllChatsDialog()
+                    viewModel.clearAllChats()
+                }) { Text("Clear all") }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissClearAllChatsDialog) { Text("Cancel") }
+            }
+        )
+    }
+
+    // Clear chat error / retry dialog
+    val clearError = uiState.clearChatError
+    if (clearError != null) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissClearChatError,
+            title = { Text("Clear failed") },
+            text = { Text(clearError) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.dismissClearChatError()
+                    if (uiState.failedClearSessionIds.isNotEmpty()) {
+                        viewModel.retryClearFailedChats()
+                    } else {
+                        viewModel.retryClearCurrentConversation()
+                    }
+                }) { Text("Retry") }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissClearChatError) { Text("Dismiss") }
+            }
+        )
+    }
+
+    if (showUbuntuMenu) {
+        AlertDialog(
+            onDismissRequest = { showUbuntuMenu = false },
+            title = { Text("Ubuntu PC") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    TextButton(onClick = {
+                        showUbuntuMenu = false
+                        viewModel.openRemoteFiles()
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Browse files (whole PC)") }
+                    TextButton(onClick = {
+                        showUbuntuMenu = false
+                        viewModel.openBridgeTools()
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Bridge tools") }
+                    TextButton(onClick = {
+                        showUbuntuMenu = false
+                        withCompletionNotifications { viewModel.openJobs() }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Background jobs") }
+                    TextButton(onClick = {
+                        showUbuntuMenu = false
+                        viewModel.openAuditHistory()
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Action history") }
+                    TextButton(onClick = {
+                        showUbuntuMenu = false
+                        viewModel.openAgentNotes()
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Sync notes") }
+                    TextButton(onClick = {
+                        showUbuntuMenu = false
+                        viewModel.openSystemStats()
+                    }, modifier = Modifier.fillMaxWidth()) { Text("System stats & health") }
+                    TextButton(onClick = {
+                        showUbuntuMenu = false
+                        viewModel.openServerLogs()
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Server logs") }
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+                    Text("Quick workstation commands", style = MaterialTheme.typography.labelMedium)
+                    defaultMacroShortcuts.forEach { macro ->
+                        TextButton(onClick = {
+                            showUbuntuMenu = false
+                            submitPrompt(macro.prompt)
+                        }, modifier = Modifier.fillMaxWidth()) { Text("${macro.icon} ${macro.label}") }
+                    }
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+                    TextButton(onClick = {
+                        showUbuntuMenu = false
+                        viewModel.requestClearCurrentConversation()
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Clear this conversation") }
+                    TextButton(onClick = {
+                        showUbuntuMenu = false
+                        viewModel.requestClearAllChats()
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Clear all chats") }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showUbuntuMenu = false }) { Text("Close") } }
+        )
+    }
+}
+
+@Composable
+private fun ChatEmptyState(
+    connectionMode: ConnectionMode,
+    isConnected: Boolean,
+    onSuggestionClick: (String) -> Unit,
+    onOpenFilesClick: () -> Unit,
+    onOpenStatsClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp)
+            .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+            shape = CircleShape,
+            modifier = Modifier.size(56.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.Terminal,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Text(
+            text = "MY local AI",
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Surface(
+            color = if (isConnected) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
+            shape = CircleShape
+        ) {
+            Text(
+                text = if (isConnected) {
+                    if (connectionMode == ConnectionMode.AGENT) "⚡ Ubuntu Agent Bridge Active" else "💬 Pure Chat Mode Active"
+                } else {
+                    "🔴 Offline · Tap top indicator to retry"
+                },
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = if (isConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Text(
+            text = "Quick Actions & Prompts",
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            AssistChip(
+                onClick = { onSuggestionClick("What can you tell me about this Ubuntu PC?") },
+                label = { Text("🖥️ Ask about this PC") }
+            )
+            AssistChip(
+                onClick = { onSuggestionClick("Inspect the path /home/snow and summarize what you find") },
+                label = { Text("📁 Inspect a path") }
+            )
+            AssistChip(
+                onClick = { onSuggestionClick("Explain a file in ~/agent-bridge") },
+                label = { Text("📄 Explain a file") }
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyStateActionCard(
+    icon: String,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(icon, fontSize = 20.sp)
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 

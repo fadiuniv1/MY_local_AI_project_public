@@ -73,4 +73,8 @@ dependencies {
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.0")
+
+    // Testing
+    testImplementation(libs.junit)
+    testImplementation("org.json:json:20240303")
 }

@@ -12,6 +12,13 @@ object RetrofitClient {
             .readTimeout(10, TimeUnit.MINUTES)
             // A timed out command may already have executed remotely; never replay POSTs.
             .retryOnConnectionFailure(false)
+            .addInterceptor { chain ->
+                chain.proceed(
+                    chain.request().newBuilder()
+                        .header("User-Agent", "MYlocalAI/${BuildConfig.VERSION_NAME} (Android)")
+                        .build()
+                )
+            }
             .build()
     }
 

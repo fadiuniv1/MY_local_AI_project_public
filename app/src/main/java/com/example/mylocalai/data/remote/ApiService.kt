@@ -2,6 +2,9 @@ package com.example.mylocalai.data.remote
 
 import com.example.mylocalai.model.ChatRequest
 import com.example.mylocalai.model.ChatResponse
+import com.example.mylocalai.model.AsyncChatJobCreated
+import com.example.mylocalai.model.AsyncChatJobStatus
+import com.example.mylocalai.model.AsyncChatJobEventsPage
 import com.example.mylocalai.model.SystemStatsResponse
 import com.example.mylocalai.model.CommandRequest
 import com.example.mylocalai.model.CommandResponse
@@ -17,6 +20,8 @@ import com.example.mylocalai.model.AgentNotesResponse
 import com.example.mylocalai.model.AgentNoteRequest
 import com.example.mylocalai.model.SoftwareTaskRequest
 import com.example.mylocalai.model.SoftwareTaskResumeRequest
+import com.example.mylocalai.model.SessionResetResponse
+import com.example.mylocalai.model.FileTransferRequest
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
@@ -31,7 +36,38 @@ import retrofit2.Call
 
 interface ApiService {
     @POST("api/chat")
-    suspend fun chat(@Header("Idempotency-Key") idempotencyKey: String, @Body request: ChatRequest): ChatResponse
+    suspend fun chat(@Body request: ChatRequest): ChatResponse
+
+    @POST("api/chat")
+    suspend fun chat(
+        @Header("Idempotency-Key") idempotencyKey: String?,
+        @Body request: ChatRequest,
+    ): ChatResponse
+
+    @POST("api/chat/jobs")
+    suspend fun createAgentChatJob(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body request: ChatRequest,
+    ): AsyncChatJobCreated
+
+    @GET("api/chat/jobs/{request_id}")
+    suspend fun getAgentChatJob(@Path("request_id") requestId: String): AsyncChatJobStatus
+
+    @GET("api/chat/jobs/{request_id}/events")
+    suspend fun getAgentChatJobEvents(
+        @Path("request_id") requestId: String,
+        @Query("after_id") afterId: Long,
+        @Query("limit") limit: Int = 100,
+    ): AsyncChatJobEventsPage
+
+    @GET("api/chat/jobs/{request_id}/events/stream")
+    fun streamAgentChatJobEvents(@Path("request_id") requestId: String): Call<ResponseBody>
+
+    @DELETE("api/chat/jobs/{request_id}")
+    suspend fun cancelAgentChatJob(@Path("request_id") requestId: String): ResponseBody
+
+    @POST("api/sessions/{session_id}/reset")
+    suspend fun resetSession(@Path("session_id") sessionId: String): SessionResetResponse
 
     @GET("api/stats")
     suspend fun getStats(): SystemStatsResponse
@@ -53,6 +89,16 @@ interface ApiService {
 
     @DELETE("api/jobs/{job_id}")
     suspend fun cancelJob(@Path("job_id") jobId: String): ResponseBody
+
+    @GET("api/files")
+    suspend fun listFiles(
+        @Query("path") path: String,
+        @Query("limit") limit: Int = 500,
+        @Query("as_root") asRoot: Boolean = false,
+    ): ResponseBody
+
+    @POST("api/files/transfer")
+    suspend fun transferFile(@Body request: FileTransferRequest): ResponseBody
 
     @GET("api/search")
     suspend fun search(@Query("q") query: String, @Query("max_results") maxResults: Int = 5): SearchResponse

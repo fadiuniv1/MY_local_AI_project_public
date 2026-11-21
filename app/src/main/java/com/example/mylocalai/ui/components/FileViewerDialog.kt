@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -55,6 +56,7 @@ fun FileViewerDialog(
     previewState: FilePreviewState,
     onCopyContent: (String) -> Unit,
     onDeleteFile: (String) -> Unit,
+    onDownloadClick: (String) -> Unit = {},
     onRetryDownload: () -> Unit = {},
     onAskAboutImage: () -> Unit = {},
     onDismiss: () -> Unit
@@ -100,6 +102,18 @@ fun FileViewerDialog(
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { onDownloadClick(previewState.filePath) },
+                        enabled = !previewState.isLoading,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Download,
+                            contentDescription = "Save file to phone",
+                            tint = if (!previewState.isLoading) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                     if (!previewState.isLoading && previewState.fileContent.isNotBlank()) {
                         IconButton(
                             onClick = { onCopyContent(previewState.fileContent) },
@@ -187,8 +201,16 @@ fun FileViewerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close")
+            Row {
+                TextButton(
+                    onClick = { onDownloadClick(previewState.filePath) },
+                    enabled = !previewState.isLoading
+                ) {
+                    Text("Save to phone")
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Close")
+                }
             }
         }
     )

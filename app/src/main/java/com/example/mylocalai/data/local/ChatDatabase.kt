@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [ChatSessionEntity::class, ChatMessageEntity::class], version = 2, exportSchema = false)
+@Database(entities = [ChatSessionEntity::class, ChatMessageEntity::class], version = 3, exportSchema = false)
 abstract class ChatDatabase : RoomDatabase() {
     abstract fun chatDao(): ChatDao
 
@@ -18,6 +18,17 @@ abstract class ChatDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE chat_messages ADD COLUMN jobStatus TEXT DEFAULT NULL")
+                db.execSQL("ALTER TABLE chat_messages ADD COLUMN elapsedSeconds INTEGER DEFAULT NULL")
+                db.execSQL("ALTER TABLE chat_messages ADD COLUMN isJobFailure INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE chat_messages ADD COLUMN latestEvent TEXT DEFAULT NULL")
+                db.execSQL("ALTER TABLE chat_messages ADD COLUMN delegatedTaskId TEXT DEFAULT NULL")
+                db.execSQL("ALTER TABLE chat_messages ADD COLUMN delegatedSummary TEXT DEFAULT NULL")
+            }
+        }
+
         @Volatile private var instance: ChatDatabase? = null
 
         fun getInstance(context: Context): ChatDatabase = instance ?: synchronized(this) {
@@ -25,7 +36,7 @@ abstract class ChatDatabase : RoomDatabase() {
                 context.applicationContext,
                 ChatDatabase::class.java,
                 "chat_history.db"
-            ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
         }
     }
 }

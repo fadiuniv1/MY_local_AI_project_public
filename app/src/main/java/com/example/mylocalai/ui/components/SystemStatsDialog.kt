@@ -12,11 +12,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SdStorage
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -31,12 +34,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.mylocalai.model.ServerHealthMetrics
+import com.example.mylocalai.model.SoftwareTaskSummary
 import com.example.mylocalai.model.SystemStats
 
 @Composable
 fun SystemStatsDialog(
     stats: SystemStats?,
     isLoading: Boolean,
+    serverMetrics: ServerHealthMetrics? = null,
+    serverMetricsLoading: Boolean = false,
+    serverMetricsError: String? = null,
+    activeChatJobElapsedSeconds: Long? = null,
+    tasks: List<SoftwareTaskSummary> = emptyList(),
     onRefresh: () -> Unit,
     onViewServerLogs: () -> Unit,
     onDismiss: () -> Unit
@@ -96,34 +106,91 @@ fun SystemStatsDialog(
                     Spacer(modifier = Modifier.height(8.dp))
                     Text("Fetching PC metrics...")
                 }
-            } else if (stats != null) {
+            } else if (stats != null || serverMetrics != null || serverMetricsLoading) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    // The bridge guarantees uptime, memory and disk; CPU is optional.
-                    StatItemCard(
-                        icon = Icons.Default.Speed,
-                        title = "System uptime",
-                        value = stats.uptime,
-                        subtitle = stats.cpuUsage.takeIf { it != "N/A" }?.let { "CPU usage: $it" }
-                    )
+                    // Server health metrics (health endpoint).
+                    serverMetrics?.let { metrics ->
+                        metrics.availableMemoryBytes?.let {
+                            StatItemCard(
+                                icon = Icons.Default.Memory,
+                                title = "Available RAM",
+                                value = formatBytes(it)
+                            )
+                        }
+                        metrics.diskFreeBytes?.let {
+                            StatItemCard(
+                                icon = Icons.Default.SdStorage,
+                                title = "Disk free",
+                                value = if (metrics.diskFreePercent != null) "${formatBytes(it)} (${metrics.diskFreePercent}%)" else formatBytes(it),
+                                percent = metrics.diskFreePercent?.let { percent -> percent / 100f }
+                            )
+                        }
+                        metrics.chatJobsPending?.let {
+                            StatItemCard(
+                                icon = Icons.Default.History,
+                                title = "Chat jobs pending",
+                                value = "$it"
+                            )
+                        }
+                        if (tasks.isNotEmpty()) {
+                            val summary = tasks.groupBy { it.status.lowercase() }
+                                .map { (status, items) -> "${status.replaceFirstChar { it.uppercaseChar() }}: ${items.size}" }
+                                .sorted()
+                                .joinToString(", ")
+                            StatItemCard(
+                                icon = Icons.Default.List,
+                                title = "Software tasks",
+                                value = summary
+                            )
+                        }
+                        activeChatJobElapsedSeconds?.let { elapsed ->
+                            StatItemCard(
+                                icon = Icons.Default.Timer,
+                                title = "Job elapsed",
+                                value = formatDuration(elapsed)
+                            )
+                        }
+                    }
+                    if (stats == null && serverMetricsLoading && serverMetrics == null) {
+                        CircularProgressIndicator(modifier = Modifier.padding(vertical = 8.dp))
+                    }
+                    serverMetricsError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                    // System stats (stats endpoint).
+                    if (stats != null) {
+                        // The bridge guarantees uptime, memory and disk; CPU is optional.
+                        StatItemCard(
+                            icon = Icons.Default.Speed,
+                            title = "System uptime",
+                            value = stats.uptime,
+                            subtitle = stats.cpuUsage.takeIf { it != "N/A" }?.let { "CPU usage: $it" }
+                        )
 
-                    // RAM Usage
-                    StatItemCard(
-                        icon = Icons.Default.Memory,
-                        title = "RAM Memory",
-                        value = formatMetric(stats.ramUsed, stats.ramTotal, stats.ramPercent),
-                        percent = parsePercent(stats.ramPercent)
-                    )
+                        // RAM Usage
+                        StatItemCard(
+                            icon = Icons.Default.Memory,
+                            title = "RAM Memory",
+                            value = formatMetric(stats.ramUsed, stats.ramTotal, stats.ramPercent),
+                            percent = parsePercent(stats.ramPercent)
+                        )
 
-                    // Disk Usage
-                    StatItemCard(
-                        icon = Icons.Default.SdStorage,
-                        title = "Disk Space",
-                        value = formatMetric(stats.diskUsed, stats.diskTotal, stats.diskPercent),
-                        percent = parsePercent(stats.diskPercent)
-                    )
+                        // Disk Usage
+                        StatItemCard(
+                            icon = Icons.Default.SdStorage,
+                            title = "Disk Space",
+                            value = formatMetric(stats.diskUsed, stats.diskTotal, stats.diskPercent),
+                            percent = parsePercent(stats.diskPercent)
+                        )
+                    } else if (serverMetrics == null) {
+                        Text(
+                            text = "Failed to fetch system stats from Ubuntu host.",
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
             } else {
                 Text(
@@ -208,6 +275,22 @@ private fun parsePercent(str: String): Float? {
     } catch (_: Exception) {
         null
     }
+}
+
+private fun formatBytes(bytes: Long?): String {
+    if (bytes == null) return "N/A"
+    return when {
+        bytes >= 1024L * 1024 * 1024 -> "%.2f GB".format(bytes / (1024.0 * 1024 * 1024))
+        bytes >= 1024L * 1024 -> "%.1f MB".format(bytes / (1024.0 * 1024))
+        bytes >= 1024L -> "${bytes / 1024} KB"
+        else -> "$bytes B"
+    }
+}
+
+private fun formatDuration(seconds: Long): String = when {
+    seconds >= 3600 -> "${seconds / 3600}h ${(seconds % 3600) / 60}m"
+    seconds >= 60 -> "${seconds / 60}m ${seconds % 60}s"
+    else -> "${seconds}s"
 }
 
 private fun formatMetric(used: String, total: String, percent: String): String = when {

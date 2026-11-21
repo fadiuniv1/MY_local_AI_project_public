@@ -96,34 +96,6 @@ fun BottomInputBar(
                     Text("Remove", modifier = Modifier.clickable(onClick = onClearImages), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
                 }
             }
-            // Quick-Action Macro Shortcut Bar
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(scrollState)
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
-            ) {
-                for (macro in defaultMacroShortcuts) {
-                    AssistChip(
-                        onClick = { onMacroClick(macro.prompt) },
-                        enabled = !isStreaming && !isUploading,
-                        label = {
-                            Text(
-                                text = "${macro.icon} ${macro.label}",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        },
-                        colors = AssistChipDefaults.assistChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        ),
-                        border = null
-                    )
-                }
-            }
-
             // Input TextField & Action Buttons
             Row(
                 modifier = Modifier

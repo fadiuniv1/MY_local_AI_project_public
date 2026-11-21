@@ -1,16 +1,22 @@
 package com.example.mylocalai.ui
 
 import android.app.Application
+import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Base64
+import java.io.File
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mylocalai.data.ChatRepository
 import com.example.mylocalai.data.PreferencesRepository
 import com.example.mylocalai.data.local.ChatSessionSummary
 import com.example.mylocalai.model.ChatMessage
+import com.example.mylocalai.model.ChatResponse
 import com.example.mylocalai.model.ConnectionMode
 import com.example.mylocalai.model.FilePreviewState
 import com.example.mylocalai.model.SystemStats
@@ -18,6 +24,10 @@ import com.example.mylocalai.model.RemoteFileEntry
 import com.example.mylocalai.model.CommandRequest
 import com.example.mylocalai.model.JobDto
 import com.example.mylocalai.model.ToolResultDto
+import com.example.mylocalai.model.AsyncChatJobCreated
+import com.example.mylocalai.model.AsyncChatJobEvent
+import com.example.mylocalai.model.ServerHealthMetrics
+import com.example.mylocalai.model.PersistedChatJob
 import com.example.mylocalai.model.SearchResponse
 import com.example.mylocalai.model.ServiceRequest
 import com.example.mylocalai.model.PackageRequest
@@ -37,6 +47,7 @@ import com.example.mylocalai.model.PendingSoftwareTaskCreate
 import com.example.mylocalai.model.PendingAgentChatRequest
 import com.example.mylocalai.model.SoftwareTaskOffer
 import com.example.mylocalai.data.remote.SoftwareTaskParser
+import com.example.mylocalai.data.remote.ApiError
 import com.example.mylocalai.worker.JobCompletionMonitor
 import com.example.mylocalai.worker.SoftwareTaskMonitor
 import com.example.mylocalai.notification.AgentNotifications
@@ -48,6 +59,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -61,6 +73,8 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 import java.security.MessageDigest
 import java.io.ByteArrayOutputStream
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 private val ACTIVE_JOB_STATUSES = setOf("queued", "running")
 
@@ -90,19 +104,33 @@ data class ChatUiState(
     val showSettingsDialog: Boolean = false,
     val showStatsDialog: Boolean = false,
     val showServerLogsDialog: Boolean = false,
+    val serverLogsLines: Int = 200,
     val serverLogs: String? = null,
     val isFetchingLogs: Boolean = false,
     val serverLogsError: String? = null,
     val serverLogsSaveMessage: String? = null,
     val serverLogsSaveError: String? = null,
+    val isDownloadingRemoteFile: Boolean = false,
+    val downloadingFileName: String? = null,
+    val fileDownloadMessage: String? = null,
+    val fileDownloadError: String? = null,
     val systemStats: SystemStats? = null,
     val isFetchingStats: Boolean = false,
+    val serverHealthMetrics: ServerHealthMetrics? = null,
+    val serverMetricsLoading: Boolean = false,
+    val serverMetricsError: String? = null,
+    val activeChatJobElapsedSeconds: Long? = null,
+    val lastChatJobId: String? = null,
+    val forceLegacyChat: Boolean = false,
     val filePreviewState: FilePreviewState? = null,
     val showRemoteFilesDialog: Boolean = false,
     val remoteFiles: List<RemoteFileEntry> = emptyList(),
     val remoteFilesPath: String = "~/agent-bridge",
     val isLoadingRemoteFiles: Boolean = false,
     val remoteFilesError: String? = null,
+    val remoteFilesTruncated: Boolean = false,
+    val remoteFilesAsRoot: Boolean = false,
+    val remoteFilesElevated: Boolean = false,
     val jobs: List<JobDto> = emptyList(),
     val showJobsDialog: Boolean = false,
     val jobsLoading: Boolean = false,
@@ -144,6 +172,12 @@ data class ChatUiState(
     val notesDraft: String = "",
     val bridgeHelp: String? = null,
     val visionCapableModels: Set<String> = emptySet(),
+    val isClearingChat: Boolean = false,
+    val clearChatError: String? = null,
+    val failedClearSessionId: String? = null,
+    val failedClearSessionIds: List<String> = emptyList(),
+    val showClearConversationDialog: Boolean = false,
+    val showClearAllChatsDialog: Boolean = false,
     val errorMessage: String? = null
 ) {
     val activeSessionId: String get() = sessionId
@@ -163,6 +197,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
 
     private var streamingJob: Job? = null
+    private var activeAgentChatJobId: String? = null
     private var activeRequestGeneration: Long = 0L
     private val handledAgentRequestIds = LinkedHashSet<String>()
     private var healthCheckJob: Job? = null
@@ -177,6 +212,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val lastTaskNotifications = mutableMapOf<String, String>()
     private var lastUploadUri: Uri? = null
     private var lastDownloadPath: String? = null
+    private var cachedModels: List<String> = emptyList()
+    private var lastTagsFetchMs: Long = 0L
 
     init {
         updateSessionSearch("")
@@ -194,6 +231,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val savedSelectedModel = preferencesRepository.selectedModelFlow.first()
             val savedTerminalTheme = preferencesRepository.terminalThemeFlow.first()
             val savedActiveSessionId = preferencesRepository.activeSessionIdFlow.first()
+            val savedForceLegacyChat = preferencesRepository.forceLegacyChatFlow.first()
 
             _uiState.update { state ->
                 state.copy(
@@ -202,7 +240,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     pureChatBaseUrl = savedPureChatUrl,
                     systemPrompt = savedSystemPrompt,
                     selectedModel = savedSelectedModel,
-                    terminalTheme = savedTerminalTheme
+                    terminalTheme = savedTerminalTheme,
+                    forceLegacyChat = savedForceLegacyChat
                 )
             }
 
@@ -214,6 +253,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             fetchBridgeHelp()
             fetchModels()
             startPeriodicHealthCheck()
+            restoreActiveChatJob()
         }
     }
 
@@ -248,13 +288,24 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { it.copy(isFetchingModels = true, errorMessage = null) }
             val targetUrl = _uiState.value.activeBaseUrl
 
+            // Cache /api/tags for one minute; the explicit refresh action bypasses the cache.
+            if (!refresh && cachedModels.isNotEmpty() && System.currentTimeMillis() - lastTagsFetchMs < 60_000L) {
+                _uiState.update { it.copy(availableModels = cachedModels, isFetchingModels = false) }
+                return@launch
+            }
+
             val result = chatRepository.fetchModels(targetUrl, refresh)
             result.onSuccess { modelsList ->
                 _uiState.update { state ->
                     val defaultFallback = listOf("qwen2.5-coder:1.5b", "qwen3.5:4b", "llama3.2:3b")
                     val finalModelsList = if (modelsList.isNotEmpty()) modelsList else defaultFallback
+                    cachedModels = finalModelsList
+                    lastTagsFetchMs = System.currentTimeMillis()
 
+                    val defaultModel = PreferencesRepository.DEFAULT_SELECTED_MODEL
                     val preselected = when {
+                        finalModelsList.contains("qwen3.5:4b") &&
+                            (state.selectedModel == defaultModel || !finalModelsList.contains(state.selectedModel)) -> "qwen3.5:4b"
                         finalModelsList.contains(state.selectedModel) -> state.selectedModel
                         finalModelsList.contains("qwen2.5-coder:1.5b") -> "qwen2.5-coder:1.5b"
                         else -> finalModelsList.firstOrNull() ?: "qwen2.5-coder:1.5b"
@@ -386,7 +437,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun uploadFile(uri: Uri, context: Context) {
+    fun uploadFile(uri: Uri, context: Context, destination: String? = null) {
         lastUploadUri = uri
         viewModelScope.launch {
             _uiState.update { it.copy(isUploading = true, uploadProgress = 0f, canRetryUpload = false, errorMessage = null) }
@@ -404,7 +455,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     ?: throw Exception("Cannot read file content")
 
                 val baseUrl = _uiState.value.activeBaseUrl
-                val result = chatRepository.uploadFile(baseUrl, fileName, fileBytes, mimeType) { sent, total ->
+                val target = destination?.takeIf(String::isNotBlank) ?: "workspace"
+                val result = chatRepository.uploadFile(baseUrl, fileName, fileBytes, mimeType, destination = target) { sent, total ->
                     _uiState.update { it.copy(uploadProgress = if (total > 0) sent.toFloat() / total else null) }
                 }
 
@@ -482,6 +534,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun openSystemStats() {
         _uiState.update { it.copy(showStatsDialog = true) }
         fetchSystemStats()
+        fetchServerMetrics()
         start15sStatsPolling()
     }
 
@@ -524,7 +577,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     else -> response.message?.content?.takeIf { it.isNotBlank() } ?: "Command completed."
                 }
                 val duration = response.duration_ms?.let { " (${it} ms)" }.orEmpty()
-                replaceAssistant(assistantId) { it.copy(content = status + duration, toolResults = listOf(resultTool), isStreaming = false) }
+                replaceAssistant(assistantId) {
+                    it.copy(
+                        content = status + duration,
+                        toolResults = listOf(resultTool),
+                        isStreaming = false,
+                        isJobFailure = result?.timed_out == true || (result?.exit_code != null && result.exit_code != 0),
+                    )
+                }
                 recordAudit("Direct command: $trimmedCommand", listOf(status, result?.stdout, result?.stderr).filterNotNull().joinToString("\n"), succeeded = result?.exit_code == 0 || result?.exit_code == null)
                 if (!AppVisibility.isForeground) {
                     val output = listOfNotNull(result?.stdout, result?.stderr).filter { it.isNotBlank() }.joinToString("\n")
@@ -541,7 +601,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val detail = (error as? HttpException)?.let(::httpErrorDetail)
                     ?: error.displayMessage("The request failed.")
                 val errorText = "[Command Error] $detail The command may already have executed; check workstation state before retrying."
-                replaceAssistant(assistantId) { it.copy(content = errorText, isStreaming = false) }
+                replaceAssistant(assistantId) { it.copy(content = errorText, isStreaming = false, isJobFailure = true) }
                 recordAudit("Direct command: $trimmedCommand", errorText, succeeded = false)
                 if (!AppVisibility.isForeground) AgentNotifications.notifyReply(getApplication(), sessionId, trimmedCommand, errorText)
             } finally {
@@ -604,14 +664,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun httpErrorDetail(error: HttpException): String {
-        val raw = runCatching { error.response()?.errorBody()?.string().orEmpty() }.getOrDefault("")
-        if (raw.isBlank()) return error.message()
-        val json = runCatching { JSONObject(raw) }.getOrNull() ?: return raw
-        return listOf("detail", "message", "error").firstNotNullOfOrNull { key ->
-            json.optString(key).takeIf { it.isNotBlank() && it != "null" }
-        } ?: raw
-    }
+    private fun httpErrorDetail(error: HttpException): String = ApiError.from(error).message
 
     fun retryQueuedJobAfterDelay() {
         val command = _uiState.value.retryableJobCommand ?: return
@@ -632,6 +685,58 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(retryableJobCommand = null, jobRetrySecondsRemaining = null) }
     }
 
+    private suspend fun restoreActiveChatJob() {
+        val job = preferencesRepository.getActiveChatJob() ?: return
+        if (job.requestId.isBlank()) {
+            preferencesRepository.clearActiveChatJob()
+            return
+        }
+        val messages = chatRepository.getMessagesFlow(job.sessionId).first()
+        if (messages.none { it.id == job.assistantMessageId }) {
+            preferencesRepository.clearActiveChatJob()
+            return
+        }
+        val generation = ++activeRequestGeneration
+        activeAgentChatJobId = job.requestId
+        _uiState.update { state ->
+            state.copy(
+                sessionId = job.sessionId,
+                isStreaming = true,
+                messages = state.messages.map { msg ->
+                    if (msg.id == job.assistantMessageId) msg.copy(isStreaming = true, jobStatus = "running") else msg
+                }
+            )
+        }
+        val restoredRequest = com.example.mylocalai.model.ChatRequest(
+            session_id = job.sessionId,
+            model = _uiState.value.selectedModel,
+            prompt = job.prompt,
+        )
+        streamingJob = viewModelScope.launch {
+            runAgentChatJobFlow(
+                baseUrl = job.baseUrl,
+                chatRequest = restoredRequest,
+                pendingRequest = PendingAgentChatRequest(job.idempotencyKey, job.baseUrl, restoredRequest),
+                assistantMsgId = job.assistantMessageId,
+                messageSessionId = job.sessionId,
+                userMsg = ChatMessage(role = "user", content = job.prompt),
+                requestGeneration = generation,
+                resume = job,
+            )
+        }
+    }
+
+    fun cancelAgentChatJobById(requestId: String, baseUrl: String? = null) {
+        viewModelScope.launch {
+            val url = baseUrl ?: _uiState.value.agentBaseUrl
+            runCatching { chatRepository.cancelAgentChatJob(url, requestId) }
+            if (activeAgentChatJobId == requestId) {
+                activeAgentChatJobId = null
+                preferencesRepository.clearActiveChatJob()
+            }
+        }
+    }
+
     private suspend fun restoreSoftwareTasks() {
         _uiState.update { it.copy(softwareTasksRestoring = true) }
         try {
@@ -640,7 +745,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update {
                 it.copy(
                     pendingSoftwareTaskCreate = pending,
-                    softwareTasks = it.softwareTasks,
+                    softwareTasks = if (it.softwareTasks.isEmpty()) tracked.map { t -> SoftwareTaskSummary(taskId = t.taskId, status = "cached", statusUrl = t.statusUrl, eventsUrl = t.eventsUrl, diffUrl = t.diffUrl) } else it.softwareTasks,
                     softwareTaskError = if (pending != null) "A task create request has an unknown outcome. Recover it using the saved idempotency key; do not create another task." else it.softwareTaskError
                 )
             }
@@ -764,6 +869,24 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun upsertSoftwareTask(task: SoftwareTaskSummary) {
         _uiState.update { state ->
             state.copy(softwareTasks = (listOf(task) + state.softwareTasks.filterNot { it.taskId == task.taskId }).take(100))
+        }
+    }
+
+    private fun extractSoftwareTaskOffers(response: com.example.mylocalai.model.ChatResponse): List<SoftwareTaskOffer> {
+        if (response.software_tasks.isNotEmpty()) return response.software_tasks
+        return response.tool_results.filter { it.tool == "start_software_task" }.mapNotNull { toolResult ->
+            val data = runCatching { toolResult.data?.asJsonObject }.getOrNull() ?: return@mapNotNull null
+            val task = data.getAsJsonObject("task") ?: data
+            val taskId = task.get("task_id")?.asString?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            SoftwareTaskOffer(
+                task_id = taskId,
+                status = task.get("status")?.asString ?: "queued",
+                phase = task.get("phase")?.asString ?: "queued",
+                reused = data.get("reused")?.asBoolean ?: false,
+                status_url = task.get("status_url")?.asString ?: "/api/tasks/$taskId",
+                events_url = task.get("events_url")?.asString ?: "/api/tasks/$taskId/events",
+                diff_url = task.get("diff_url")?.asString ?: "/api/tasks/$taskId/diff",
+            )
         }
     }
 
@@ -934,7 +1057,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         softwareTaskLoading = false,
                         softwareTaskError = if (error !is HttpException) {
                             "Resume outcome is uncertain: $detail. Status and events were refreshed; inspect the latest events and workspace before manually resuming again. No automatic retry was made."
-                        } else "${(error as HttpException).code()}: $detail"
+                        } else "${error.code()}: $detail"
                     )
                 }
             }
@@ -954,7 +1077,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update {
                     it.copy(
                         softwareTaskLoading = false,
-                        softwareTaskError = if (error !is HttpException) "Cancel outcome is uncertain: $detail. Task status was refreshed; no second cancellation was sent." else "${(error as HttpException).code()}: $detail"
+                        softwareTaskError = if (error !is HttpException) "Cancel outcome is uncertain: $detail. Task status was refreshed; no second cancellation was sent." else "${error.code()}: $detail"
                     )
                 }
             }
@@ -1228,6 +1351,58 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun fetchServerMetrics() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(serverMetricsLoading = true, serverMetricsError = null) }
+            runCatching { chatRepository.getHealth(_uiState.value.agentBaseUrl) }
+                .onSuccess { raw ->
+                    _uiState.update {
+                        it.copy(
+                            serverHealthMetrics = parseServerHealthMetrics(raw),
+                            serverMetricsLoading = false,
+                            serverMetricsError = null,
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(serverMetricsLoading = false, serverMetricsError = error.displayMessage("Could not fetch server health.")) }
+                }
+        }
+    }
+
+    private fun parseServerHealthMetrics(raw: String): ServerHealthMetrics? {
+        val json = runCatching { JSONObject(raw) }.getOrNull() ?: return null
+        val memory = json.optJSONObject("memory")
+        val availableMemoryBytes = memory?.optLong("available_bytes")?.takeIf { it > 0 }
+            ?: memory?.optLong("available")?.takeIf { it > 0 }
+        val system = json.optJSONObject("system")
+        val diskFreeBytes = system?.optLong("disk_root_free_bytes")?.takeIf { it > 0 }
+            ?: system?.optLong("disk_home_free_bytes")?.takeIf { it > 0 }
+            ?: json.optLong("disk_free_bytes")?.takeIf { it > 0 }
+        val diskTotalBytes = system?.optLong("disk_root_total_bytes")?.takeIf { it > 0 }
+            ?: system?.optLong("disk_total_bytes")?.takeIf { it > 0 }
+            ?: json.optLong("disk_total_bytes")?.takeIf { it > 0 }
+        val diskFreePercent = when {
+            diskFreeBytes != null && diskTotalBytes != null && diskTotalBytes > 0 ->
+                ((diskFreeBytes.toFloat() / diskTotalBytes) * 100f).roundToInt().toFloat()
+            else -> null
+        }
+        val chatJobs = json.optJSONObject("chat_jobs")
+        val chatJobsRunning = chatJobs?.optInt("running")?.takeIf { it > 0 }
+        val chatJobsPending = chatJobs?.let { obj ->
+            listOf("running", "queued", "pending", "active", "delegated").sumOf { key -> obj.optInt(key).coerceAtLeast(0) }.takeIf { it > 0 }
+        }
+        val staleTaskHeartbeats = json.optJSONObject("workers")?.optInt("stale_task_heartbeats")?.takeIf { it > 0 }
+        return ServerHealthMetrics(
+            availableMemoryBytes = availableMemoryBytes,
+            diskFreeBytes = diskFreeBytes,
+            diskFreePercent = diskFreePercent,
+            chatJobsPending = chatJobsPending,
+            staleTaskHeartbeats = staleTaskHeartbeats,
+            chatJobsRunning = chatJobsRunning,
+        )
+    }
+
     private fun rememberAgentRequestId(requestId: String): Boolean {
         val cleanId = requestId.trim()
         if (cleanId.isBlank()) return true
@@ -1325,16 +1500,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(showStatsDialog = false) }
     }
 
-    fun openServerLogs() {
-        _uiState.update { it.copy(showServerLogsDialog = true) }
-        fetchServerLogs()
+    fun openServerLogs(lines: Int = _uiState.value.serverLogsLines) {
+        _uiState.update { it.copy(showServerLogsDialog = true, serverLogsLines = lines) }
+        fetchServerLogs(lines)
     }
 
-    fun fetchServerLogs() {
+    fun fetchServerLogs(lines: Int = _uiState.value.serverLogsLines) {
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     isFetchingLogs = true,
+                    serverLogsLines = lines,
                     serverLogs = null,
                     serverLogsError = null,
                     serverLogsSaveMessage = null,
@@ -1342,7 +1518,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             val baseUrl = _uiState.value.activeBaseUrl
-            val result = chatRepository.fetchServerLogs(baseUrl)
+            val result = chatRepository.fetchServerLogs(baseUrl, lines)
 
             result.onSuccess { logs ->
                 _uiState.update { it.copy(serverLogs = logs, isFetchingLogs = false, serverLogsError = null) }
@@ -1376,6 +1552,95 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun closeServerLogs() {
         _uiState.update { it.copy(showServerLogsDialog = false) }
+    }
+
+    fun clearFileDownloadStatus() {
+        _uiState.update { it.copy(fileDownloadMessage = null, fileDownloadError = null) }
+    }
+
+    fun downloadRemoteFileToPhone(filePath: String, targetUri: Uri? = null, asRoot: Boolean = false) {
+        val fileName = filePath.substringAfterLast('/').ifBlank { "remote_file" }
+        _uiState.update {
+            it.copy(
+                isDownloadingRemoteFile = true,
+                downloadingFileName = fileName,
+                fileDownloadMessage = null,
+                fileDownloadError = null
+            )
+        }
+
+        viewModelScope.launch {
+            val baseUrl = _uiState.value.agentBaseUrl
+            val result = chatRepository.downloadFileBytes(baseUrl, filePath, asRoot = asRoot)
+
+            result.onSuccess { bytes ->
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        val context = getApplication<Application>()
+                        if (targetUri != null) {
+                            context.contentResolver.openOutputStream(targetUri)?.use { out ->
+                                out.write(bytes)
+                            } ?: error("Could not write to destination URI.")
+                        } else {
+                            saveBytesToDownloads(context, fileName, bytes)
+                        }
+                    }
+                }.onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            isDownloadingRemoteFile = false,
+                            downloadingFileName = null,
+                            fileDownloadMessage = "Saved '$fileName' to Downloads."
+                        )
+                    }
+                }.onFailure { saveError ->
+                    _uiState.update {
+                        it.copy(
+                            isDownloadingRemoteFile = false,
+                            downloadingFileName = null,
+                            fileDownloadError = "Failed to save '$fileName': ${saveError.localizedMessage}"
+                        )
+                    }
+                }
+            }.onFailure { networkError ->
+                _uiState.update {
+                    it.copy(
+                        isDownloadingRemoteFile = false,
+                        downloadingFileName = null,
+                        fileDownloadError = "Download error: ${networkError.localizedMessage}"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun saveBytesToDownloads(context: Context, fileName: String, bytes: ByteArray): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val contentValues = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
+                ?: error("Could not create entry in Downloads")
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(bytes)
+                } ?: error("Could not open Downloads output stream")
+                contentValues.clear()
+                contentValues.put(MediaStore.Downloads.IS_PENDING, 0)
+                context.contentResolver.update(uri, contentValues, null, null)
+                return uri.toString()
+            } catch (e: Exception) {
+                context.contentResolver.delete(uri, null, null)
+                throw e
+            }
+        } else {
+            val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            if (!downloadsDir.exists()) downloadsDir.mkdirs()
+            val file = File(downloadsDir, fileName)
+            file.outputStream().use { it.write(bytes) }
+            return file.absolutePath
+        }
     }
 
     fun openFileViewer(filePath: String) {
@@ -1423,16 +1688,43 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         refreshRemoteFiles()
     }
 
-    fun refreshRemoteFiles(path: String = _uiState.value.remoteFilesPath) {
-        if (!isWithinRemoteWorkspace(path)) {
-            _uiState.update { it.copy(remoteFilesError = "The requested path is outside ~/agent-bridge.", isLoadingRemoteFiles = false) }
-            return
-        }
+    /** Normalize a remote path: expand ~, collapse duplicate slashes, block traversal segments. */
+    private fun normalizeRemotePath(path: String): String {
+        val trimmed = path.trim()
+        if (trimmed.isBlank() || trimmed == "~") return "~"
+        val homeRelative = trimmed.startsWith("~/")
+        val raw = if (homeRelative) trimmed.removePrefix("~/") else trimmed.removePrefix("/")
+        val parts = raw.split('/').filter { it.isNotBlank() && it != "." && it != ".." }
+        if (parts.isEmpty()) return if (homeRelative) "~" else "/"
+        val joined = parts.joinToString("/")
+        return if (homeRelative) "~/$joined" else "/$joined"
+    }
+
+    fun refreshRemoteFiles(path: String = _uiState.value.remoteFilesPath, asRoot: Boolean = _uiState.value.remoteFilesAsRoot) {
+        val target = normalizeRemotePath(path)
         remoteFilesJob?.cancel()
-        _uiState.update { it.copy(remoteFilesPath = path, isLoadingRemoteFiles = true, remoteFilesError = null) }
+        _uiState.update {
+            it.copy(
+                remoteFilesPath = target,
+                remoteFilesAsRoot = asRoot,
+                isLoadingRemoteFiles = true,
+                remoteFilesError = null,
+                remoteFilesTruncated = false,
+                remoteFilesElevated = false
+            )
+        }
         remoteFilesJob = viewModelScope.launch {
-            chatRepository.listRemoteFiles(_uiState.value.agentBaseUrl, path)
-                .onSuccess { files -> _uiState.update { it.copy(remoteFiles = files, isLoadingRemoteFiles = false) } }
+            chatRepository.listRemoteFiles(_uiState.value.agentBaseUrl, target, asRoot)
+                .onSuccess { listing ->
+                    _uiState.update {
+                        it.copy(
+                            remoteFiles = listing.entries,
+                            isLoadingRemoteFiles = false,
+                            remoteFilesTruncated = listing.truncated,
+                            remoteFilesElevated = listing.elevated,
+                        )
+                    }
+                }
                 .onFailure { error ->
                     _uiState.update {
                         it.copy(
@@ -1451,18 +1743,42 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun navigateRemoteFilesUp() {
-        val current = _uiState.value.remoteFilesPath.trimEnd('/')
-        if (current == remoteWorkspaceRoot) return
-        val parent = current.substringBeforeLast('/', remoteWorkspaceRoot).ifBlank { remoteWorkspaceRoot }
-        if (!isWithinRemoteWorkspace(parent)) return
+        val current = normalizeRemotePath(_uiState.value.remoteFilesPath)
+        if (current == "/" || current == "~") return
+        val parent = current.substringBeforeLast('/').ifBlank { "/" }
         refreshRemoteFiles(parent)
     }
 
-    fun openRemoteFile(entry: RemoteFileEntry) {
-        if (!isWithinRemoteWorkspace(entry.path)) {
-            _uiState.update { it.copy(remoteFilesError = "The server returned a path outside ~/agent-bridge.") }
-            return
+    fun setRemoteFilesAsRoot(enabled: Boolean) {
+        refreshRemoteFiles(_uiState.value.remoteFilesPath, asRoot = enabled)
+    }
+
+    fun uploadToRemoteFolder(uri: Uri, context: Context) {
+        uploadFile(uri, context, destination = normalizeRemotePath(_uiState.value.remoteFilesPath))
+    }
+
+    fun transferRemoteFile(source: String, destination: String, operation: String = "copy") {
+        viewModelScope.launch {
+            val target = normalizeRemotePath(destination)
+            runCatching {
+                chatRepository.transferRemoteFile(
+                    _uiState.value.agentBaseUrl,
+                    source,
+                    target,
+                    operation,
+                    asRoot = _uiState.value.remoteFilesAsRoot,
+                    confirm = true
+                )
+            }.onSuccess {
+                _uiState.update { it.copy(remoteFilesError = null) }
+                refreshRemoteFiles()
+            }.onFailure { error ->
+                _uiState.update { it.copy(remoteFilesError = "Transfer failed: ${error.displayMessage("request rejected")}") }
+            }
         }
+    }
+
+    fun openRemoteFile(entry: RemoteFileEntry) {
         if (entry.isDirectory) {
             refreshRemoteFiles(entry.path)
         } else {
@@ -1471,20 +1787,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun isWithinRemoteWorkspace(path: String): Boolean {
-        val normalized = path.trim().trimEnd('/')
-        return normalized == remoteWorkspaceRoot ||
-            (normalized.startsWith("$remoteWorkspaceRoot/") && normalized.split('/').none { it == ".." })
-    }
-
-    fun deleteFile(filePath: String) {
+    fun deleteFile(filePath: String, asRoot: Boolean = false) {
         viewModelScope.launch {
             val baseUrl = _uiState.value.agentBaseUrl
-            val result = chatRepository.deleteFile(baseUrl, filePath)
+            val result = chatRepository.deleteFile(baseUrl, filePath, asRoot = asRoot)
 
             result.onSuccess {
                 closeFileViewer()
-                val systemMsg = ChatMessage(role = "user", content = "Deleted file '$filePath' from workspace.")
+                val systemMsg = ChatMessage(role = "user", content = "Deleted file '$filePath' from remote PC.")
                 _uiState.update { state -> state.copy(messages = state.messages + systemMsg) }
             }.onFailure { error ->
                 _uiState.update { state -> state.copy(errorMessage = "Delete error: ${error.localizedMessage}") }
@@ -1545,13 +1855,36 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { state ->
                 state.copy(
                     inputText = lastUserMsg.content,
-                    pendingChatImages = if (isSameRequest) pending?.request?.images.orEmpty() else state.pendingChatImages,
-                    selectedModel = if (isSameRequest) pending?.request?.model ?: state.selectedModel else state.selectedModel,
+                    pendingChatImages = if (isSameRequest) pending.request.images else state.pendingChatImages,
+                    selectedModel = if (isSameRequest) pending.request.model else state.selectedModel,
                     connectionMode = if (isSameRequest) ConnectionMode.AGENT else state.connectionMode,
-                    agentChatRetryKey = if (isSameRequest) pending?.idempotencyKey else null,
-                    agentChatRetryBaseUrl = if (isSameRequest) pending?.baseUrl else null,
+                    agentChatRetryKey = if (isSameRequest) pending.idempotencyKey else null,
+                    agentChatRetryBaseUrl = if (isSameRequest) pending.baseUrl else null,
                 )
             }
+        }
+    }
+
+    fun regenerateLastAssistant() {
+        if (_uiState.value.isStreaming) return
+        val messages = _uiState.value.messages
+        val lastUserIndex = messages.indexOfLast { it.role == "user" }
+        if (lastUserIndex < 0 || lastUserIndex == messages.lastIndex) return
+        val lastUserMsg = messages[lastUserIndex]
+        viewModelScope.launch {
+            val pending = preferencesRepository.getPendingAgentChatRequests()
+                .lastOrNull { it.request.session_id == _uiState.value.sessionId && it.request.prompt == lastUserMsg.content }
+            pending?.let { preferencesRepository.clearPendingAgentChatRequest(it.idempotencyKey) }
+            _uiState.update { state ->
+                state.copy(
+                    messages = state.messages.take(lastUserIndex),
+                    inputText = lastUserMsg.content,
+                    pendingChatImages = pending?.request?.images ?: state.pendingChatImages,
+                    agentChatRetryKey = null,
+                    agentChatRetryBaseUrl = null,
+                )
+            }
+            sendMessage()
         }
     }
 
@@ -1611,7 +1944,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun sendMessage() {
         val text = _uiState.value.inputText.trim()
-        if (text.isBlank() || _uiState.value.isStreaming) return
+        if (text.isBlank() || _uiState.value.isStreaming || streamingJob?.isActive == true) return
         val selectedImages = _uiState.value.pendingChatImages
         val currentState = _uiState.value
         if (selectedImages.isNotEmpty() && currentState.connectionMode != ConnectionMode.AGENT) {
@@ -1686,72 +2019,27 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         ?: PendingAgentChatRequest(UUID.randomUUID().toString(), baseUrl, chatRequest.copy(images = emptyList()), userMsg.id, requestFingerprint)
                     pendingAgentChat = pendingRequest
                     preferencesRepository.savePendingAgentChatRequest(pendingRequest)
-                    val response = chatRepository.requestAgentChat(
-                        pendingRequest.baseUrl,
-                        chatRequest,
-                        pendingRequest.idempotencyKey,
-                    )
-                    preferencesRepository.clearPendingAgentChatRequest(pendingRequest.idempotencyKey)
-                    monitorActiveJobs()
-                    val isFirstResponse = rememberAgentRequestId(response.request_id.orEmpty())
-                    if (isFirstResponse && response.software_tasks.isNotEmpty()) {
-                        registerSoftwareTaskOffers(response.software_tasks, baseUrl)
-                    }
-                    val assistantText = response.assistant_text?.takeIf { it.isNotBlank() }
-                        ?: response.message?.content.orEmpty()
-                    val failedTools = response.tool_results.filter { result ->
-                        !result.error.isNullOrBlank() || result.timed_out == true || (result.exit_code != null && result.exit_code != 0)
-                    }
-                    val toolFailureSummary = failedTools.joinToString("\n") { result ->
-                        val reason = result.error?.takeIf(String::isNotBlank)
-                            ?: if (result.timed_out == true) "timed out" else "exit code ${result.exit_code}"
-                        "${result.tool}: $reason"
-                    }
-                    val queuedTasksSummary = response.software_tasks.joinToString { task -> "${task.task_id} (${task.status})" }
-                    val finalText = if (!isFirstResponse) {
-                        "[Duplicate response suppressed] This request ID was already handled."
-                    } else when {
-                        response.execution_status.equals("not_executed", ignoreCase = true) ->
-                            "[Not executed] No PC changes were made. ${response.error.orEmpty()}\n$assistantText".trim()
-                        response.execution_status.equals("task_failed", ignoreCase = true) ->
-                            "[Software task failed] ${response.error?.takeIf(String::isNotBlank) ?: assistantText}".trim()
-                        response.execution_status.equals("task_queued", ignoreCase = true) || response.software_tasks.isNotEmpty() ->
-                            "${assistantText.ifBlank { "Software task queued." }}\n\n[Task queued] ${queuedTasksSummary.ifBlank { "Task status is pending." }}. This is not completion; review progress and verification in Software tasks.".trim()
-                        failedTools.isNotEmpty() ->
-                            "[Tool failure] The server returned unsuccessful tool results; this request is not reported as successful.\n$toolFailureSummary\n\n$assistantText".trim()
-                        assistantText.isNotBlank() && !response.error.isNullOrBlank() -> "$assistantText\n\n${response.error}"
-                        assistantText.isNotBlank() -> assistantText
-                        !response.error.isNullOrBlank() -> "[Error] ${response.error}"
-                        else -> ""
-                    }
-                    val responseDetails = if (!isFirstResponse) {
-                        "Request ID: ${response.request_id}\nDuplicate response ignored to prevent showing the same result twice."
-                    } else buildList {
-                        response.request_id?.takeIf { it.isNotBlank() }?.let { add("Request ID: $it") }
-                        if (response.actions.isNotEmpty()) add("Actions: ${response.actions.joinToString()}")
-                        if (response.execution_status?.isNotBlank() == true) add("Execution status: ${response.execution_status}")
-                        if (failedTools.isNotEmpty()) add("Tool failures:\n$toolFailureSummary")
-                        response.software_tasks.forEach { task ->
-                            add("Software task: ${task.task_id} · ${task.status} · phase ${task.phase.ifBlank { "—" }}${if (task.reused) " · reused" else ""}")
-                        }
-                        val queueWait = response.ollama?.get("ollama_queue_wait_ms")
-                            ?.takeUnless { it.isJsonNull } ?: response.ollama_queue_wait_ms?.takeUnless { it.isJsonNull }
-                        queueWait?.let { add("Ollama queue wait: ${it.asString} ms") }
-                        response.ollama?.takeIf { it.size() > 0 }?.let { add("Ollama metrics: $it") }
-                    }.joinToString("\n")
-                    _uiState.update { currentState ->
-                        currentState.copy(
-                            messages = currentState.messages.map { message ->
-                                if (message.id == assistantMsgId) message.copy(
-                                    content = finalText,
-                                    actionSummary = responseDetails,
-                                    toolResults = if (isFirstResponse) response.tool_results else emptyList(),
-                                    isStreaming = false
-                                ) else message
-                            },
-                            isStreaming = false,
-                            agentChatRetryKey = null,
-                            agentChatRetryBaseUrl = null,
+
+                    val advertisedRoutes = _uiState.value.bridgeRoutes
+                    if (_uiState.value.forceLegacyChat || (advertisedRoutes != null && "POST /api/chat/jobs" !in advertisedRoutes)) {
+                        // Legacy server without the async job API: use the synchronous chat endpoint.
+                        val response = chatRepository.requestAgentChat(
+                            pendingRequest.baseUrl,
+                            chatRequest,
+                            pendingRequest.idempotencyKey,
+                        )
+                        preferencesRepository.clearPendingAgentChatRequest(pendingRequest.idempotencyKey)
+                        monitorActiveJobs()
+                        applyAgentChatResponseToMessage(response, assistantMsgId, baseUrl, rememberAgentRequestId(response.request_id.orEmpty()))
+                    } else {
+                        runAgentChatJobFlow(
+                            baseUrl = baseUrl,
+                            chatRequest = chatRequest,
+                            pendingRequest = pendingRequest,
+                            assistantMsgId = assistantMsgId,
+                            messageSessionId = messageSessionId,
+                            userMsg = userMsg,
+                            requestGeneration = requestGeneration,
                         )
                     }
                 } else {
@@ -1788,7 +2076,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 if (!AppVisibility.isForeground) {
                     val answer = _uiState.value.messages.firstOrNull { it.id == assistantMsgId }?.content.orEmpty()
-                    if (answer.isNotBlank()) AgentNotifications.notifyReply(getApplication(), messageSessionId, text, answer)
+                    if (answer.isNotBlank()) {
+                        AgentNotifications.notifyReply(
+                            getApplication(),
+                            messageSessionId,
+                            text,
+                            answer,
+                            requestId = _uiState.value.lastChatJobId,
+                            baseUrl = _uiState.value.agentBaseUrl,
+                        )
+                    }
                 }
             } catch (e: CancellationException) {
                 _uiState.update { currentState ->
@@ -1798,9 +2095,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     currentState.copy(messages = updatedMessages, isStreaming = if (requestGeneration == activeRequestGeneration) false else currentState.isStreaming)
                 }
             } catch (e: Exception) {
+                val isTimeout = e is java.net.SocketTimeoutException ||
+                    e is java.util.concurrent.TimeoutException ||
+                    e.cause is java.net.SocketTimeoutException ||
+                    e.message?.contains("timeout", ignoreCase = true) == true
                 pendingAgentChat?.let { pending ->
                     val code = (e as? HttpException)?.code()
-                    if (code != null && code in 400..499 && code != 409) {
+                    // Never automatically replay timed out requests or 4xx client errors
+                    if (isTimeout || (code != null && code in 400..499 && code != 409)) {
                         runCatching { preferencesRepository.clearPendingAgentChatRequest(pending.idempotencyKey) }
                         _uiState.update { it.copy(agentChatRetryKey = null, agentChatRetryBaseUrl = null) }
                     }
@@ -1814,13 +2116,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update { currentState ->
                     val updatedMessages = currentState.messages.map { msg ->
                         if (msg.id == assistantMsgId) {
-                            val connectionError = buildString {
-                                append("[Connection Error] ").append(serverDetail ?: e.displayMessage("Unable to reach the workstation."))
-                                requestId?.let { append("\nRequest ID: ").append(it) }
+                            val errorContent = if (isTimeout) {
+                                "[Request Timed Out] The request timed out before receiving a response from the workstation. Remote commands or scripts may already have executed on the PC. Automatic resend is blocked to avoid side effects. Inspect Server logs or PC state before retrying."
+                            } else {
+                                buildString {
+                                    append("[Connection Error] ").append(serverDetail ?: e.displayMessage("Unable to reach the workstation."))
+                                    requestId?.let { append("\nRequest ID: ").append(it) }
+                                }
                             }
                             msg.copy(
-                                content = listOf(msg.content, connectionError).filter { it.isNotBlank() }.joinToString("\n"),
-                                isStreaming = false
+                                content = listOf(msg.content, errorContent).filter { it.isNotBlank() }.joinToString("\n"),
+                                isStreaming = false,
+                                isJobFailure = true
                             )
                         } else {
                             msg
@@ -1842,6 +2149,498 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             }
+        }
+    }
+
+    private suspend fun applyAgentChatResponseToMessage(
+        response: ChatResponse,
+        assistantMsgId: String,
+        baseUrl: String,
+        isFirstResponse: Boolean,
+    ) {
+        val taskOffers = extractSoftwareTaskOffers(response)
+        if (isFirstResponse && taskOffers.isNotEmpty()) {
+            registerSoftwareTaskOffers(taskOffers, baseUrl)
+        }
+        val assistantText = response.assistant_text?.takeIf { it.isNotBlank() }
+            ?: response.message?.content.orEmpty()
+        val failedTools = response.tool_results.filter { result ->
+            !result.error.isNullOrBlank() || result.timed_out == true || (result.exit_code != null && result.exit_code != 0)
+        }
+        val toolFailureSummary = failedTools.joinToString("\n") { result ->
+            val reason = result.error?.takeIf(String::isNotBlank)
+                ?: if (result.timed_out == true) "timed out" else "exit code ${result.exit_code}"
+            "${result.tool}: $reason"
+        }
+        val queuedTasksSummary = taskOffers.joinToString { task -> "${task.task_id} (${task.status})" }
+        val finalText = if (!isFirstResponse) {
+            "[Duplicate response suppressed] This request ID was already handled."
+        } else when {
+            response.execution_status.equals("not_executed", ignoreCase = true) ->
+                "[Not executed] No PC changes were made. ${response.error.orEmpty()}\n$assistantText".trim()
+            response.execution_status.equals("task_failed", ignoreCase = true) ->
+                "[Software task failed] ${response.error?.takeIf(String::isNotBlank) ?: assistantText}".trim()
+            response.execution_status.equals("task_queued", ignoreCase = true) || taskOffers.isNotEmpty() ->
+                "${assistantText.ifBlank { "Software task queued." }}\n\n[Task queued] ${queuedTasksSummary.ifBlank { "Task status is pending." }}. This is not completion; review progress and verification in Software tasks.".trim()
+            failedTools.isNotEmpty() ->
+                "[Tool failure] The server returned unsuccessful tool results; this request is not reported as successful.\n$toolFailureSummary\n\n$assistantText".trim()
+            assistantText.isNotBlank() && !response.error.isNullOrBlank() -> "$assistantText\n\n${response.error}"
+            assistantText.isNotBlank() -> assistantText
+            !response.error.isNullOrBlank() -> "[Error] ${response.error}"
+            else -> ""
+        }
+        val responseDetails = if (!isFirstResponse) {
+            "Request ID: ${response.request_id}\nDuplicate response ignored to prevent showing the same result twice."
+        } else buildList {
+            response.request_id?.takeIf { it.isNotBlank() }?.let { add("Request ID: $it") }
+            if (response.actions.isNotEmpty()) add("Actions: ${response.actions.joinToString()}")
+            if (response.execution_status?.isNotBlank() == true) add("Execution status: ${response.execution_status}")
+            if (failedTools.isNotEmpty()) add("Tool failures:\n$toolFailureSummary")
+            taskOffers.forEach { task ->
+                add("Software task: ${task.task_id} · ${task.status} · phase ${task.phase.ifBlank { "—" }}${if (task.reused) " · reused" else ""}")
+            }
+            val queueWait = response.ollama?.get("ollama_queue_wait_ms")
+                ?.takeUnless { it.isJsonNull } ?: response.ollama_queue_wait_ms?.takeUnless { it.isJsonNull }
+            queueWait?.let { add("Ollama queue wait: ${it.asString} ms") }
+            response.ollama?.takeIf { it.size() > 0 }?.let { add("Ollama metrics: $it") }
+        }.joinToString("\n")
+        _uiState.update { currentState ->
+            currentState.copy(
+                messages = currentState.messages.map { message ->
+                    if (message.id == assistantMsgId) message.copy(
+                        content = finalText,
+                        actionSummary = responseDetails,
+                        toolResults = if (isFirstResponse) response.tool_results else emptyList(),
+                        isStreaming = false,
+                        isJobFailure = isFirstResponse && (failedTools.isNotEmpty() ||
+                            response.execution_status.equals("task_failed", ignoreCase = true)),
+                        jobStatus = null,
+                    ) else message
+                },
+                isStreaming = false,
+                agentChatRetryKey = null,
+                agentChatRetryBaseUrl = null,
+            )
+        }
+    }
+
+    private suspend fun runAgentChatJobFlow(
+        baseUrl: String,
+        chatRequest: com.example.mylocalai.model.ChatRequest,
+        pendingRequest: PendingAgentChatRequest,
+        assistantMsgId: String,
+        messageSessionId: String,
+        userMsg: ChatMessage,
+        requestGeneration: Long,
+        resume: PersistedChatJob? = null,
+    ) {
+        var requestId = ""
+        try {
+            val created = if (resume != null) {
+                AsyncChatJobCreated(request_id = resume.requestId, status = "running")
+            } else {
+                createAgentChatJobSafely(baseUrl, chatRequest, pendingRequest.idempotencyKey, assistantMsgId)
+                    ?: return
+            }
+            requestId = created.request_id
+            activeAgentChatJobId = requestId
+            if (resume == null) {
+                preferencesRepository.saveActiveChatJob(
+                    PersistedChatJob(
+                        requestId = requestId,
+                        sessionId = messageSessionId,
+                        assistantMessageId = assistantMsgId,
+                        baseUrl = baseUrl,
+                        idempotencyKey = pendingRequest.idempotencyKey,
+                        startedAtMs = System.currentTimeMillis(),
+                        prompt = chatRequest.prompt,
+                    )
+                )
+            }
+            _uiState.update { state ->
+                state.copy(messages = state.messages.map { msg ->
+                    if (msg.id == assistantMsgId) msg.copy(
+                        content = jobStatusLine(created.status),
+                        actionSummary = appendLine(msg.actionSummary, "Request ID: $requestId"),
+                    ) else msg
+                })
+            }
+            val sseEvents = Channel<AsyncChatJobEvent>(Channel.UNLIMITED)
+            val seenAsyncEventIds = mutableSetOf<Long>()
+            val sseTerminal = java.util.concurrent.atomic.AtomicBoolean(false)
+            val sseJob = startAgentChatJobEventStream(baseUrl, requestId, sseEvents, sseTerminal) {
+                appendAsyncEventLine(assistantMsgId, AsyncChatJobEvent(0, "", "Live event stream interrupted — continuing with polling."), seenAsyncEventIds)
+            }
+            try {
+                var eventCursor = resume?.eventCursor ?: 0L
+                var consecutiveFailures = 0
+                var localElapsedBaseMs = resume?.startedAtMs?.takeIf { it > 0 }
+                while (true) {
+                    // Drain live SSE progress events.
+                    while (true) {
+                        val event = sseEvents.tryReceive().getOrNull() ?: break
+                        appendAsyncEventLine(assistantMsgId, event, seenAsyncEventIds)
+                    }
+                    val status = try {
+                        chatRepository.getAgentChatJob(baseUrl, requestId)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        consecutiveFailures++
+                        val detail = (e as? HttpException)?.let(::httpErrorDetail) ?: e.displayMessage("Status poll failed.")
+                        if (e is HttpException && e.code() == 404) {
+                            showAsyncError(assistantMsgId, "[Error] The agent job was not found on the server: $detail")
+                            break
+                        }
+                        if (e is HttpException && e.code() == 429) {
+                            appendAsyncEventLine(assistantMsgId, AsyncChatJobEvent(0, "", "The agent job queue is full; try again in a moment."), seenAsyncEventIds)
+                        }
+                        if (consecutiveFailures >= 10) {
+                            showAsyncError(assistantMsgId, "[Error] Could not retrieve the agent job status after several attempts: $detail")
+                            break
+                        }
+                        delay((5_000L + consecutiveFailures.toLong() * 2_000L).coerceAtMost(30_000L))
+                        continue
+                    }
+                    consecutiveFailures = 0
+                    if (localElapsedBaseMs == null && status.status in setOf("queued", "running")) {
+                        localElapsedBaseMs = System.currentTimeMillis()
+                    }
+                    // The bridge reports elapsed_seconds only at terminal states; while active it stays 0,
+                    // so tick locally to keep the progress/dashboard timer honest.
+                    val effectiveElapsed = when {
+                        status.elapsed_seconds != null && status.elapsed_seconds > 0 -> status.elapsed_seconds
+                        localElapsedBaseMs != null -> (System.currentTimeMillis() - localElapsedBaseMs) / 1000.0
+                        else -> null
+                    }
+                    _uiState.update { it.copy(activeChatJobElapsedSeconds = effectiveElapsed?.toLong()) }
+                    when (status.status) {
+                        "completed" -> {
+                            _uiState.update { it.copy(lastChatJobId = requestId) }
+                            preferencesRepository.clearPendingAgentChatRequest(pendingRequest.idempotencyKey)
+                            monitorActiveJobs()
+                            val response = status.response ?: ChatResponse()
+                            val responseRequestId = status.request_id.ifBlank { response.request_id.orEmpty() }
+                            applyAgentChatResponseToMessage(response, assistantMsgId, baseUrl, rememberAgentRequestId(responseRequestId))
+                            effectiveElapsed?.let { elapsed ->
+                                val elapsedLine = "Job elapsed: ${elapsed.toLong()}s"
+                                _uiState.update { state ->
+                                    state.copy(messages = state.messages.map { msg ->
+                                        if (msg.id == assistantMsgId) msg.copy(actionSummary = appendLine(msg.actionSummary, elapsedLine)) else msg
+                                    })
+                                }
+                            }
+                            if (responseRequestId.isNotBlank()) {
+                                val idLine = "Request ID: $responseRequestId"
+                                _uiState.update { state ->
+                                    state.copy(messages = state.messages.map { msg ->
+                                        if (msg.id == assistantMsgId) {
+                                            msg.copy(actionSummary = if (msg.actionSummary.lineSequence().any { it.trim() == idLine }) msg.actionSummary else appendLine(msg.actionSummary, idLine))
+                                        } else msg
+                                    })
+                                }
+                            }
+                            _uiState.update { it.copy(agentChatRetryKey = null, agentChatRetryBaseUrl = null) }
+                            break
+                        }
+                        "delegated" -> {
+                            preferencesRepository.clearPendingAgentChatRequest(pendingRequest.idempotencyKey)
+                            val response = status.response ?: ChatResponse()
+                            val offers = extractSoftwareTaskOffers(response)
+                            val taskId = status.task_id?.takeIf(String::isNotBlank) ?: offers.firstOrNull()?.task_id
+                            if (offers.isNotEmpty()) {
+                                registerSoftwareTaskOffers(offers, baseUrl)
+                            } else {
+                                taskId?.let {
+                                    registerSoftwareTaskOffers(listOf(SoftwareTaskOffer(task_id = it, status = "running", phase = "delegated")), baseUrl)
+                                }
+                            }
+                            val taskRef = taskId?.let { "Job $it" } ?: "A software task"
+                            val responseText = response.message?.content?.takeIf(String::isNotBlank) ?: response.assistant_text.orEmpty()
+                            updateAsyncAssistantText(
+                                assistantMsgId,
+                                buildString {
+                                    append("$taskRef has been delegated.")
+                                    if (responseText.isNotBlank()) {
+                                        append("\n\n").append(responseText)
+                                    }
+                                    append("\n\n[Task delegated] This request is now handled by a software task. See the Software tasks section to follow progress and verification.")
+                                }.trim(),
+                                isStreaming = false
+                            )
+                            val taskSummary = offers.firstOrNull()
+                            val delegatedSummary = taskSummary?.let { offer ->
+                                "Status: ${offer.status} · Phase: ${offer.phase.ifBlank { "—" }}"
+                            } ?: taskId.orEmpty()
+                            _uiState.update { state ->
+                                state.copy(messages = state.messages.map { msg ->
+                                    if (msg.id == assistantMsgId) msg.copy(
+                                        delegatedTaskId = taskId,
+                                        delegatedSummary = delegatedSummary,
+                                        jobStatus = null,
+                                    ) else msg
+                                })
+                            }
+                            _uiState.update { it.copy(agentChatRetryKey = null, agentChatRetryBaseUrl = null) }
+                            break
+                        }
+                        "failed", "cancelled", "interrupted" -> {
+                            if (status.status == "failed") {
+                                // A failed job is terminal: rotate the key so an explicit user
+                                // retry creates a new job instead of re-polling the same failure.
+                                preferencesRepository.clearPendingAgentChatRequest(pendingRequest.idempotencyKey)
+                                _uiState.update { it.copy(agentChatRetryKey = null, agentChatRetryBaseUrl = null) }
+                            }
+                            val response = status.response
+                            val errorText = status.error?.takeIf(String::isNotBlank)
+                                ?: response?.error?.takeIf(String::isNotBlank)
+                                ?: response?.message?.content?.takeIf(String::isNotBlank)
+                                ?: "The agent job ended with status '${status.status}'."
+                            val label = when (status.status) {
+                                "failed" -> "The agent job failed"
+                                "cancelled" -> "The agent job was cancelled"
+                                else -> "The agent job was interrupted"
+                            }
+                            updateAsyncAssistantText(assistantMsgId, "[Error] $label: $errorText", isStreaming = false, isFailure = true)
+                            break
+                        }
+                        else -> {
+                            updateAsyncAssistantText(assistantMsgId, jobStatusLine(status.status), isStreaming = true)
+                            _uiState.update { state ->
+                                state.copy(messages = state.messages.map { msg ->
+                                    if (msg.id == assistantMsgId) msg.copy(
+                                        jobStatus = status.status,
+                                        elapsedSeconds = effectiveElapsed?.toLong(),
+                                    ) else msg
+                                })
+                            }
+                            try {
+                                val page = chatRepository.getAgentChatJobEvents(baseUrl, requestId, eventCursor)
+                                page.events.filter { it.event_id > eventCursor }.forEach { appendAsyncEventLine(assistantMsgId, it, seenAsyncEventIds) }
+                                if (page.next_after_id > eventCursor) {
+                                    eventCursor = page.next_after_id
+                                    preferencesRepository.saveActiveChatJob(
+                                        PersistedChatJob(
+                                            requestId, messageSessionId, assistantMsgId, baseUrl,
+                                            pendingRequest.idempotencyKey,
+                                            localElapsedBaseMs ?: System.currentTimeMillis(),
+                                            eventCursor, chatRequest.prompt,
+                                        )
+                                    )
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                // Event polling is best-effort while the job is active.
+                            }
+                            if (sseTerminal.get()) {
+                                // The stream reported terminal — poll immediately instead of waiting.
+                                delay(400L)
+                                continue
+                            }
+                            delay(2_500L)
+                        }
+                    }
+                }
+            } finally {
+                sseJob.cancel()
+            }
+        } catch (cancelled: CancellationException) {
+            withContext(NonCancellable) {
+                if (requestId.isNotBlank()) {
+                    runCatching { chatRepository.cancelAgentChatJob(baseUrl, requestId) }
+                    _uiState.update { state ->
+                        state.copy(
+                            messages = state.messages.map { msg ->
+                                if (msg.id == assistantMsgId) msg.copy(
+                                    content = "[Stopped] The agent job was stopped on request. Some work on the workstation may already have executed; check the PC state before retrying.",
+                                    isStreaming = false
+                                ) else msg
+                            },
+                            isStreaming = false
+                        )
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            showAsyncError(assistantMsgId, "[Error] ${e.displayMessage("The agent job could not be tracked.")}")
+        } finally {
+            if (requestGeneration == activeRequestGeneration) streamingJob = null
+            if (requestId.isNotBlank() && activeAgentChatJobId == requestId) {
+                activeAgentChatJobId = null
+                preferencesRepository.clearActiveChatJob()
+            }
+            withContext(NonCancellable) {
+                _uiState.value.messages.firstOrNull { it.id == assistantMsgId }?.let { message ->
+                    runCatching { chatRepository.saveMessage(messageSessionId, message.copy(isStreaming = false)) }
+                }
+            }
+        }
+    }
+
+    private suspend fun createAgentChatJobSafely(
+        baseUrl: String,
+        chatRequest: com.example.mylocalai.model.ChatRequest,
+        idempotencyKey: String,
+        assistantMsgId: String,
+    ): AsyncChatJobCreated? {
+        var attempts = 0
+        while (true) {
+            attempts++
+            try {
+                val created = chatRepository.createAgentChatJob(baseUrl, chatRequest, idempotencyKey)
+                if (created.request_id.isBlank()) {
+                    showAsyncError(assistantMsgId, "[Error] The server returned a job creation response without a request_id.")
+                    return null
+                }
+                return created
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpException) {
+                when (e.code()) {
+                    429 -> {
+                        showAsyncError(assistantMsgId, "The agent job queue is full. Try again in a moment.")
+                        return null
+                    }
+                    409 -> {
+                        showAsyncError(assistantMsgId, "[Error] The job key was reused for a different request; the job was not created: ${httpErrorDetail(e)}")
+                        return null
+                    }
+                    503 -> {
+                        if (attempts <= 3) {
+                            delay(3_000L * attempts.toLong())
+                            continue
+                        }
+                        showAsyncError(assistantMsgId, "Storage is busy on the server. Try again in a moment.")
+                        return null
+                    }
+                    else -> {
+                        showAsyncError(assistantMsgId, "[Error] ${httpErrorDetail(e)}")
+                        return null
+                    }
+                }
+            } catch (e: Exception) {
+                // Never automatically replay timed-out or network-failed sends: the user may retry manually.
+                showAsyncError(assistantMsgId, "[Error] Could not reach the workstation to start the job: ${e.displayMessage("Connection error.")}")
+                return null
+            }
+        }
+    }
+
+    private fun jobStatusLine(status: String): String = when (status.lowercase()) {
+        "queued" -> "Waiting…"
+        else -> "Working…"
+    }
+
+    private fun elapsedSuffix(elapsedSeconds: Double?): String {
+        val seconds = elapsedSeconds?.takeIf { it.isFinite() }?.roundToLong()?.coerceAtLeast(0) ?: return ""
+        return if (seconds >= 60) " · ${seconds / 60}m ${seconds % 60}s" else " · ${seconds}s"
+    }
+
+    private fun startAgentChatJobEventStream(
+        baseUrl: String,
+        requestId: String,
+        channel: Channel<AsyncChatJobEvent>,
+        terminalFlag: java.util.concurrent.atomic.AtomicBoolean,
+        onStreamLost: () -> Unit,
+    ): Job {
+        return viewModelScope.launch(Dispatchers.IO) {
+            var afterId = 0L
+            var backoffMs = 1_000L
+            var lossNotified = false
+            while (isActive && !terminalFlag.get()) {
+                try {
+                    val result = chatRepository.streamAgentChatJobEvents(
+                        baseUrl,
+                        requestId,
+                        afterId = afterId,
+                        onEvent = { event ->
+                            channel.trySend(event)
+                            if (event.event_id > afterId) afterId = event.event_id
+                        },
+                        onTerminalStatus = { terminalFlag.set(true) },
+                    )
+                    if (result.isSuccess || terminalFlag.get()) break
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Stream dropped — reconnect below; JSON polling remains the authority.
+                }
+                if (terminalFlag.get() || !isActive) break
+                if (!lossNotified) {
+                    lossNotified = true
+                    onStreamLost()
+                }
+                delay(backoffMs)
+                backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
+            }
+        }
+    }
+
+    private fun updateAsyncAssistantText(
+        assistantMsgId: String,
+        text: String,
+        isStreaming: Boolean,
+        isFailure: Boolean = false,
+    ) {
+        _uiState.update { state ->
+            state.copy(
+                isStreaming = isStreaming,
+                messages = state.messages.map { msg ->
+                    if (msg.id == assistantMsgId) msg.copy(
+                        content = text,
+                        isStreaming = isStreaming,
+                        isJobFailure = isFailure,
+                        jobStatus = if (isFailure) "failed" else msg.jobStatus,
+                    ) else msg
+                },
+            )
+        }
+    }
+
+    private fun showAsyncError(assistantMsgId: String, text: String) {
+        updateAsyncAssistantText(assistantMsgId, text, isStreaming = false, isFailure = true)
+    }
+
+    private fun appendLine(existing: String, line: String): String =
+        if (existing.isBlank()) line else existing + "\n" + line
+
+    private fun appendAsyncEventLine(assistantMsgId: String, event: AsyncChatJobEvent, seenIds: MutableSet<Long>) {
+        if (event.event_id > 0 && !seenIds.add(event.event_id)) return
+        val message = event.message.ifBlank {
+            event.data?.takeIf { it.isJsonPrimitive && !it.isJsonNull }?.asString?.takeIf(String::isNotBlank).orEmpty()
+        }
+        if (message.isBlank() && event.event_type.isBlank()) return
+        val label = when (event.event_type) {
+            "accepted" -> "Job accepted"
+            "started" -> "Job started"
+            "model_step" -> "Model step"
+            "tool_started" -> "Tool started"
+            "tool_result" -> "Tool finished"
+            "verification_started" -> "Verifying"
+            "verification_result" -> "Verification result"
+            "completed" -> "Job completed"
+            "delegated" -> "Job delegated"
+            "failed" -> "Job failed"
+            "cancelled" -> "Job cancelled"
+            "interrupted" -> "Job interrupted"
+            else -> null
+        }
+        val text = when {
+            label != null && message.isBlank() -> label
+            label != null && message.isNotBlank() -> "$label: $message"
+            message.isNotBlank() -> message
+            else -> null
+        } ?: return
+        _uiState.update { state ->
+            state.copy(messages = state.messages.map { msg ->
+                if (msg.id == assistantMsgId && msg.actionSummary.lines().none { it.trim() == text }) {
+                    msg.copy(
+                        actionSummary = appendLine(msg.actionSummary, text),
+                        latestEvent = message.takeIf(String::isNotBlank)?.take(160) ?: msg.latestEvent,
+                    )
+                } else msg
+            })
         }
     }
 
@@ -1915,6 +2714,189 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             if (wasActive) {
                 val fallback = chatRepository.getAllSessions().firstOrNull()
                 if (fallback != null) switchSession(fallback.sessionId) else createNewSession()
+            }
+        }
+    }
+
+    fun requestClearCurrentConversation() {
+        _uiState.update { it.copy(showClearConversationDialog = true) }
+    }
+
+    fun dismissClearConversationDialog() {
+        _uiState.update { it.copy(showClearConversationDialog = false) }
+    }
+
+    fun requestClearAllChats() {
+        _uiState.update { it.copy(showClearAllChatsDialog = true) }
+    }
+
+    fun dismissClearAllChatsDialog() {
+        _uiState.update { it.copy(showClearAllChatsDialog = false) }
+    }
+
+    fun dismissClearChatError() {
+        _uiState.update { it.copy(clearChatError = null, failedClearSessionId = null, failedClearSessionIds = emptyList()) }
+    }
+
+    fun clearCurrentConversation() {
+        val sessionId = _uiState.value.sessionId
+        if (sessionId.isBlank()) return
+        dismissClearConversationDialog()
+        if (_uiState.value.isStreaming) {
+            _uiState.update { it.copy(clearChatError = "Wait for streaming to finish before clearing conversation.") }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isClearingChat = true, clearChatError = null, failedClearSessionId = null) }
+            val baseUrl = _uiState.value.agentBaseUrl
+            try {
+                val response = chatRepository.resetServerSession(baseUrl, sessionId)
+                if (response.session_id == sessionId && response.status.equals("cleared", ignoreCase = true)) {
+                    chatRepository.clearMessagesForSession(sessionId)
+                    _uiState.update { state ->
+                        state.copy(
+                            messages = if (state.sessionId == sessionId) emptyList() else state.messages,
+                            isClearingChat = false,
+                            clearChatError = null,
+                            failedClearSessionId = null,
+                            agentChatRetryKey = null,
+                            agentChatRetryBaseUrl = null
+                        )
+                    }
+                } else {
+                    val statusText = response.status.ifBlank { "unknown" }
+                    val errorMsg = "Server reset returned status '$statusText'. Server history may remain."
+                    _uiState.update { state ->
+                        state.copy(
+                            isClearingChat = false,
+                            clearChatError = errorMsg,
+                            failedClearSessionId = sessionId
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                val detail = (e as? HttpException)?.let(::httpErrorDetail) ?: e.displayMessage("Connection failed")
+                val errorMsg = "Could not clear conversation on server ($detail). Server history may remain."
+                _uiState.update { state ->
+                    state.copy(
+                        isClearingChat = false,
+                        clearChatError = errorMsg,
+                        failedClearSessionId = sessionId
+                    )
+                }
+            }
+        }
+    }
+
+    fun retryClearCurrentConversation() {
+        clearCurrentConversation()
+    }
+
+    fun clearAllChats() {
+        dismissClearAllChatsDialog()
+        if (_uiState.value.isStreaming) {
+            _uiState.update { it.copy(clearChatError = "Wait for streaming to finish before clearing chats.") }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isClearingChat = true, clearChatError = null, failedClearSessionIds = emptyList()) }
+            val sessions = chatRepository.getAllSessions()
+            if (sessions.isEmpty()) {
+                _uiState.update { it.copy(isClearingChat = false) }
+                return@launch
+            }
+            val baseUrl = _uiState.value.agentBaseUrl
+            val failedIds = mutableListOf<String>()
+            val succeededIds = mutableListOf<String>()
+
+            for (session in sessions) {
+                try {
+                    val response = chatRepository.resetServerSession(baseUrl, session.sessionId)
+                    if (response.session_id == session.sessionId && response.status.equals("cleared", ignoreCase = true)) {
+                        succeededIds.add(session.sessionId)
+                        chatRepository.clearMessagesForSession(session.sessionId)
+                    } else {
+                        failedIds.add(session.sessionId)
+                    }
+                } catch (_: Exception) {
+                    failedIds.add(session.sessionId)
+                }
+            }
+
+            if (failedIds.isEmpty()) {
+                _uiState.update { state ->
+                    state.copy(
+                        messages = emptyList(),
+                        isClearingChat = false,
+                        clearChatError = null,
+                        failedClearSessionIds = emptyList(),
+                        agentChatRetryKey = null,
+                        agentChatRetryBaseUrl = null
+                    )
+                }
+            } else {
+                val total = sessions.size
+                val successCount = succeededIds.size
+                val errorMsg = "Cleared $successCount of $total chats on server. Server history may remain for ${failedIds.size} session(s)."
+                _uiState.update { state ->
+                    state.copy(
+                        messages = if (state.sessionId in succeededIds) emptyList() else state.messages,
+                        isClearingChat = false,
+                        clearChatError = errorMsg,
+                        failedClearSessionIds = failedIds
+                    )
+                }
+            }
+        }
+    }
+
+    fun retryClearFailedChats() {
+        val failed = _uiState.value.failedClearSessionIds
+        if (failed.isEmpty()) {
+            retryClearCurrentConversation()
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isClearingChat = true, clearChatError = null) }
+            val baseUrl = _uiState.value.agentBaseUrl
+            val stillFailed = mutableListOf<String>()
+            val newlySucceeded = mutableListOf<String>()
+
+            for (id in failed) {
+                try {
+                    val response = chatRepository.resetServerSession(baseUrl, id)
+                    if (response.session_id == id && response.status.equals("cleared", ignoreCase = true)) {
+                        newlySucceeded.add(id)
+                        chatRepository.clearMessagesForSession(id)
+                    } else {
+                        stillFailed.add(id)
+                    }
+                } catch (_: Exception) {
+                    stillFailed.add(id)
+                }
+            }
+
+            if (stillFailed.isEmpty()) {
+                _uiState.update { state ->
+                    state.copy(
+                        messages = if (state.sessionId in newlySucceeded) emptyList() else state.messages,
+                        isClearingChat = false,
+                        clearChatError = null,
+                        failedClearSessionIds = emptyList()
+                    )
+                }
+            } else {
+                val errorMsg = "Retry: ${newlySucceeded.size} cleared, ${stillFailed.size} still failed on server. Server history may remain."
+                _uiState.update { state ->
+                    state.copy(
+                        messages = if (state.sessionId in newlySucceeded) emptyList() else state.messages,
+                        isClearingChat = false,
+                        clearChatError = errorMsg,
+                        failedClearSessionIds = stillFailed
+                    )
+                }
             }
         }
     }
@@ -2002,6 +2984,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 if (mode == ConnectionMode.AGENT) fetchBridgeHelp()
             }
         }
+    }
+
+    fun setForceLegacyChat(enabled: Boolean) {
+        _uiState.update { it.copy(forceLegacyChat = enabled) }
+        viewModelScope.launch { preferencesRepository.saveForceLegacyChat(enabled) }
     }
 
     fun clearErrorMessage() {

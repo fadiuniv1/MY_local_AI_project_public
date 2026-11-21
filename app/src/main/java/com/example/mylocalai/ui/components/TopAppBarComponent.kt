@@ -2,25 +2,38 @@ package com.example.mylocalai.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddComment
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,82 +70,180 @@ fun TopAppBarComponent(
     onStatsClick: () -> Unit,
     onLogsClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    onClearConversationClick: () -> Unit = {},
+    onClearAllChatsClick: () -> Unit = {},
     onRetryConnection: () -> Unit,
     onRefreshModels: () -> Unit = {},
     onNavigationClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var dropdownExpanded by remember { mutableStateOf(false) }
+    var menuExpanded by remember { mutableStateOf(false) }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+    ) {
+        TopAppBar(
+            navigationIcon = {
+                IconButton(onClick = onNavigationClick) {
+                    Icon(Icons.Default.Menu, contentDescription = "Open chat sessions")
+                }
+            },
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable(enabled = !isConnected) { onRetryConnection() }
+                ) {
+                    // Live Connection Indicator Dot
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(if (isConnected) SuccessGreen else ErrorRed)
+                    )
 
-    TopAppBar(
-        navigationIcon = {
-            IconButton(onClick = onNavigationClick) {
-                Icon(Icons.Default.Menu, contentDescription = "Open chat sessions")
-            }
-        },
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Live Connection Indicator Dot
-                Box(
-                    modifier = Modifier
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(if (isConnected) SuccessGreen else ErrorRed)
-                        .clickable(enabled = !isConnected) { onRetryConnection() }
-                )
+                    Spacer(modifier = Modifier.width(8.dp))
 
-                Spacer(modifier = Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = "MY local AI",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (!isConnected) {
+                            Text(
+                                text = "Offline · Tap to retry",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            },
+            actions = {
+                IconButton(onClick = onNewChatClick) {
+                    Icon(
+                        imageVector = Icons.Default.AddComment,
+                        contentDescription = "New Chat",
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
 
-                Text(
-                    text = "MY local AI",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                IconButton(onClick = onSettingsClick) {
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = "Settings",
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
 
-                Spacer(modifier = Modifier.width(8.dp))
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "More actions",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(if (isFetchingModels) "Refreshing models…" else "Refresh models") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            enabled = !isFetchingModels,
+                            onClick = {
+                                menuExpanded = false
+                                onRefreshModels()
+                            }
+                        )
+                    }
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            )
+        )
 
+        // Persistent Control Strip for Mode Toggle & Model Selector
+        // Always 100% visible and accessible in both portrait and landscape!
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal))
+                .padding(horizontal = 12.dp, vertical = 2.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 // Mode Toggle Chip (Agent vs Pure Chat)
                 Surface(
                     shape = CircleShape,
-                    color = if (connectionMode == ConnectionMode.AGENT) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                    color = if (connectionMode == ConnectionMode.AGENT) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
+                    shadowElevation = 1.dp,
                     modifier = Modifier.clickable {
-                        val nextMode = if (connectionMode == ConnectionMode.AGENT) ConnectionMode.PURE_CHAT else ConnectionMode.AGENT
+                        val nextMode = if (connectionMode == ConnectionMode.AGENT) {
+                            ConnectionMode.PURE_CHAT
+                        } else {
+                            ConnectionMode.AGENT
+                        }
                         onModeToggle(nextMode)
                     }
                 ) {
                     Text(
-                        text = if (connectionMode == ConnectionMode.AGENT) "⚡ Agent" else "💬 Chat",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = if (connectionMode == ConnectionMode.AGENT) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        text = if (connectionMode == ConnectionMode.AGENT) "⚡ Agent Mode" else "💬 Pure Chat",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = if (connectionMode == ConnectionMode.AGENT) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
-
-                Spacer(modifier = Modifier.width(6.dp))
 
                 // Model Selector Dropdown Chip
                 Box {
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.widthIn(max = 88.dp).clickable { dropdownExpanded = true }
+                        color = MaterialTheme.colorScheme.surface,
+                        shadowElevation = 1.dp,
+                        modifier = Modifier.clickable { dropdownExpanded = true }
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         ) {
                             Text(
-                                text = selectedModel.substringBefore(':'),
-                                style = MaterialTheme.typography.labelSmall,
+                                text = selectedModel.ifBlank { "Select model" },
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1,
-                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = 48.dp),
+                                modifier = Modifier.widthIn(max = 200.dp)
                             )
+                            Spacer(modifier = Modifier.width(4.dp))
                             if (isFetchingModels) {
                                 CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                             } else {
@@ -140,7 +251,7 @@ fun TopAppBarComponent(
                                     imageVector = Icons.Default.ArrowDropDown,
                                     contentDescription = "Select Model",
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -165,9 +276,17 @@ fun TopAppBarComponent(
                                 }
                             )
                         }
-                        androidx.compose.material3.HorizontalDivider()
+                        if (availableModels.isNotEmpty()) {
+                            HorizontalDivider()
+                        }
                         DropdownMenuItem(
                             text = { Text(if (isFetchingModels) "Refreshing models…" else "Refresh models from server") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = null
+                                )
+                            },
                             enabled = !isFetchingModels,
                             onClick = {
                                 onRefreshModels()
@@ -177,40 +296,11 @@ fun TopAppBarComponent(
                     }
                 }
             }
-        },
-        actions = {
-            IconButton(onClick = onStatsClick) {
-                Icon(
-                    imageVector = Icons.Default.Speed,
-                    contentDescription = "System Stats",
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            IconButton(onClick = onLogsClick) {
-                Icon(
-                    imageVector = Icons.Default.Terminal,
-                    contentDescription = "Server logs",
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            IconButton(onClick = onNewChatClick) {
-                Icon(
-                    imageVector = Icons.Default.AddComment,
-                    contentDescription = "New Chat",
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            IconButton(onClick = onSettingsClick) {
-                Icon(
-                    imageVector = Icons.Default.Settings,
-                    contentDescription = "Settings",
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        modifier = modifier
-    )
+        }
+
+        Spacer(modifier = Modifier.height(2.dp))
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+        )
+    }
 }

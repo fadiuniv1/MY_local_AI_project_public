@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.mylocalai.model.ConnectionMode
@@ -14,6 +15,7 @@ import com.example.mylocalai.model.SoftwareTaskRequest
 import com.example.mylocalai.model.TrackedSoftwareTask
 import com.example.mylocalai.model.SoftwareTaskEvent
 import com.example.mylocalai.model.PendingAgentChatRequest
+import com.example.mylocalai.model.PersistedChatJob
 import com.example.mylocalai.BuildConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -40,6 +42,8 @@ class PreferencesRepository(private val context: Context) {
         private val KEY_SOFTWARE_TASKS = stringPreferencesKey("tracked_software_tasks")
         private val KEY_PENDING_SOFTWARE_TASK = stringPreferencesKey("pending_software_task_create")
         private val KEY_PENDING_AGENT_CHAT = stringPreferencesKey("pending_agent_chat_request")
+        private val KEY_ACTIVE_CHAT_JOB = stringPreferencesKey("active_chat_job")
+        private val KEY_FORCE_LEGACY_CHAT = booleanPreferencesKey("force_legacy_chat")
 
         val DEFAULT_AGENT_BASE_URL = BuildConfig.REMOTE_API_BASE_URL.trimEnd('/')
         val DEFAULT_PURE_CHAT_BASE_URL = BuildConfig.REMOTE_API_BASE_URL.trimEnd('/').replace(Regex(":\\d+$"), ":11434")
@@ -226,6 +230,27 @@ class PreferencesRepository(private val context: Context) {
             if (remaining.isEmpty()) preferences.remove(KEY_PENDING_AGENT_CHAT)
             else preferences[KEY_PENDING_AGENT_CHAT] = Gson().toJson(remaining)
         }
+    }
+
+    val forceLegacyChatFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_FORCE_LEGACY_CHAT] ?: false }
+
+    suspend fun saveForceLegacyChat(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_FORCE_LEGACY_CHAT] = enabled }
+    }
+
+    suspend fun getActiveChatJob(): PersistedChatJob? {
+        val raw = context.dataStore.data.map { it[KEY_ACTIVE_CHAT_JOB] }.first() ?: return null
+        return runCatching { Gson().fromJson(raw, PersistedChatJob::class.java) }
+            .getOrNull()
+            ?.takeIf { it.requestId.isNotBlank() }
+    }
+
+    suspend fun saveActiveChatJob(job: PersistedChatJob) {
+        context.dataStore.edit { it[KEY_ACTIVE_CHAT_JOB] = Gson().toJson(job) }
+    }
+
+    suspend fun clearActiveChatJob() {
+        context.dataStore.edit { it.remove(KEY_ACTIVE_CHAT_JOB) }
     }
 
     suspend fun getSoftwareTaskEvents(taskId: String): List<SoftwareTaskEvent> = runCatching {

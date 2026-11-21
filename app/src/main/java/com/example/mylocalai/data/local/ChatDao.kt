@@ -51,6 +51,12 @@ interface ChatDao {
     @Query("UPDATE chat_sessions SET lastUpdated = MAX(lastUpdated + 1, :updatedAt) WHERE sessionId = :sessionId")
     suspend fun touchSession(sessionId: String, updatedAt: Long)
 
+    @Query("DELETE FROM chat_messages WHERE sessionId = :sessionId")
+    suspend fun clearMessagesForSession(sessionId: String)
+
+    @Query("DELETE FROM chat_messages WHERE sessionId IN (:sessionIds)")
+    suspend fun clearMessagesForSessions(sessionIds: List<String>)
+
     @Query("DELETE FROM chat_sessions WHERE sessionId = :sessionId")
     suspend fun deleteSession(sessionId: String)
 

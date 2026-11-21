@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
+        android:name=".MyLocalAIApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -16,6 +17,9 @@
         android:usesCleartextTraffic="true"
         android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/Theme.MYLocalAI">
+        <receiver
+            android:name=".notification.ChatJobActionReceiver"
+            android:exported="false" />
         <receiver
             android:name=".widget.UbuntuStatsWidgetReceiver"
             android:exported="true">

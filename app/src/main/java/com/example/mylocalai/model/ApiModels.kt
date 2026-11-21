@@ -41,6 +41,48 @@ data class MessageDto(
     val content: String,
 )
 
+data class AsyncChatJobCreated(
+    val request_id: String = "",
+    val status: String = "queued",
+    val reused: Boolean = false,
+    val status_url: String? = null,
+    val events_url: String? = null,
+)
+
+data class AsyncChatJobStatus(
+    val request_id: String = "",
+    val status: String = "",
+    val response: ChatResponse? = null,
+    val error: String? = null,
+    val task_id: String? = null,
+    val task_url: String? = null,
+    val elapsed_seconds: Double? = null,
+    val stream_url: String? = null,
+)
+
+data class AsyncChatJobEvent(
+    val event_id: Long = 0,
+    val event_type: String = "",
+    val message: String = "",
+    val data: JsonElement? = null,
+    val created_at: String? = null,
+)
+
+data class AsyncChatJobEventsPage(
+    val request_id: String = "",
+    val events: List<AsyncChatJobEvent> = emptyList(),
+    val next_after_id: Long = 0,
+)
+
+data class ServerHealthMetrics(
+    val availableMemoryBytes: Long? = null,
+    val diskFreeBytes: Long? = null,
+    val diskFreePercent: Float? = null,
+    val chatJobsPending: Int? = null,
+    val staleTaskHeartbeats: Int? = null,
+    val chatJobsRunning: Int? = null,
+)
+
 data class SystemStatsResponse(
     val uptime: String,
     val memory: String,
@@ -168,6 +210,22 @@ data class PendingAgentChatRequest(
     val request: ChatRequest,
     val userMessageId: String = "",
     val requestFingerprint: String = "",
+)
+
+data class PersistedChatJob(
+    val requestId: String = "",
+    val sessionId: String = "",
+    val assistantMessageId: String = "",
+    val baseUrl: String = "",
+    val idempotencyKey: String = "",
+    val startedAtMs: Long = 0L,
+    val eventCursor: Long = 0L,
+    val prompt: String = "",
+)
+
+data class SessionResetResponse(
+    val session_id: String = "",
+    val status: String = "",
 )
 
 data class SearchResultDto(val title: String = "", val url: String = "", val snippet: String = "")

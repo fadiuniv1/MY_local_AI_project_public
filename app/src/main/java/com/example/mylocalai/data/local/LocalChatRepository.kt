@@ -28,7 +28,13 @@ class LocalChatRepository(context: Context) {
                 thinking = row.thinking,
                 actionSummary = row.actionSummary,
                 toolResults = runCatching { gson.fromJson<List<ToolResultDto>>(row.toolResultsJson, toolResultsType) }.getOrNull().orEmpty(),
-                isStreaming = false
+                isStreaming = false,
+                jobStatus = row.jobStatus,
+                elapsedSeconds = row.elapsedSeconds,
+                isJobFailure = row.isJobFailure,
+                latestEvent = row.latestEvent,
+                delegatedTaskId = row.delegatedTaskId,
+                delegatedSummary = row.delegatedSummary
             )
         }
     }
@@ -52,10 +58,27 @@ class LocalChatRepository(context: Context) {
                 thinking = message.thinking,
                 actionSummary = message.actionSummary,
                 toolResultsJson = gson.toJson(message.toolResults),
-                createdAt = createdAt
+                createdAt = createdAt,
+                jobStatus = message.jobStatus,
+                elapsedSeconds = message.elapsedSeconds,
+                isJobFailure = message.isJobFailure,
+                latestEvent = message.latestEvent,
+                delegatedTaskId = message.delegatedTaskId,
+                delegatedSummary = message.delegatedSummary
             )
         )
         dao.touchSession(sessionId, System.currentTimeMillis())
+    }
+
+    suspend fun clearMessagesForSession(sessionId: String) {
+        dao.clearMessagesForSession(sessionId)
+        dao.touchSession(sessionId, System.currentTimeMillis())
+    }
+
+    suspend fun clearMessagesForSessions(sessionIds: List<String>) {
+        dao.clearMessagesForSessions(sessionIds)
+        val now = System.currentTimeMillis()
+        sessionIds.forEach { dao.touchSession(it, now) }
     }
 
     suspend fun deleteSession(sessionId: String) = dao.deleteSession(sessionId)

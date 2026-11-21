@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -36,6 +34,7 @@ import com.example.mylocalai.model.SoftwareTaskDiff
 import com.example.mylocalai.model.SoftwareTaskEvent
 import com.example.mylocalai.model.SoftwareTaskRequest
 import com.example.mylocalai.model.SoftwareTaskSummary
+import org.json.JSONObject
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -82,6 +81,14 @@ fun SoftwareTasksDialog(
     var showBudgetControls by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val task = tasks.firstOrNull { it.taskId == selectedTaskId }
+    val usesResearch = events.any { event ->
+        event.eventType.contains("research", ignoreCase = true) ||
+            event.message.contains("research", ignoreCase = true) ||
+            event.rawJson.contains("research", ignoreCase = true)
+    }
+    val researchQueries = events.mapNotNull { event ->
+        runCatching { JSONObject(event.rawJson).optString("query").takeIf(String::isNotBlank) }.getOrNull()
+    }.distinct()
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.94f).padding(horizontal = 20.dp)) {
@@ -118,6 +125,7 @@ fun SoftwareTasksDialog(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         val suggestions = when {
                             workspace.contains("android", true) || workspace.contains("gradle", true) -> listOf("./gradlew :app:compileDebugKotlin", "./gradlew test")
+                            workspace.contains("website", true) || workspace.contains("site", true) || workspace.contains("html", true) -> listOf("test -f index.html && test -f style.css && test -f script.js", "grep -qi '<title>' index.html")
                             workspace.contains("node", true) || workspace.contains("web", true) -> listOf("npm test", "npm run build")
                             workspace.contains("python", true) -> listOf("python3 -m compileall .", "python3 -m pytest -q")
                             else -> listOf("./gradlew test", "npm test", "python3 -m pytest -q")
@@ -168,6 +176,16 @@ fun SoftwareTasksDialog(
                     Text("Task details", style = MaterialTheme.typography.titleMedium)
                     Text("Status: ${selected.status} · Phase: ${selected.phase.ifBlank { "—" }}", style = MaterialTheme.typography.bodyMedium)
                     Text("Steps: ${selected.stepsDone ?: 0} / ${selected.stepsTotal ?: "?"}", style = MaterialTheme.typography.bodySmall)
+                    if (usesResearch) {
+                        Text(
+                            text = buildString {
+                                append("🔍 Research tool used")
+                                researchQueries.firstOrNull()?.let { query -> append(" — ").append(query.take(120)) }
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     selected.activeJobId?.let { Text("Active job: $it", style = MaterialTheme.typography.bodySmall) }
                     selected.workspacePath?.let { Text("Workspace: $it", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
                     selected.worktreePath?.let { Text("Worktree: $it", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
