@@ -6,6 +6,8 @@ object AgentAnswerSanitizer {
         if (text.isBlank()) return text
         val kept = mutableListOf<String>()
         var fenceOpen: String? = null
+        var fenceIsToolOutput = false
+        var skipNextFence = false
         val fenceBuffer = mutableListOf<String>()
         var skipDelegatedSentence = false
         for (raw in text.lines()) {
@@ -13,12 +15,13 @@ object AgentAnswerSanitizer {
             if (fenceOpen != null) {
                 if (line.startsWith("```")) {
                     val isJsonPayload = fenceBuffer.firstOrNull()?.trim()?.startsWith("{") == true
-                    if (!isJsonPayload) {
+                    if (!isJsonPayload && !fenceIsToolOutput) {
                         kept.add(fenceOpen!!)
                         kept.addAll(fenceBuffer)
                         kept.add("```")
                     }
                     fenceOpen = null
+                    fenceIsToolOutput = false
                     fenceBuffer.clear()
                 } else {
                     fenceBuffer.add(raw)
@@ -27,10 +30,23 @@ object AgentAnswerSanitizer {
             }
             if (line.startsWith("```")) {
                 fenceOpen = line
+                fenceIsToolOutput = skipNextFence
+                skipNextFence = false
                 continue
             }
             if (line == "**Remote Execution Summary:**" || line.startsWith("- `")) continue
-            if (line.equals("## Tool output", ignoreCase = true) || line.startsWith("### ")) continue
+            if (line.equals("## Tool output", ignoreCase = true)) continue
+            // Server tool dumps are formatted as "### tool" + ```text fence. The header
+            // is dropped above; remember to drop the following fence as well so no raw
+            // tool output leaks into the chat bubble.
+            if (line.startsWith("### ")) {
+                skipNextFence = true
+                continue
+            }
+            if (line.startsWith("Reached max tool iterations")) {
+                kept.add("The agent reached its turn limit before writing a final summary. The completed steps are listed in the action log; the changes are already on the PC.")
+                continue
+            }
             if (line.startsWith("[Task delegated]")) {
                 skipDelegatedSentence = true
                 continue

@@ -14,7 +14,10 @@ A Jetpack Compose Android app that talks to an **Agent Bridge** server over Tail
 - **Whole-PC file browser** — `GET /api/files`, upload to the current folder, copy/move/delete, elevation toggle.
 - **Health awareness** — low-RAM/stuck-worker banner derived from `/api/health`.
 - **Legacy sync** `/api/chat` remains as a compatibility fallback (toggle in Settings → Debug).
-- **Server-side speed fixes the app relies on:** Ollama is called with `think: false` (qwen3.5 reasoning mode otherwise burns ~2 min and can return empty content), and non-action questions send zero/minimal tool schemas (cutting prompt evaluation from ~100 s to ~10 s). The app benefits automatically with no extra settings.
+- **Server-side speed fixes the app relies on:** Ollama is called with `think: false` (qwen3.5 reasoning mode otherwise burns ~2 min and can return empty content), non-action questions send zero/minimal tool schemas, and Ollama context is 16384 instead of 32768 (frees ~3 GB RAM on the host). The app benefits automatically with no extra settings.
+- **Live work feedback:** `tool_started` events fire as soon as the model names a tool (before it finishes writing a large file), plus a `model_step` heartbeat every 15 s. These appear as inline chips under the answer.
+- **Clean failure text:** raw tool-output fences and "Reached max tool iterations" dumps are stripped from the answer; a friendly "completed steps" summary is shown instead. Duplicate error lines are removed.
+- **Background tasks are experimental:** 100% of durable software tasks failed on this host, so keep "Delegate long work" off — the work stays inline in chat.
 
 ## Architecture
 
@@ -64,4 +67,5 @@ curl -s http://100.67.146.29:8081/openapi.json | grep -o 'tool_mode'
 
 - If the reply says `[Duplicate response suppressed]` unexpectedly, check that the 202 line reads `Job request ID:` and the rendered marker reads `Response rendered:` — they must be different strings.
 - If the "Working…" timer looks stuck, the local elapsed tick in `runAgentChatJobFlow` is authoritative (the server reports `elapsed_seconds: 0` while running).
-- Gradle/Kotlin JVM crashes on low-memory machines: run with `--no-daemon` after stopping stale `java` processes.
+- Gradle/Kotlin JVM crashes on low-memory machines: run with `--no-daemon` after stopping stale `java` processes. `gradle.properties` is set to `-Xmx1024m` for this host.
+- To debug a chat job on the device, filter logcat by tag `MyLocalAI` (`adb logcat -s MyLocalAI:D`) — it logs job IDs, completion statuses and errors only, never prompt content.

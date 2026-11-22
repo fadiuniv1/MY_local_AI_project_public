@@ -37,6 +37,46 @@ class AgentAnswerSanitizerTest {
     }
 
     @Test
+    fun stripsPlainTextToolOutputFences() {
+        val raw = """
+            **Remote Execution Summary:**
+            - `write_file(/home/snow/Desktop/index.html)`
+
+            Updated the page.
+
+            ## Tool output
+            ### write_file
+            ```text
+            Successfully wrote 1529 chars to /home/snow/Desktop/index.html
+            ```
+        """.trimIndent()
+
+        val clean = AgentAnswerSanitizer.sanitize(raw)
+
+        assertFalse(clean.contains("Successfully wrote"))
+        assertFalse(clean.contains("write_file"))
+        assertTrue(clean.contains("Updated the page."))
+    }
+
+    @Test
+    fun replacesMaxIterationsTextWithFriendlyMessage() {
+        val raw = """
+            Reached max tool iterations.
+
+            ### run_command
+            ```text
+            EXIT 0
+            ```
+        """.trimIndent()
+
+        val clean = AgentAnswerSanitizer.sanitize(raw)
+
+        assertFalse(clean.contains("Reached max tool iterations"))
+        assertFalse(clean.contains("EXIT 0"))
+        assertTrue(clean.contains("turn limit"))
+    }
+
+    @Test
     fun keepsRealCodeBlocks() {
         val raw = """
             Here is a script:

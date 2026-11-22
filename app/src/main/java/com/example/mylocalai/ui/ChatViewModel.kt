@@ -9,6 +9,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Base64
+import android.util.Log
 import java.io.File
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -2210,7 +2211,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 "${assistantText.ifBlank { "Software task queued." }}\n\n[Task queued] ${queuedTasksSummary.ifBlank { "Task status is pending." }}. This is not completion; review progress and verification in Software tasks.".trim()
             failedTools.isNotEmpty() ->
                 "[Tool failure] The server returned unsuccessful tool results; this request is not reported as successful.\n$toolFailureSummary\n\n$assistantText".trim()
-            assistantText.isNotBlank() && !response.error.isNullOrBlank() -> "$assistantText\n\n${response.error}"
+            assistantText.isNotBlank() && !response.error.isNullOrBlank() &&
+                !assistantText.contains(response.error!!, ignoreCase = true) -> "$assistantText\n\n${response.error}"
             assistantText.isNotBlank() -> assistantText
             !response.error.isNullOrBlank() -> "[Error] ${response.error}"
             else -> ""
@@ -2375,6 +2377,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             preferencesRepository.clearPendingAgentChatRequest(pendingRequest.idempotencyKey)
                             monitorActiveJobs()
                             val response = status.response ?: ChatResponse()
+                            Log.d("MyLocalAI", "chat job $requestId completed: ${response.execution_status}")
                             val responseRequestId = status.request_id.ifBlank { response.request_id.orEmpty() }
                             applyAgentChatResponseToMessage(
                                 response, assistantMsgId, baseUrl,
@@ -2428,6 +2431,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 ?: response?.error?.takeIf(String::isNotBlank)
                                 ?: response?.message?.content?.takeIf(String::isNotBlank)
                                 ?: "The agent job ended with status '${status.status}'."
+                            Log.w("MyLocalAI", "chat job $requestId ${status.status}: $errorText")
                             val label = when (status.status) {
                                 "failed" -> "The agent job failed"
                                 "cancelled" -> "The agent job was cancelled"
@@ -2732,6 +2736,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             else -> null
         }
         val text = when {
+            event.event_type == "model_step" -> message.takeIf(String::isNotBlank)
             label != null && message.isBlank() -> label
             label != null && message.isNotBlank() -> "$label: $message"
             message.isNotBlank() -> message

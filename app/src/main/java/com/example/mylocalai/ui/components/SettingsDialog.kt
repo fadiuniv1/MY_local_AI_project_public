@@ -342,9 +342,16 @@ fun SettingsDialog(
                 }
 
                 // Delegate long work to a durable background task (off by default: work stays in chat).
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text("Delegate long work to background task", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    Switch(checked = delegateLongWork, onCheckedChange = onDelegateLongWorkChange)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text("Delegate long work (experimental)", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        Switch(checked = delegateLongWork, onCheckedChange = onDelegateLongWorkChange)
+                    }
+                    Text(
+                        "Background tasks are unreliable on this host. Keep off to do work inline in chat.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
 
                 // Debug: force legacy synchronous chat (buried in settings, not the composer)
