@@ -28,6 +28,9 @@ import com.example.mylocalai.model.AsyncChatJobCreated
 import com.example.mylocalai.model.AsyncChatJobEvent
 import com.example.mylocalai.model.ServerHealthMetrics
 import com.example.mylocalai.model.PersistedChatJob
+import com.example.mylocalai.MyLocalAIApplication
+import com.example.mylocalai.util.AgentAnswerSanitizer
+import com.example.mylocalai.worker.ChatJobCompletionMonitor
 import com.example.mylocalai.model.SearchResponse
 import com.example.mylocalai.model.ServiceRequest
 import com.example.mylocalai.model.PackageRequest
@@ -122,6 +125,8 @@ data class ChatUiState(
     val activeChatJobElapsedSeconds: Long? = null,
     val lastChatJobId: String? = null,
     val forceLegacyChat: Boolean = false,
+    val isOnline: Boolean = true,
+    val isAwaitingNetwork: Boolean = false,
     val filePreviewState: FilePreviewState? = null,
     val showRemoteFilesDialog: Boolean = false,
     val remoteFiles: List<RemoteFileEntry> = emptyList(),
@@ -217,6 +222,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         updateSessionSearch("")
+        viewModelScope.launch {
+            val monitor = (getApplication<Application>() as? MyLocalAIApplication)?.networkMonitor ?: return@launch
+            monitor.isOnline.collect { online ->
+                _uiState.update { state ->
+                    state.copy(isOnline = online, isAwaitingNetwork = if (online) false else state.isAwaitingNetwork)
+                }
+            }
+        }
         viewModelScope.launch { restoreSoftwareTasks() }
         viewModelScope.launch {
             preferencesRepository.bridgeAuditHistoryFlow.collect { entries ->
@@ -268,6 +281,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     _uiState.update { state ->
                         state.copy(isConnected = result.isSuccess)
                     }
+                    // Refresh health too, so the low-RAM banner clears when memory recovers.
+                    fetchServerMetrics()
                 }
             }
         }
@@ -919,9 +934,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         summaries.forEach(::upsertSoftwareTask)
+        // Track and poll quietly in the background; the conversation owns the UX.
+        // Never auto-open the task screen from a chat message.
         _uiState.update {
             it.copy(
-                showSoftwareTasksDialog = true,
                 selectedSoftwareTaskId = summaries.first().taskId,
                 softwareTaskEvents = emptyList(),
                 softwareTaskError = null,
@@ -1407,7 +1423,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val cleanId = requestId.trim()
         if (cleanId.isBlank()) return true
         val alreadyRendered = _uiState.value.messages.any { message ->
-            message.actionSummary.lineSequence().any { it.trim() == "Request ID: $cleanId" }
+            message.actionSummary.lineSequence().any { it.trim() == "Response rendered: $cleanId" }
         }
         if (alreadyRendered || cleanId in handledAgentRequestIds) return false
         handledAgentRequestIds.add(cleanId)
@@ -1438,7 +1454,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val jobJson = parsed.optJSONObject("job") ?: parsed.takeIf { it.has("job_id") } ?: return
         val id = jobJson.optString("job_id").takeIf { it.isNotBlank() } ?: return
         JobCompletionMonitor.enqueue(getApplication(), _uiState.value.agentBaseUrl, id)
-        _uiState.update { it.copy(showJobsDialog = true, showBridgeToolsDialog = false) }
+        // Track quietly; the user opens the jobs screen explicitly if they want it.
         startJobsPolling()
     }
 
@@ -2030,7 +2046,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         )
                         preferencesRepository.clearPendingAgentChatRequest(pendingRequest.idempotencyKey)
                         monitorActiveJobs()
-                        applyAgentChatResponseToMessage(response, assistantMsgId, baseUrl, rememberAgentRequestId(response.request_id.orEmpty()))
+                        applyAgentChatResponseToMessage(
+                            response, assistantMsgId, baseUrl,
+                            rememberAgentRequestId(response.request_id.orEmpty()),
+                            requestIdForMarker = response.request_id.orEmpty(),
+                        )
                     } else {
                         runAgentChatJobFlow(
                             baseUrl = baseUrl,
@@ -2157,6 +2177,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         assistantMsgId: String,
         baseUrl: String,
         isFirstResponse: Boolean,
+        requestIdForMarker: String = "",
     ) {
         val taskOffers = extractSoftwareTaskOffers(response)
         if (isFirstResponse && taskOffers.isNotEmpty()) {
@@ -2208,13 +2229,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             currentState.copy(
                 messages = currentState.messages.map { message ->
                     if (message.id == assistantMsgId) message.copy(
-                        content = finalText,
-                        actionSummary = responseDetails,
+                        content = AgentAnswerSanitizer.sanitize(finalText),
+                        actionSummary = if (isFirstResponse && requestIdForMarker.isNotBlank())
+                            appendLine(responseDetails, "Response rendered: $requestIdForMarker")
+                        else responseDetails,
                         toolResults = if (isFirstResponse) response.tool_results else emptyList(),
                         isStreaming = false,
                         isJobFailure = isFirstResponse && (failedTools.isNotEmpty() ||
                             response.execution_status.equals("task_failed", ignoreCase = true)),
                         jobStatus = null,
+                        delegatedTaskId = null,
+                        delegatedSummary = null,
                     ) else message
                 },
                 isStreaming = false,
@@ -2257,11 +2282,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 )
             }
+            // Background completion: if the app is killed while the job runs, WorkManager
+            // finishes watching it and posts the reply notification when it terminates.
+            ChatJobCompletionMonitor.enqueue(getApplication(), baseUrl, requestId, messageSessionId, chatRequest.prompt)
             _uiState.update { state ->
                 state.copy(messages = state.messages.map { msg ->
                     if (msg.id == assistantMsgId) msg.copy(
                         content = jobStatusLine(created.status),
-                        actionSummary = appendLine(msg.actionSummary, "Request ID: $requestId"),
+                        actionSummary = appendLine(msg.actionSummary, "Job request ID: $requestId"),
                     ) else msg
                 })
             }
@@ -2276,6 +2304,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 var consecutiveFailures = 0
                 var localElapsedBaseMs = resume?.startedAtMs?.takeIf { it > 0 }
                 while (true) {
+                    // Offline: pause instead of burning the failure budget; resume when back.
+                    val monitor = (getApplication<Application>() as? MyLocalAIApplication)?.networkMonitor
+                    if (monitor != null && !monitor.isOnline.value) {
+                        _uiState.update { it.copy(isAwaitingNetwork = true) }
+                        updateAsyncAssistantText(assistantMsgId, "Waiting for internet…", isStreaming = true)
+                        monitor.isOnline.first { it }
+                        _uiState.update { it.copy(isAwaitingNetwork = false) }
+                        consecutiveFailures = 0
+                        continue
+                    }
                     // Drain live SSE progress events.
                     while (true) {
                         val event = sseEvents.tryReceive().getOrNull() ?: break
@@ -2321,25 +2359,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             monitorActiveJobs()
                             val response = status.response ?: ChatResponse()
                             val responseRequestId = status.request_id.ifBlank { response.request_id.orEmpty() }
-                            applyAgentChatResponseToMessage(response, assistantMsgId, baseUrl, rememberAgentRequestId(responseRequestId))
-                            effectiveElapsed?.let { elapsed ->
-                                val elapsedLine = "Job elapsed: ${elapsed.toLong()}s"
-                                _uiState.update { state ->
-                                    state.copy(messages = state.messages.map { msg ->
-                                        if (msg.id == assistantMsgId) msg.copy(actionSummary = appendLine(msg.actionSummary, elapsedLine)) else msg
-                                    })
-                                }
-                            }
-                            if (responseRequestId.isNotBlank()) {
-                                val idLine = "Request ID: $responseRequestId"
-                                _uiState.update { state ->
-                                    state.copy(messages = state.messages.map { msg ->
-                                        if (msg.id == assistantMsgId) {
-                                            msg.copy(actionSummary = if (msg.actionSummary.lineSequence().any { it.trim() == idLine }) msg.actionSummary else appendLine(msg.actionSummary, idLine))
-                                        } else msg
-                                    })
-                                }
-                            }
+                            applyAgentChatResponseToMessage(
+                                response, assistantMsgId, baseUrl,
+                                rememberAgentRequestId(responseRequestId),
+                                requestIdForMarker = responseRequestId,
+                            )
                             _uiState.update { it.copy(agentChatRetryKey = null, agentChatRetryBaseUrl = null) }
                             break
                         }
@@ -2355,19 +2379,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                     registerSoftwareTaskOffers(listOf(SoftwareTaskOffer(task_id = it, status = "running", phase = "delegated")), baseUrl)
                                 }
                             }
-                            val taskRef = taskId?.let { "Job $it" } ?: "A software task"
-                            val responseText = response.message?.content?.takeIf(String::isNotBlank) ?: response.assistant_text.orEmpty()
-                            updateAsyncAssistantText(
-                                assistantMsgId,
-                                buildString {
-                                    append("$taskRef has been delegated.")
-                                    if (responseText.isNotBlank()) {
-                                        append("\n\n").append(responseText)
-                                    }
-                                    append("\n\n[Task delegated] This request is now handled by a software task. See the Software tasks section to follow progress and verification.")
-                                }.trim(),
-                                isStreaming = false
+                            val responseText = AgentAnswerSanitizer.sanitize(
+                                response.message?.content?.takeIf(String::isNotBlank) ?: response.assistant_text.orEmpty()
                             )
+                            updateAsyncAssistantText(assistantMsgId, responseText, isStreaming = false)
                             val taskSummary = offers.firstOrNull()
                             val delegatedSummary = taskSummary?.let { offer ->
                                 "Status: ${offer.status} · Phase: ${offer.phase.ifBlank { "—" }}"
@@ -2520,11 +2535,39 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             } catch (e: Exception) {
-                // Never automatically replay timed-out or network-failed sends: the user may retry manually.
-                showAsyncError(assistantMsgId, "[Error] Could not reach the workstation to start the job: ${e.displayMessage("Connection error.")}")
-                return null
+                val isTimeout = e is java.net.SocketTimeoutException ||
+                    e is java.util.concurrent.TimeoutException ||
+                    e.cause is java.net.SocketTimeoutException ||
+                    e.message?.contains("timeout", ignoreCase = true) == true
+                if (isTimeout) {
+                    // A timed-out send may already have executed remotely — never auto-replay.
+                    showAsyncError(assistantMsgId, "[Error] The request timed out. Check the PC before retrying.")
+                    return null
+                }
+                // Network drop: hold the send, retry on reconnect with the SAME key (server dedupes).
+                if (!awaitNetwork(assistantMsgId)) {
+                    showAsyncError(assistantMsgId, "[Error] Could not reach the workstation to start the job: ${e.displayMessage("Connection error.")}")
+                    return null
+                }
+                attempts++
+                // Back off even when "online" — the bridge itself may be unreachable (Tailscale off),
+                // otherwise a failing POST would spin in a tight loop.
+                delay((1_000L * attempts).coerceAtMost(10_000L))
+                continue
             }
         }
+    }
+
+    private suspend fun awaitNetwork(assistantMsgId: String): Boolean {
+        val monitor = (getApplication<Application>() as? MyLocalAIApplication)?.networkMonitor
+            ?: return false
+        if (monitor.isOnline.value) return true
+        _uiState.update { it.copy(isAwaitingNetwork = true) }
+        updateAsyncAssistantText(assistantMsgId, "Waiting for internet…", isStreaming = true)
+        monitor.isOnline.first { it }
+        _uiState.update { it.copy(isAwaitingNetwork = false) }
+        updateAsyncAssistantText(assistantMsgId, jobStatusLine("queued"), isStreaming = true)
+        return true
     }
 
     private fun jobStatusLine(status: String): String = when (status.lowercase()) {

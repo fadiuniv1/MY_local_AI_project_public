@@ -409,6 +409,19 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            if (uiState.isAwaitingNetwork) {
+                Surface(
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "No internet — waiting to reconnect. Your request is held safely.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                    )
+                }
+            }
             val health = uiState.serverHealthMetrics
             val lowMemory = health?.availableMemoryBytes?.let { it < 1_073_741_824L } == true
             val stuck = (health?.staleTaskHeartbeats ?: 0) > 0

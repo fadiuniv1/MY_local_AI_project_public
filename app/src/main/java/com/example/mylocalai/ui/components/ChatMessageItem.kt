@@ -188,7 +188,10 @@ fun ChatMessageItem(
                                     ),
                                     border = null
                                 )
-                                if (!message.content.contains("[Connection Error]", ignoreCase = true) && !isTimeout) {
+                                val isNetworkFailure = message.content.contains("[Connection Error]", ignoreCase = true) ||
+                                    message.content.contains("Could not reach the workstation", ignoreCase = true) ||
+                                    message.content.contains("timed out", ignoreCase = true)
+                                if (!isNetworkFailure && !isTimeout) {
                                     AssistChip(
                                         onClick = { onDiagnoseClick(message.id) },
                                         label = { Text("🩺 Ask AI to Diagnose") },
@@ -237,14 +240,14 @@ fun ChatMessageItem(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
-                            Text("Delegated software task", style = MaterialTheme.typography.labelMedium)
+                            Text("⚙ Working on PC", style = MaterialTheme.typography.labelMedium)
                             Text(
                                 message.delegatedSummary ?: message.delegatedTaskId.orEmpty(),
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 3,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Text("Tap to open", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            Text("View details", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
                     }
                     Spacer(modifier = Modifier.size(6.dp))
