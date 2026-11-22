@@ -1,6 +1,7 @@
 package com.example.mylocalai
 
 import com.example.mylocalai.util.AgentAnswerSanitizer
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -90,5 +91,32 @@ class AgentAnswerSanitizerTest {
 
         assertTrue(clean.contains("```python"))
         assertTrue(clean.contains("print(\"hello\")"))
+    }
+
+    @Test
+    fun keepsBulletPointsStartingWithInlineCodeInRealAnswer() {
+        val raw = """
+            **Remote Execution Summary:**
+            - `write_file(/home/snow/Desktop/index.html)`
+            - `write_file(/home/snow/Desktop/style.css)`
+
+            I created the website with these files:
+            - `index.html` - main page with portfolio layout
+            - `style.css` - responsive styling and themes
+        """.trimIndent()
+
+        val clean = AgentAnswerSanitizer.sanitize(raw)
+
+        assertFalse(clean.contains("Remote Execution Summary"))
+        assertFalse(clean.contains("write_file"))
+        assertTrue(clean.contains("I created the website with these files:"))
+        assertTrue(clean.contains("- `index.html` - main page with portfolio layout"))
+        assertTrue(clean.contains("- `style.css` - responsive styling and themes"))
+    }
+
+    @Test
+    fun handlesEmptyAndWhitespaceOnlyText() {
+        assertEquals("", AgentAnswerSanitizer.sanitize(""))
+        assertEquals("   ", AgentAnswerSanitizer.sanitize("   "))
     }
 }

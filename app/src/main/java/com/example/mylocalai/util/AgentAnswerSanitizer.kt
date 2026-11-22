@@ -10,6 +10,7 @@ object AgentAnswerSanitizer {
         var skipNextFence = false
         val fenceBuffer = mutableListOf<String>()
         var skipDelegatedSentence = false
+        var inRemoteExecutionSummary = false
         for (raw in text.lines()) {
             val line = raw.trim()
             if (fenceOpen != null) {
@@ -34,7 +35,18 @@ object AgentAnswerSanitizer {
                 skipNextFence = false
                 continue
             }
-            if (line == "**Remote Execution Summary:**" || line.startsWith("- `")) continue
+            if (line == "**Remote Execution Summary:**") {
+                inRemoteExecutionSummary = true
+                continue
+            }
+            if (inRemoteExecutionSummary) {
+                if (line.startsWith("- `") || line.startsWith("- ")) continue
+                if (line.isBlank()) {
+                    inRemoteExecutionSummary = false
+                    continue
+                }
+                inRemoteExecutionSummary = false
+            }
             if (line.equals("## Tool output", ignoreCase = true)) continue
             // Server tool dumps are formatted as "### tool" + ```text fence. The header
             // is dropped above; remember to drop the following fence as well so no raw

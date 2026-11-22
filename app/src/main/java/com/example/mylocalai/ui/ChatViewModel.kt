@@ -2738,16 +2738,34 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val text = when {
             event.event_type == "model_step" -> message.takeIf(String::isNotBlank)
             label != null && message.isBlank() -> label
-            label != null && message.isNotBlank() -> "$label: $message"
+            label != null && message.isNotBlank() -> {
+                if (event.event_type in setOf("tool_started", "tool_result") &&
+                    (message.startsWith("Preparing ", ignoreCase = true) ||
+                     message.startsWith("Running ", ignoreCase = true) ||
+                     message.startsWith("Finished ", ignoreCase = true))) {
+                    message
+                } else {
+                    "$label: $message"
+                }
+            }
             message.isNotBlank() -> message
             else -> null
         } ?: return
         _uiState.update { state ->
             state.copy(messages = state.messages.map { msg ->
                 if (msg.id == assistantMsgId && msg.actionSummary.lines().none { it.trim() == text }) {
+                    val updatedLatest = if (event.event_type == "model_step") {
+                        if (msg.latestEvent.isNullOrBlank() || msg.latestEvent?.startsWith("Working") == true) {
+                            message.take(160)
+                        } else {
+                            msg.latestEvent
+                        }
+                    } else {
+                        message.takeIf(String::isNotBlank)?.take(160) ?: msg.latestEvent
+                    }
                     msg.copy(
                         actionSummary = appendLine(msg.actionSummary, text),
-                        latestEvent = message.takeIf(String::isNotBlank)?.take(160) ?: msg.latestEvent,
+                        latestEvent = updatedLatest,
                     )
                 } else msg
             })

@@ -213,7 +213,10 @@ fun ChatMessageItem(
                             text = buildString {
                                 append(if (message.jobStatus.equals("queued", true)) "Waiting…" else "Working…")
                                 message.elapsedSeconds?.let { append(" · ").append(it).append("s") }
-                                message.latestEvent?.takeIf(String::isNotBlank)?.let { append("\n").append(it) }
+                                val event = message.latestEvent?.trim()
+                                if (!event.isNullOrBlank() && !event.startsWith("Working", ignoreCase = true)) {
+                                    append("\n").append(event)
+                                }
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFF89DCEB),

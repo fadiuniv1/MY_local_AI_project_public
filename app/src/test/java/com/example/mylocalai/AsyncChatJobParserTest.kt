@@ -193,4 +193,41 @@ class AsyncChatJobParserTest {
         assertEquals("model_step", event.event_type)
         assertEquals("", event.message)
     }
+
+    @Test
+    fun asyncChatJobEvent_deserializesToolStartedAndResultEvents() {
+        val gson = Gson()
+        val startedJson = """{"event_id": 10, "event_type": "tool_started", "message": "Preparing write_file"}"""
+        val resultJson = """{"event_id": 11, "event_type": "tool_result", "message": "Finished write_file"}"""
+
+        val started = gson.fromJson(startedJson, AsyncChatJobEvent::class.java)
+        val result = gson.fromJson(resultJson, AsyncChatJobEvent::class.java)
+
+        assertEquals("tool_started", started.event_type)
+        assertEquals("Preparing write_file", started.message)
+        assertEquals("tool_result", result.event_type)
+        assertEquals("Finished write_file", result.message)
+    }
+
+    @Test
+    fun asyncChatJobEvent_deserializesHeartbeatModelStep() {
+        val gson = Gson()
+        val json = """{"event_id": 12, "event_type": "model_step", "message": "Working (15s)"}"""
+
+        val event = gson.fromJson(json, AsyncChatJobEvent::class.java)
+
+        assertEquals("model_step", event.event_type)
+        assertEquals("Working (15s)", event.message)
+    }
+
+    @Test
+    fun asyncChatJobEvent_deserializesStreamingTokenEvent() {
+        val gson = Gson()
+        val json = """{"event_id": 13, "event_type": "token", "message": "Hello world"}"""
+
+        val event = gson.fromJson(json, AsyncChatJobEvent::class.java)
+
+        assertEquals("token", event.event_type)
+        assertEquals("Hello world", event.message)
+    }
 }
