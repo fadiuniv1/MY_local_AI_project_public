@@ -75,6 +75,7 @@ class ChatRepository(context: Context) {
     suspend fun renameSession(sessionId: String, title: String) = localHistory.renameSession(sessionId, title)
     suspend fun saveMessage(sessionId: String, message: ChatMessage) = localHistory.saveMessage(sessionId, message)
     suspend fun deleteSession(sessionId: String) = localHistory.deleteSession(sessionId)
+    suspend fun deleteMessage(messageId: String) = localHistory.deleteMessage(messageId)
     suspend fun clearMessagesForSession(sessionId: String) = localHistory.clearMessagesForSession(sessionId)
     suspend fun clearMessagesForSessions(sessionIds: List<String>) = localHistory.clearMessagesForSessions(sessionIds)
     suspend fun resetServerSession(baseUrl: String, sessionId: String): SessionResetResponse =

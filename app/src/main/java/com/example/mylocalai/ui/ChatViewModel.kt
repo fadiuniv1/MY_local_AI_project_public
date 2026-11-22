@@ -2288,7 +2288,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { state ->
                 state.copy(messages = state.messages.map { msg ->
                     if (msg.id == assistantMsgId) msg.copy(
-                        content = jobStatusLine(created.status),
+                        content = "",
+                        jobStatus = created.status,
+                        isStreaming = true,
                         actionSummary = appendLine(msg.actionSummary, "Job request ID: $requestId"),
                     ) else msg
                 })
@@ -2354,6 +2356,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     _uiState.update { it.copy(activeChatJobElapsedSeconds = effectiveElapsed?.toLong()) }
                     when (status.status) {
                         "completed" -> {
+                            removeDuplicateJobMessages(requestId, assistantMsgId)
                             _uiState.update { it.copy(lastChatJobId = requestId) }
                             preferencesRepository.clearPendingAgentChatRequest(pendingRequest.idempotencyKey)
                             monitorActiveJobs()
@@ -2368,6 +2371,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             break
                         }
                         "delegated" -> {
+                            removeDuplicateJobMessages(requestId, assistantMsgId)
                             preferencesRepository.clearPendingAgentChatRequest(pendingRequest.idempotencyKey)
                             val response = status.response ?: ChatResponse()
                             val offers = extractSoftwareTaskOffers(response)
@@ -2400,12 +2404,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             break
                         }
                         "failed", "cancelled", "interrupted" -> {
-                            if (status.status == "failed") {
-                                // A failed job is terminal: rotate the key so an explicit user
-                                // retry creates a new job instead of re-polling the same failure.
-                                preferencesRepository.clearPendingAgentChatRequest(pendingRequest.idempotencyKey)
-                                _uiState.update { it.copy(agentChatRetryKey = null, agentChatRetryBaseUrl = null) }
-                            }
+                            removeDuplicateJobMessages(requestId, assistantMsgId)
+                            // Any terminal failure is final: rotate the key so an explicit retry
+                            // creates a NEW job instead of re-polling the same dead request.
+                            preferencesRepository.clearPendingAgentChatRequest(pendingRequest.idempotencyKey)
+                            _uiState.update { it.copy(agentChatRetryKey = null, agentChatRetryBaseUrl = null) }
                             val response = status.response
                             val errorText = status.error?.takeIf(String::isNotBlank)
                                 ?: response?.error?.takeIf(String::isNotBlank)
@@ -2420,15 +2423,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             break
                         }
                         else -> {
-                            updateAsyncAssistantText(assistantMsgId, jobStatusLine(status.status), isStreaming = true)
-                            _uiState.update { state ->
-                                state.copy(messages = state.messages.map { msg ->
-                                    if (msg.id == assistantMsgId) msg.copy(
-                                        jobStatus = status.status,
-                                        elapsedSeconds = effectiveElapsed?.toLong(),
-                                    ) else msg
-                                })
-                            }
+                            updateAsyncJobProgress(assistantMsgId, status.status, effectiveElapsed?.toLong(), isStreaming = true)
                             try {
                                 val page = chatRepository.getAgentChatJobEvents(baseUrl, requestId, eventCursor)
                                 page.events.filter { it.event_id > eventCursor }.forEach { appendAsyncEventLine(assistantMsgId, it, seenAsyncEventIds) }
@@ -2566,7 +2561,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         updateAsyncAssistantText(assistantMsgId, "Waiting for internet…", isStreaming = true)
         monitor.isOnline.first { it }
         _uiState.update { it.copy(isAwaitingNetwork = false) }
-        updateAsyncAssistantText(assistantMsgId, jobStatusLine("queued"), isStreaming = true)
+        updateAsyncJobProgress(assistantMsgId, "queued", null, isStreaming = true)
         return true
     }
 
@@ -2617,6 +2612,39 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 delay(backoffMs)
                 backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
             }
+        }
+    }
+
+    private suspend fun removeDuplicateJobMessages(requestId: String, keepMessageId: String) {
+        if (requestId.isBlank()) return
+        val duplicates = _uiState.value.messages.filter { msg ->
+            msg.role == "assistant" && msg.id != keepMessageId &&
+                msg.actionSummary.lineSequence().any { it.trim() == "Job request ID: $requestId" }
+        }
+        if (duplicates.isEmpty()) return
+        duplicates.forEach { msg -> runCatching { chatRepository.deleteMessage(msg.id) } }
+        val ids = duplicates.mapTo(mutableSetOf()) { it.id }
+        _uiState.update { state -> state.copy(messages = state.messages.filterNot { it.id in ids }) }
+    }
+
+    private fun updateAsyncJobProgress(
+        assistantMsgId: String,
+        status: String,
+        elapsedSeconds: Long?,
+        isStreaming: Boolean,
+    ) {
+        _uiState.update { state ->
+            state.copy(
+                isStreaming = isStreaming,
+                messages = state.messages.map { msg ->
+                    if (msg.id == assistantMsgId) msg.copy(
+                        isStreaming = isStreaming,
+                        jobStatus = status,
+                        elapsedSeconds = elapsedSeconds,
+                        isJobFailure = false,
+                    ) else msg
+                },
+            )
         }
     }
 

@@ -148,19 +148,6 @@ fun ChatMessageItem(
                             terminalTheme = terminalTheme
                         )
 
-                        if (message.isStreaming && message.jobStatus != null) {
-                            Text(
-                                text = buildString {
-                                    append(if (message.jobStatus.equals("queued", true)) "Waiting…" else "Working…")
-                                    message.elapsedSeconds?.let { append(" · ").append(it).append("s") }
-                                    message.latestEvent?.takeIf(String::isNotBlank)?.let { append("\n").append(it) }
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF89DCEB),
-                                modifier = Modifier.padding(vertical = 6.dp)
-                            )
-                        }
-
                         if (!message.isStreaming && !hasError) {
                             Spacer(modifier = Modifier.size(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -188,16 +175,6 @@ fun ChatMessageItem(
                                     ),
                                     border = null
                                 )
-                                val isNetworkFailure = message.content.contains("[Connection Error]", ignoreCase = true) ||
-                                    message.content.contains("Could not reach the workstation", ignoreCase = true) ||
-                                    message.content.contains("timed out", ignoreCase = true)
-                                if (!isNetworkFailure && !isTimeout) {
-                                    AssistChip(
-                                        onClick = { onDiagnoseClick(message.id) },
-                                        label = { Text("🩺 Ask AI to Diagnose") },
-                                        border = null
-                                    )
-                                }
                             }
                         }
                     } else if (message.isStreaming && message.thinking.isBlank() && message.actionSummary.isBlank()) {
@@ -229,6 +206,19 @@ fun ChatMessageItem(
                             )
                             AssistChip(onClick = onRetryClick, label = { Text("Restore last prompt") })
                         }
+                    }
+                    // Single authoritative job progress — rendered even while the content is empty.
+                    if (message.isStreaming && message.jobStatus != null) {
+                        Text(
+                            text = buildString {
+                                append(if (message.jobStatus.equals("queued", true)) "Waiting…" else "Working…")
+                                message.elapsedSeconds?.let { append(" · ").append(it).append("s") }
+                                message.latestEvent?.takeIf(String::isNotBlank)?.let { append("\n").append(it) }
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF89DCEB),
+                            modifier = Modifier.padding(vertical = 6.dp)
+                        )
                     }
                 }
 

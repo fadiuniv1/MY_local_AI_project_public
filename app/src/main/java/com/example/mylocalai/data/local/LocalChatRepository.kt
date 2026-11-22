@@ -70,6 +70,8 @@ class LocalChatRepository(context: Context) {
         dao.touchSession(sessionId, System.currentTimeMillis())
     }
 
+    suspend fun deleteMessage(messageId: String) = dao.deleteMessage(messageId)
+
     suspend fun clearMessagesForSession(sessionId: String) {
         dao.clearMessagesForSession(sessionId)
         dao.touchSession(sessionId, System.currentTimeMillis())
