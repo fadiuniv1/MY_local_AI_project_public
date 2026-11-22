@@ -125,6 +125,7 @@ data class ChatUiState(
     val activeChatJobElapsedSeconds: Long? = null,
     val lastChatJobId: String? = null,
     val forceLegacyChat: Boolean = false,
+    val delegateLongWork: Boolean = false,
     val isOnline: Boolean = true,
     val isAwaitingNetwork: Boolean = false,
     val filePreviewState: FilePreviewState? = null,
@@ -245,6 +246,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val savedTerminalTheme = preferencesRepository.terminalThemeFlow.first()
             val savedActiveSessionId = preferencesRepository.activeSessionIdFlow.first()
             val savedForceLegacyChat = preferencesRepository.forceLegacyChatFlow.first()
+            val savedDelegateLongWork = preferencesRepository.delegateLongWorkFlow.first()
 
             _uiState.update { state ->
                 state.copy(
@@ -254,7 +256,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     systemPrompt = savedSystemPrompt,
                     selectedModel = savedSelectedModel,
                     terminalTheme = savedTerminalTheme,
-                    forceLegacyChat = savedForceLegacyChat
+                    forceLegacyChat = savedForceLegacyChat,
+                    delegateLongWork = savedDelegateLongWork,
                 )
             }
 
@@ -726,6 +729,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             session_id = job.sessionId,
             model = _uiState.value.selectedModel,
             prompt = job.prompt,
+            tool_mode = if (_uiState.value.delegateLongWork) "full" else "direct",
         )
         streamingJob = viewModelScope.launch {
             runAgentChatJobFlow(
@@ -2023,6 +2027,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         session_id = messageSessionId,
                         model = model,
                         prompt = text,
+                        tool_mode = if (_uiState.value.delegateLongWork) "full" else "direct",
                         images = images
                     )
                     val requestFingerprint = agentChatRequestFingerprint(chatRequest)
@@ -2303,6 +2308,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             }
             try {
                 var eventCursor = resume?.eventCursor ?: 0L
+                var lastTokenEventId = 0L
                 var consecutiveFailures = 0
                 var localElapsedBaseMs = resume?.startedAtMs?.takeIf { it > 0 }
                 while (true) {
@@ -2319,7 +2325,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     // Drain live SSE progress events.
                     while (true) {
                         val event = sseEvents.tryReceive().getOrNull() ?: break
-                        appendAsyncEventLine(assistantMsgId, event, seenAsyncEventIds)
+                        if (event.event_type == "token") {
+                            // SSE replays from the beginning on reconnect; ignore replayed tokens.
+                            if (event.event_id > lastTokenEventId) {
+                                lastTokenEventId = event.event_id
+                                appendTokenToAssistant(assistantMsgId, event.message)
+                            }
+                        } else {
+                            appendAsyncEventLine(assistantMsgId, event, seenAsyncEventIds)
+                        }
                     }
                     val status = try {
                         chatRepository.getAgentChatJob(baseUrl, requestId)
@@ -2426,7 +2440,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             updateAsyncJobProgress(assistantMsgId, status.status, effectiveElapsed?.toLong(), isStreaming = true)
                             try {
                                 val page = chatRepository.getAgentChatJobEvents(baseUrl, requestId, eventCursor)
-                                page.events.filter { it.event_id > eventCursor }.forEach { appendAsyncEventLine(assistantMsgId, it, seenAsyncEventIds) }
+                                page.events.filter { it.event_id > eventCursor }.forEach { event ->
+                                    if (event.event_type == "token") {
+                                        if (event.event_id > lastTokenEventId) {
+                                            lastTokenEventId = event.event_id
+                                            appendTokenToAssistant(assistantMsgId, event.message)
+                                        }
+                                    } else {
+                                        appendAsyncEventLine(assistantMsgId, event, seenAsyncEventIds)
+                                    }
+                                }
                                 if (page.next_after_id > eventCursor) {
                                     eventCursor = page.next_after_id
                                     preferencesRepository.saveActiveChatJob(
@@ -2676,8 +2699,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun appendLine(existing: String, line: String): String =
         if (existing.isBlank()) line else existing + "\n" + line
 
+    private fun appendTokenToAssistant(assistantMsgId: String, token: String) {
+        if (token.isEmpty()) return
+        _uiState.update { state ->
+            state.copy(messages = state.messages.map { msg ->
+                if (msg.id == assistantMsgId) msg.copy(content = msg.content + token) else msg
+            })
+        }
+    }
+
     private fun appendAsyncEventLine(assistantMsgId: String, event: AsyncChatJobEvent, seenIds: MutableSet<Long>) {
         if (event.event_id > 0 && !seenIds.add(event.event_id)) return
+        // Streamed answer fragments belong in the message body, never in the action summary.
+        if (event.event_type == "token") return
         val message = event.message.ifBlank {
             event.data?.takeIf { it.isJsonPrimitive && !it.isJsonNull }?.asString?.takeIf(String::isNotBlank).orEmpty()
         }
@@ -3060,6 +3094,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun setForceLegacyChat(enabled: Boolean) {
         _uiState.update { it.copy(forceLegacyChat = enabled) }
         viewModelScope.launch { preferencesRepository.saveForceLegacyChat(enabled) }
+    }
+
+    fun setDelegateLongWork(enabled: Boolean) {
+        _uiState.update { it.copy(delegateLongWork = enabled) }
+        viewModelScope.launch { preferencesRepository.saveDelegateLongWork(enabled) }
     }
 
     fun clearErrorMessage() {

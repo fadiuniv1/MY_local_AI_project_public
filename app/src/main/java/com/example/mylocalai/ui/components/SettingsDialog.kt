@@ -63,6 +63,8 @@ fun SettingsDialog(
     availableModels: List<String> = emptyList(),
     forceLegacyChat: Boolean = false,
     onForceLegacyChatChange: (Boolean) -> Unit = {},
+    delegateLongWork: Boolean = false,
+    onDelegateLongWorkChange: (Boolean) -> Unit = {},
     onRefreshModels: () -> Unit = {},
     onDismiss: () -> Unit,
     onSave: (mode: ConnectionMode, agentUrl: String, pureChatUrl: String, systemPrompt: String, model: String, terminalTheme: String) -> Unit
@@ -337,6 +339,12 @@ fun SettingsDialog(
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
+                }
+
+                // Delegate long work to a durable background task (off by default: work stays in chat).
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text("Delegate long work to background task", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    Switch(checked = delegateLongWork, onCheckedChange = onDelegateLongWorkChange)
                 }
 
                 // Debug: force legacy synchronous chat (buried in settings, not the composer)

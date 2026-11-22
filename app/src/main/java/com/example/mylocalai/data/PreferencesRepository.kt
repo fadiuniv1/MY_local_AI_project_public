@@ -44,6 +44,7 @@ class PreferencesRepository(private val context: Context) {
         private val KEY_PENDING_AGENT_CHAT = stringPreferencesKey("pending_agent_chat_request")
         private val KEY_ACTIVE_CHAT_JOB = stringPreferencesKey("active_chat_job")
         private val KEY_FORCE_LEGACY_CHAT = booleanPreferencesKey("force_legacy_chat")
+        private val KEY_DELEGATE_LONG_WORK = booleanPreferencesKey("delegate_long_work")
 
         val DEFAULT_AGENT_BASE_URL = BuildConfig.REMOTE_API_BASE_URL.trimEnd('/')
         val DEFAULT_PURE_CHAT_BASE_URL = BuildConfig.REMOTE_API_BASE_URL.trimEnd('/').replace(Regex(":\\d+$"), ":11434")
@@ -233,9 +234,14 @@ class PreferencesRepository(private val context: Context) {
     }
 
     val forceLegacyChatFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_FORCE_LEGACY_CHAT] ?: false }
+    val delegateLongWorkFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_DELEGATE_LONG_WORK] ?: false }
 
     suspend fun saveForceLegacyChat(enabled: Boolean) {
         context.dataStore.edit { it[KEY_FORCE_LEGACY_CHAT] = enabled }
+    }
+
+    suspend fun saveDelegateLongWork(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_DELEGATE_LONG_WORK] = enabled }
     }
 
     suspend fun getActiveChatJob(): PersistedChatJob? {

@@ -36,6 +36,14 @@ android {
         compose = true
         buildConfig = true
     }
+
+    testOptions {
+        unitTests.all {
+            // This machine has a small paging file; avoid spawning one JVM per CPU core.
+            it.maxParallelForks = 1
+            it.jvmArgs("-Xmx512m", "-Dfile.encoding=UTF-8")
+        }
+    }
 }
 
 dependencies {

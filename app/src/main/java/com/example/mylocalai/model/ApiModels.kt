@@ -8,7 +8,8 @@ data class ChatRequest(
     val session_id: String,
     val model: String = "qwen3.5:4b",
     val prompt: String,
-    val tool_mode: String = "full",
+    // "direct" keeps work in the conversation; "full" allows durable task delegation.
+    val tool_mode: String = "direct",
     val images: List<String> = emptyList(),
 )
 
