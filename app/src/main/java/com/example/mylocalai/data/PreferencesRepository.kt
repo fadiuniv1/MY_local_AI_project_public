@@ -15,6 +15,7 @@ import com.example.mylocalai.model.SoftwareTaskRequest
 import com.example.mylocalai.model.TrackedSoftwareTask
 import com.example.mylocalai.model.SoftwareTaskEvent
 import com.example.mylocalai.model.PendingAgentChatRequest
+import com.example.mylocalai.model.QueuedPromptData
 import com.example.mylocalai.model.PersistedChatJob
 import com.example.mylocalai.BuildConfig
 import kotlinx.coroutines.flow.Flow
@@ -43,6 +44,7 @@ class PreferencesRepository(private val context: Context) {
         private val KEY_PENDING_SOFTWARE_TASK = stringPreferencesKey("pending_software_task_create")
         private val KEY_PENDING_AGENT_CHAT = stringPreferencesKey("pending_agent_chat_request")
         private val KEY_ACTIVE_CHAT_JOB = stringPreferencesKey("active_chat_job")
+        private val KEY_QUEUED_PROMPTS = stringPreferencesKey("queued_chat_prompts")
         private val KEY_FORCE_LEGACY_CHAT = booleanPreferencesKey("force_legacy_chat")
         private val KEY_DELEGATE_LONG_WORK = booleanPreferencesKey("delegate_long_work")
 
@@ -231,6 +233,21 @@ class PreferencesRepository(private val context: Context) {
             if (remaining.isEmpty()) preferences.remove(KEY_PENDING_AGENT_CHAT)
             else preferences[KEY_PENDING_AGENT_CHAT] = Gson().toJson(remaining)
         }
+    }
+
+    suspend fun getQueuedPrompts(): List<QueuedPromptData> {
+        val raw = context.dataStore.data.map { it[KEY_QUEUED_PROMPTS] }.first() ?: return emptyList()
+        return runCatching {
+            Gson().fromJson(raw, Array<QueuedPromptData>::class.java)?.toList().orEmpty()
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun saveQueuedPrompts(items: List<QueuedPromptData>) {
+        context.dataStore.edit { it[KEY_QUEUED_PROMPTS] = Gson().toJson(items.takeLast(50)) }
+    }
+
+    suspend fun clearQueuedPrompts() {
+        context.dataStore.edit { it.remove(KEY_QUEUED_PROMPTS) }
     }
 
     val forceLegacyChatFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_FORCE_LEGACY_CHAT] ?: false }

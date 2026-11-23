@@ -49,6 +49,7 @@ import com.example.mylocalai.model.SoftwareTaskDiff
 import com.example.mylocalai.model.TrackedSoftwareTask
 import com.example.mylocalai.model.PendingSoftwareTaskCreate
 import com.example.mylocalai.model.PendingAgentChatRequest
+import com.example.mylocalai.model.QueuedPromptData
 import com.example.mylocalai.model.SoftwareTaskOffer
 import com.example.mylocalai.data.remote.SoftwareTaskParser
 import com.example.mylocalai.data.remote.ApiError
@@ -212,6 +213,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     private val promptQueue = ArrayDeque<QueuedPrompt>()
+    private fun persistQueue() {
+        val session = _uiState.value.sessionId
+        val items = promptQueue.map {
+            QueuedPromptData(it.text, it.images, it.userMsg.id, it.assistantId, session)
+        }
+        viewModelScope.launch { runCatching { preferencesRepository.saveQueuedPrompts(items) } }
+    }
     private var streamingJob: Job? = null
     private var activeAgentChatJobId: String? = null
     private var activeRequestGeneration: Long = 0L
@@ -275,6 +283,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val initialSessionId = sessions.firstOrNull { it.sessionId == savedActiveSessionId }?.sessionId
                 ?: sessions.firstOrNull()?.sessionId
             if (initialSessionId != null) switchSession(initialSessionId) else createNewSession()
+            restoreQueuedPrompts()
 
             fetchBridgeHelp()
             fetchModels()
@@ -2010,12 +2019,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { state ->
             state.copy(messages = state.messages + userMsg + placeholder, queuedCount = promptQueue.size)
         }
+        persistQueue()
     }
 
     private fun startNextQueuedPrompt() {
         val next = promptQueue.removeFirstOrNull()
         if (next == null) {
             _uiState.update { it.copy(queuedCount = 0) }
+            viewModelScope.launch { runCatching { preferencesRepository.clearQueuedPrompts() } }
             return
         }
         val positions = promptQueue.mapIndexed { index, queued -> queued.assistantId to index + 1 }.toMap()
@@ -2037,7 +2048,41 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 isStreaming = true,
             )
         }
+        persistQueue()
         startPrompt(next.text, next.images, queuedUser = next.userMsg, queuedAssistantId = next.assistantId)
+    }
+
+    private suspend fun restoreQueuedPrompts() {
+        val saved = preferencesRepository.getQueuedPrompts()
+        if (saved.isEmpty()) return
+        val session = _uiState.value.sessionId
+        val mine = saved.filter { it.sessionId == session }
+        if (mine.isEmpty()) return
+        val restored = mine.map { data ->
+            val user = ChatMessage(
+                id = data.userMsgId.ifBlank { UUID.randomUUID().toString() },
+                role = "user", content = data.text, jobStatus = "queued",
+            )
+            val assistantId = data.assistantId.ifBlank { UUID.randomUUID().toString() }
+            QueuedPrompt(data.text, data.images, user, assistantId)
+        }
+        promptQueue.addAll(restored)
+        val placeholders = restored.map { queued ->
+            ChatMessage(
+                id = queued.assistantId, role = "assistant", content = "",
+                jobStatus = "queued", queuePosition = 0,
+            )
+        }
+        val positions = promptQueue.mapIndexed { index, queued -> queued.assistantId to index + 1 }.toMap()
+        _uiState.update { state ->
+            state.copy(
+                messages = state.messages + restored.map { it.userMsg } + placeholders.map { placeholder ->
+                    placeholder.copy(queuePosition = positions[placeholder.id])
+                },
+                queuedCount = promptQueue.size,
+            )
+        }
+        if (!_uiState.value.isStreaming && streamingJob?.isActive != true) startNextQueuedPrompt()
     }
 
     private fun startPrompt(
@@ -2864,6 +2909,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         streamingJob?.cancel()
         streamingJob = null
         promptQueue.clear()
+        viewModelScope.launch { runCatching { preferencesRepository.clearQueuedPrompts() } }
         _uiState.update { currentState ->
             val updatedMessages = currentState.messages.map { msg ->
                 when {
@@ -2922,7 +2968,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             preferencesRepository.saveActiveSessionId(sessionId)
             chatRepository.getMessagesFlow(sessionId).collect { messages ->
                 if (_uiState.value.sessionId == sessionId && !_uiState.value.isStreaming) {
-                    _uiState.update { it.copy(messages = messages) }
+                    _uiState.update { state ->
+                        val queued = state.messages.filter {
+                            it.queuePosition != null || it.jobStatus == "queued"
+                        }
+                        state.copy(messages = messages + queued)
+                    }
                 }
             }
         }
