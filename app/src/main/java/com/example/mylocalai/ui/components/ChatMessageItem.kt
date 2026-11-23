@@ -81,6 +81,7 @@ fun ChatMessageItem(
     onToggleThinking: (String) -> Unit,
     onToggleAction: (String) -> Unit,
     onFileClick: (String) -> Unit = {},
+    onOpenInBrowser: (String) -> Unit = {},
     onRetryClick: () -> Unit = {},
     onDiagnoseClick: (String) -> Unit = {},
     onCopyClick: (String) -> Unit = {},
@@ -267,6 +268,15 @@ fun ChatMessageItem(
                                             contentDescription = "Copy file path",
                                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                             modifier = Modifier.size(12.dp)
+                                        )
+                                    }
+                                    if (path.endsWith(".html", true) || path.endsWith(".htm", true)) {
+                                        Text(
+                                            text = "🌐",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            modifier = Modifier
+                                                .padding(end = 8.dp, top = 4.dp, bottom = 4.dp)
+                                                .clickable { onOpenInBrowser(path) }
                                         )
                                     }
                                 }

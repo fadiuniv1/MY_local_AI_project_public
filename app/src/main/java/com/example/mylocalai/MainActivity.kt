@@ -481,6 +481,9 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                             onFileClick = { filePath ->
                                 viewModel.openFileViewer(filePath)
                             },
+                            onOpenInBrowser = { filePath ->
+                                viewModel.openFileOnPc(filePath)
+                            },
                             onRetryClick = {
                                 viewModel.retryLastMessage()
                             },

@@ -1293,6 +1293,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun launchRemoteApp(applicationId: String, args: List<String> = emptyList()) = runBridgeTool("Launch desktop app: $applicationId") {
         chatRepository.launchApp(_uiState.value.agentBaseUrl, AppLaunchRequest(applicationId, args))
     }
+    fun openFileOnPc(path: String) = runBridgeTool("Open on PC: $path") {
+        chatRepository.launchApp(_uiState.value.agentBaseUrl, AppLaunchRequest(path))
+    }
     fun desktopAction(request: DesktopRequest) = runBridgeTool("Desktop action: ${request.action}") {
         val isScreenshot = request.action.equals("screenshot", ignoreCase = true)
         val response = try {
