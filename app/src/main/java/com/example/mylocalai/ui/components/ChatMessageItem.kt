@@ -61,6 +61,16 @@ import com.example.mylocalai.model.ToolResultDto
 import com.example.mylocalai.ui.theme.AssistantBubbleColor
 import com.example.mylocalai.ui.theme.UserBubbleColor
 
+/** Extract distinct absolute PC file paths from agent prose, for inline preview chips. */
+internal fun extractMentionedFilePaths(text: String): List<String> {
+    return Regex("(/[A-Za-z0-9_./-]+\\.(?:html|yaml|json|csv|java|cpp|log|txt|kt|py|sh|md|css|js|ts|xml|yml|h))(?![A-Za-z0-9])")
+        .findAll(text)
+        .map { it.value.trimEnd('.', ',', ')', ']', '"', '\'') }
+        .distinct()
+        .take(8)
+        .toList()
+}
+
 @Composable
 fun ChatMessageItem(
     message: ChatMessage,
@@ -83,6 +93,9 @@ fun ChatMessageItem(
     // Only real job/HTTP failures set this flag — ordinary prose containing "error"
     // must not turn into a retry/diagnose prompt.
     val hasError = message.isJobFailure
+
+    // Absolute PC paths mentioned in the final answer become tappable preview chips.
+    val mentionedFiles = remember(message.content) { extractMentionedFilePaths(message.content) }
 
     Box(
         modifier = modifier
@@ -225,6 +238,43 @@ fun ChatMessageItem(
                     }
                 }
 
+                // File chips for paths in the final answer: tap to preview, icon to copy path.
+                if (!isUser && !message.isStreaming && mentionedFiles.isNotEmpty()) {
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                    ) {
+                        for (path in mentionedFiles) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                modifier = Modifier.clickable { onFileClick(path) }
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "📄 ${path.substringAfterLast('/')}",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp)
+                                    )
+                                    IconButton(
+                                        onClick = { onCopyClick(path) },
+                                        modifier = Modifier.size(24.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.ContentCopy,
+                                            contentDescription = "Copy file path",
+                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if (!isUser && message.delegatedTaskId != null) {
                     Card(
                         modifier = Modifier
@@ -259,6 +309,7 @@ fun ChatMessageItem(
 @Composable
 private fun ToolResultCard(result: ToolResultDto, key: String, onFileClick: (String) -> Unit) {
     var expanded by remember(key) { mutableStateOf(false) }
+    var diffExpanded by remember(key) { mutableStateOf(false) }
     val resultText = buildString {
         result.output?.takeIf(String::isNotBlank)?.let { append(it) }
         result.stdout?.takeIf(String::isNotBlank)?.let { if (isNotEmpty()) append('\n'); append("stdout:\n").append(it) }
@@ -280,6 +331,40 @@ private fun ToolResultCard(result: ToolResultDto, key: String, onFileClick: (Str
                     else -> if (expanded) "Hide" else "Details"
                 }
                 Text(status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            // Inline unified diff for write_file overwrites (collapsible, color-coded).
+            result.diff?.takeIf(String::isNotBlank)?.let { diffText ->
+                Text(
+                    text = if (diffExpanded) "📝 Diff ▴ Hide" else "📝 Diff ▾ Show",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 6.dp).clickable { diffExpanded = !diffExpanded }
+                )
+                if (diffExpanded) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp))
+                            .padding(6.dp)
+                    ) {
+                        diffText.lineSequence().forEach { line ->
+                            val lineColor = when {
+                                line.startsWith("+") && !line.startsWith("+++") -> Color(0xFF4ADE80)
+                                line.startsWith("-") && !line.startsWith("---") -> Color(0xFFF87171)
+                                line.startsWith("@@") -> Color(0xFF7DD3FC)
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                            Text(
+                                text = line,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = FontFamily.Monospace, fontSize = 11.sp
+                                ),
+                                color = lineColor
+                            )
+                        }
+                    }
+                }
             }
             if (expanded) {
                 result.arguments?.takeIf { it.size() > 0 }?.let {
@@ -323,10 +408,14 @@ fun AgentTerminalBlock(
 ) {
     val scrollState = rememberScrollState()
 
-    // Simple file path regex extraction for previewing files mentioned in tool execution logs
+    // Prefer absolute paths (usable by the file viewer); fall back to bare filenames.
     val detectedFilesList: List<String> = remember(actionSummaryText) {
-        val regex = Regex("([a-zA-Z0-9_-]+\\.(py|json|txt|kt|java|sh|md|cpp|h|html|css|js|ts|csv))")
-        regex.findAll(actionSummaryText).map { it.value }.distinct().toList()
+        val absolute = Regex("(/[A-Za-z0-9_./-]+\\.(?:html|json|java|cpp|txt|kt|py|sh|md|css|js|ts|csv|h))(?![A-Za-z0-9])")
+            .findAll(actionSummaryText).map { it.value }.distinct().toList()
+        absolute.ifEmpty {
+            Regex("([a-zA-Z0-9_-]+\\.(?:html|json|java|cpp|txt|kt|py|sh|md|css|js|ts|csv|h))(?![A-Za-z0-9])")
+                .findAll(actionSummaryText).map { it.value }.distinct().toList()
+        }
     }
 
     Column(
@@ -424,7 +513,7 @@ fun AgentTerminalBlock(
                                 modifier = Modifier.clickable { onFileClick(file) }
                             ) {
                                 Text(
-                                    text = "📄 $file",
+                                    text = "📄 ${file.substringAfterLast('/')}",
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                                     color = Color(0xFF58A6FF),
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)

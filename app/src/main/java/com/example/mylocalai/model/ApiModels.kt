@@ -103,6 +103,7 @@ data class ToolResultDto(
     val timed_out: Boolean? = null,
     val error: String? = null,
     val download_url: String? = null,
+    val diff: String? = null,
 )
 
 data class CommandRequest(
