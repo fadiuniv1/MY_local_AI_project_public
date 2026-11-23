@@ -97,6 +97,16 @@ fun ChatMessageItem(
 
     // Absolute PC paths mentioned in the final answer become tappable preview chips.
     val mentionedFiles = remember(message.content) { extractMentionedFilePaths(message.content) }
+    // Also derive chips from real tool results, so files show even if the answer omits paths.
+    val toolFiles = remember(message.toolResults) {
+        message.toolResults.mapNotNull { result ->
+            val obj = result.data?.takeIf { it.isJsonObject }?.asJsonObject
+            obj?.get("path")?.takeIf { it.isJsonPrimitive }?.asString
+                ?: obj?.get("saved_path")?.takeIf { it.isJsonPrimitive }?.asString
+                ?: result.download_url
+        }.filter { it.startsWith("/") }.distinct().take(8)
+    }
+    val chipFiles = (mentionedFiles + toolFiles).distinct().take(8)
 
     Box(
         modifier = modifier
@@ -240,13 +250,13 @@ fun ChatMessageItem(
                 }
 
                 // File chips for paths in the final answer: tap to preview, icon to copy path.
-                if (!isUser && !message.isStreaming && mentionedFiles.isNotEmpty()) {
+                if (!isUser && !message.isStreaming && chipFiles.isNotEmpty()) {
                     Spacer(modifier = Modifier.size(6.dp))
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.horizontalScroll(rememberScrollState())
                     ) {
-                        for (path in mentionedFiles) {
+                        for (path in chipFiles) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.secondaryContainer,
@@ -272,7 +282,7 @@ fun ChatMessageItem(
                                     }
                                     if (path.endsWith(".html", true) || path.endsWith(".htm", true)) {
                                         Text(
-                                            text = "🌐",
+                                            text = "🌐 Open",
                                             style = MaterialTheme.typography.labelSmall,
                                             modifier = Modifier
                                                 .padding(end = 8.dp, top = 4.dp, bottom = 4.dp)
@@ -308,7 +318,12 @@ fun ChatMessageItem(
 
                 if (!isUser && message.toolResults.isNotEmpty()) {
                     message.toolResults.forEachIndexed { index, result ->
-                        ToolResultCard(result = result, key = "${message.id}-$index", onFileClick = onFileClick)
+                        ToolResultCard(
+                            result = result,
+                            key = "${message.id}-$index",
+                            onFileClick = onFileClick,
+                            onOpenInBrowser = onOpenInBrowser
+                        )
                     }
                 }
             }
@@ -317,7 +332,12 @@ fun ChatMessageItem(
 }
 
 @Composable
-private fun ToolResultCard(result: ToolResultDto, key: String, onFileClick: (String) -> Unit) {
+private fun ToolResultCard(
+    result: ToolResultDto,
+    key: String,
+    onFileClick: (String) -> Unit,
+    onOpenInBrowser: (String) -> Unit = {}
+) {
     var expanded by remember(key) { mutableStateOf(false) }
     var diffExpanded by remember(key) { mutableStateOf(false) }
     val resultText = buildString {
@@ -401,7 +421,15 @@ private fun ToolResultCard(result: ToolResultDto, key: String, onFileClick: (Str
                     val path = if (target.startsWith("http", true) || target.contains("path=")) runCatching {
                         android.net.Uri.parse(target).getQueryParameter("path")
                     }.getOrNull().orEmpty() else target
-                    if (path.isNotBlank()) AssistChip(onClick = { onFileClick(path) }, label = { Text("Open file") })
+                    if (path.isNotBlank()) {
+                        AssistChip(onClick = { onFileClick(path) }, label = { Text("Open file") })
+                        if (path.endsWith(".html", true) || path.endsWith(".htm", true)) {
+                            AssistChip(
+                                onClick = { onOpenInBrowser(path) },
+                                label = { Text("🌐 Open in browser") }
+                            )
+                        }
+                    }
                 }
             }
         }
