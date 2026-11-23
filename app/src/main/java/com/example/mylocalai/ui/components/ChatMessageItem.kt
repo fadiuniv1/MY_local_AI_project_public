@@ -231,6 +231,15 @@ fun ChatMessageItem(
                             AssistChip(onClick = onRetryClick, label = { Text("Restore last prompt") })
                         }
                     }
+                    // Queued prompts wait their turn; the placeholder shows its position.
+                    if (!message.isStreaming && message.queuePosition != null) {
+                        Text(
+                            text = "⏳ Queued · position ${message.queuePosition} — starts when the current chat finishes",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFF9E2AF),
+                            modifier = Modifier.padding(vertical = 6.dp)
+                        )
+                    }
                     // Single authoritative job progress — rendered even while the content is empty.
                     if (message.isStreaming && message.jobStatus != null) {
                         Text(

@@ -19,6 +19,7 @@ data class ChatMessage(
     val isActionExpanded: Boolean = true,
     val isStreaming: Boolean = false,
     val jobStatus: String? = null,
+    val queuePosition: Int? = null,
     val elapsedSeconds: Long? = null,
     val isJobFailure: Boolean = false,
     val latestEvent: String? = null,

@@ -99,6 +99,7 @@ data class ChatUiState(
     val isConnected: Boolean = false,
     val isFetchingModels: Boolean = false,
     val isStreaming: Boolean = false,
+    val queuedCount: Int = 0,
     val isUploading: Boolean = false,
     val uploadProgress: Float? = null,
     val canRetryUpload: Boolean = false,
@@ -203,6 +204,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
 
+    private data class QueuedPrompt(
+        val text: String,
+        val images: List<String>,
+        val userMsg: ChatMessage,
+        val assistantId: String,
+    )
+
+    private val promptQueue = ArrayDeque<QueuedPrompt>()
     private var streamingJob: Job? = null
     private var activeAgentChatJobId: String? = null
     private var activeRequestGeneration: Long = 0L
@@ -1968,8 +1977,75 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun sendMessage() {
         val text = _uiState.value.inputText.trim()
-        if (text.isBlank() || _uiState.value.isStreaming || streamingJob?.isActive == true) return
+        if (text.isBlank()) return
         val selectedImages = _uiState.value.pendingChatImages
+        val state = _uiState.value
+        if (selectedImages.isNotEmpty() && state.connectionMode != ConnectionMode.AGENT) {
+            _uiState.update { it.copy(errorMessage = "Image prompts require Agent mode.") }
+            return
+        }
+        if (selectedImages.isNotEmpty() && state.visionCapableModels.isNotEmpty() && state.selectedModel !in state.visionCapableModels) {
+            _uiState.update { it.copy(errorMessage = "Choose a vision-capable model before sending attached images.") }
+            return
+        }
+        if (_uiState.value.isStreaming || streamingJob?.isActive == true) {
+            enqueuePrompt(text, selectedImages)
+            _uiState.update { it.copy(inputText = "", pendingChatImages = emptyList(), errorMessage = null) }
+            return
+        }
+        startPrompt(text, selectedImages)
+    }
+
+    private fun enqueuePrompt(text: String, images: List<String>) {
+        val userMsg = ChatMessage(role = "user", content = text, jobStatus = "queued")
+        val assistantId = UUID.randomUUID().toString()
+        val placeholder = ChatMessage(
+            id = assistantId,
+            role = "assistant",
+            content = "",
+            jobStatus = "queued",
+            queuePosition = promptQueue.size + 1,
+        )
+        promptQueue.addLast(QueuedPrompt(text, images, userMsg, assistantId))
+        _uiState.update { state ->
+            state.copy(messages = state.messages + userMsg + placeholder, queuedCount = promptQueue.size)
+        }
+    }
+
+    private fun startNextQueuedPrompt() {
+        val next = promptQueue.removeFirstOrNull()
+        if (next == null) {
+            _uiState.update { it.copy(queuedCount = 0) }
+            return
+        }
+        val positions = promptQueue.mapIndexed { index, queued -> queued.assistantId to index + 1 }.toMap()
+        _uiState.update { state ->
+            state.copy(
+                messages = state.messages.map { msg ->
+                    when {
+                        msg.id == next.assistantId -> msg.copy(
+                            queuePosition = null, jobStatus = null, isStreaming = true
+                        )
+                        msg.id == next.userMsg.id -> msg.copy(jobStatus = null)
+                        positions.containsKey(msg.id) -> msg.copy(
+                            queuePosition = positions[msg.id], jobStatus = "queued"
+                        )
+                        else -> msg
+                    }
+                },
+                queuedCount = promptQueue.size,
+                isStreaming = true,
+            )
+        }
+        startPrompt(next.text, next.images, queuedUser = next.userMsg, queuedAssistantId = next.assistantId)
+    }
+
+    private fun startPrompt(
+        text: String,
+        selectedImages: List<String>,
+        queuedUser: ChatMessage? = null,
+        queuedAssistantId: String? = null,
+    ) {
         val currentState = _uiState.value
         if (selectedImages.isNotEmpty() && currentState.connectionMode != ConnectionMode.AGENT) {
             _uiState.update { it.copy(errorMessage = "Image prompts require Agent mode.") }
@@ -1980,31 +2056,36 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        val userMsg = ChatMessage(role = "user", content = text)
+        val userMsg = queuedUser ?: ChatMessage(role = "user", content = text)
         val messageSessionId = _uiState.value.sessionId
-        val assistantMsgId = UUID.randomUUID().toString()
+        val assistantMsgId = queuedAssistantId ?: UUID.randomUUID().toString()
         val assistantMsg = ChatMessage(
             id = assistantMsgId,
             role = "assistant",
             content = "",
             thinking = "",
             actionSummary = "",
+            queuePosition = null,
             isStreaming = true
         )
+        val isQueued = queuedUser != null
         val images = selectedImages
         val requestGeneration = ++activeRequestGeneration
 
         _uiState.update { state ->
             state.copy(
-                messages = state.messages + userMsg + assistantMsg,
+                messages = if (isQueued) state.messages else state.messages + userMsg + assistantMsg,
                 inputText = "",
                 pendingChatImages = emptyList(),
                 isStreaming = true,
+                queuedCount = promptQueue.size,
                 errorMessage = null
             )
         }
 
-        val historyForApi = _uiState.value.messages.dropLast(1)
+        val historyForApi = _uiState.value.messages
+            .dropLast(1)
+            .filter { it.jobStatus != "queued" && it.queuePosition == null && it.content.isNotBlank() }
         val baseUrl = _uiState.value.activeBaseUrl
         val model = _uiState.value.selectedModel
         val systemPrompt = _uiState.value.systemPrompt
@@ -2176,6 +2257,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     _uiState.value.messages.firstOrNull { it.id == assistantMsgId }?.let { message ->
                         runCatching { chatRepository.saveMessage(messageSessionId, message.copy(isStreaming = false)) }
                     }
+                }
+                if (requestGeneration == activeRequestGeneration && promptQueue.isNotEmpty()) {
+                    startNextQueuedPrompt()
                 }
             }
         }
@@ -2779,11 +2863,21 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         activeRequestGeneration += 1
         streamingJob?.cancel()
         streamingJob = null
+        promptQueue.clear()
         _uiState.update { currentState ->
             val updatedMessages = currentState.messages.map { msg ->
-                if (msg.isStreaming) msg.copy(isStreaming = false) else msg
+                when {
+                    msg.queuePosition != null -> msg.copy(
+                        queuePosition = null,
+                        content = "[Cancelled: this prompt was still queued]",
+                        isStreaming = false
+                    )
+                    msg.jobStatus == "queued" -> msg.copy(jobStatus = null)
+                    msg.isStreaming -> msg.copy(isStreaming = false)
+                    else -> msg
+                }
             }
-            currentState.copy(messages = updatedMessages, isStreaming = false)
+            currentState.copy(messages = updatedMessages, isStreaming = false, queuedCount = 0)
         }
     }
 
