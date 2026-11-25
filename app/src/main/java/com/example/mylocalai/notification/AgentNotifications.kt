@@ -18,6 +18,7 @@ object AppVisibility {
 object AgentNotifications {
     private const val CHANNEL_ID = "agent_replies"
     private const val TASK_CHANNEL_ID = "software_task_progress"
+    private const val DOWNLOAD_CHANNEL_ID = "file_downloads"
 
     /** Called once from Application.onCreate — never create channels per notification. */
     fun createChannels(context: Context) {
@@ -33,6 +34,30 @@ object AgentNotifications {
                 description = "Progress updates for persistent Agent Bridge software tasks"
             }
         )
+        manager.createNotificationChannel(
+            NotificationChannel(DOWNLOAD_CHANNEL_ID, "File downloads", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Alerts when a PC file finishes downloading to the phone"
+            }
+        )
+    }
+
+    fun notifyDownload(context: Context, fileName: String, success: Boolean, detail: String) {
+        try {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val notificationId = ("download:$fileName").hashCode()
+            val notification = NotificationCompat.Builder(context, DOWNLOAD_CHANNEL_ID)
+                .setSmallIcon(if (success) android.R.drawable.stat_sys_download_done else android.R.drawable.stat_notify_error)
+                .setContentTitle(if (success) "Download complete" else "Download failed")
+                .setContentText(if (success) "$fileName saved to Downloads" else "$fileName: ${detail.take(120)}")
+                .setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .build()
+            manager.notify(notificationId, notification)
+        } catch (error: SecurityException) {
+            Log.w("AgentNotifications", "Notification permission is unavailable", error)
+        } catch (error: Exception) {
+            Log.w("AgentNotifications", "Could not post download notification", error)
+        }
     }
 
     fun notifyReply(

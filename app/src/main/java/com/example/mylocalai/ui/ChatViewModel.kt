@@ -1681,6 +1681,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             fileDownloadMessage = "Saved '$fileName' to Downloads."
                         )
                     }
+                    AgentNotifications.notifyDownload(
+                        getApplication(), fileName, success = true,
+                        detail = "Saved to Downloads",
+                    )
                 }.onFailure { saveError ->
                     _uiState.update {
                         it.copy(
@@ -1689,6 +1693,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             fileDownloadError = "Failed to save '$fileName': ${saveError.localizedMessage}"
                         )
                     }
+                    AgentNotifications.notifyDownload(
+                        getApplication(), fileName, success = false,
+                        detail = saveError.localizedMessage ?: "Could not save file",
+                    )
                 }
             }.onFailure { networkError ->
                 _uiState.update {
@@ -1698,6 +1706,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         fileDownloadError = "Download error: ${networkError.localizedMessage}"
                     )
                 }
+                AgentNotifications.notifyDownload(
+                    getApplication(), fileName, success = false,
+                    detail = networkError.localizedMessage ?: "Download failed",
+                )
             }
         }
     }
