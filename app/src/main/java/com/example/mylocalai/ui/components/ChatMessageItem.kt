@@ -83,6 +83,7 @@ fun ChatMessageItem(
     onFileClick: (String) -> Unit = {},
     onOpenInBrowser: (String) -> Unit = {},
     onRetryClick: () -> Unit = {},
+    onRetryStrongClick: (String) -> Unit = {},
     onDiagnoseClick: (String) -> Unit = {},
     onCopyClick: (String) -> Unit = {},
     onRegenerateClick: () -> Unit = {},
@@ -181,10 +182,14 @@ fun ChatMessageItem(
                         }
 
                         // 4. Retry Chip on Error
-                        if (hasError && !message.isStreaming) {
+                        if ((hasError || message.content.contains("No PC changes were made", ignoreCase = true)) && !message.isStreaming) {
                             val isTimeout = message.content.contains("[Request Timed Out]", ignoreCase = true)
                             Spacer(modifier = Modifier.size(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AssistChip(
+                                    onClick = { onRetryStrongClick(message.id) },
+                                    label = { Text("🠃 Retry on 4B", style = MaterialTheme.typography.labelMedium) }
+                                )
                                 AssistChip(
                                     onClick = onRetryClick,
                                     label = {

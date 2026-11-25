@@ -89,6 +89,7 @@ import com.example.mylocalai.ui.ChatViewModel
 import com.example.mylocalai.ui.components.BottomInputBar
 import com.example.mylocalai.ui.components.defaultMacroShortcuts
 import com.example.mylocalai.ui.components.ChatMessageItem
+import com.example.mylocalai.ui.components.ChatQueueDialog
 import com.example.mylocalai.ui.components.FileViewerDialog
 import com.example.mylocalai.ui.components.ServerLogsDialog
 import com.example.mylocalai.ui.components.SettingsDialog
@@ -346,6 +347,8 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 availableModels = uiState.availableModels,
                 selectedModel = uiState.selectedModel,
                 isFetchingModels = uiState.isFetchingModels,
+                queuedCount = uiState.queuedCount,
+                onQueueClick = { viewModel.openQueueDialog() },
                 onModeToggle = { viewModel.setConnectionMode(it) },
                 onModelSelected = { viewModel.selectModel(it) },
                 onNewChatClick = {
@@ -486,6 +489,9 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                             },
                             onRetryClick = {
                                 viewModel.retryLastMessage()
+                            },
+                            onRetryStrongClick = { messageId ->
+                                viewModel.retryOnStrong(messageId)
                             },
                             onDiagnoseClick = viewModel::askAgentToDiagnose,
                             onCopyClick = { handleCopyCode(it) },
@@ -671,6 +677,16 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             onDeleteClick = { viewModel.deleteFile(it.path, asRoot = uiState.remoteFilesAsRoot) },
             onToggleRoot = { viewModel.setRemoteFilesAsRoot(it) },
             onDismiss = { viewModel.closeRemoteFiles() }
+        )
+    }
+
+    if (uiState.showQueueDialog) {
+        ChatQueueDialog(
+            items = uiState.queuedPrompts,
+            onMoveUp = { viewModel.moveQueuedPrompt(it, -1) },
+            onMoveDown = { viewModel.moveQueuedPrompt(it, 1) },
+            onCancel = { viewModel.cancelQueuedPrompt(it) },
+            onDismiss = { viewModel.closeQueueDialog() }
         )
     }
 

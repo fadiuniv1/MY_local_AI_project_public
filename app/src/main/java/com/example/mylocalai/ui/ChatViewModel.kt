@@ -50,6 +50,7 @@ import com.example.mylocalai.model.TrackedSoftwareTask
 import com.example.mylocalai.model.PendingSoftwareTaskCreate
 import com.example.mylocalai.model.PendingAgentChatRequest
 import com.example.mylocalai.model.QueuedPromptData
+import com.example.mylocalai.model.QueuedPromptInfo
 import com.example.mylocalai.model.SoftwareTaskOffer
 import com.example.mylocalai.data.remote.SoftwareTaskParser
 import com.example.mylocalai.data.remote.ApiError
@@ -101,6 +102,8 @@ data class ChatUiState(
     val isFetchingModels: Boolean = false,
     val isStreaming: Boolean = false,
     val queuedCount: Int = 0,
+    val queuedPrompts: List<QueuedPromptInfo> = emptyList(),
+    val showQueueDialog: Boolean = false,
     val isUploading: Boolean = false,
     val uploadProgress: Float? = null,
     val canRetryUpload: Boolean = false,
@@ -220,6 +223,45 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch { runCatching { preferencesRepository.saveQueuedPrompts(items) } }
     }
+    private fun syncQueueUi() {
+        val items = promptQueue.mapIndexed { index, queued ->
+            QueuedPromptInfo(queued.assistantId, queued.text, index + 1, queued.images.size)
+        }
+        _uiState.update { it.copy(queuedCount = items.size, queuedPrompts = items) }
+    }
+
+    fun openQueueDialog() { _uiState.update { it.copy(showQueueDialog = true) } }
+    fun closeQueueDialog() { _uiState.update { it.copy(showQueueDialog = false) } }
+
+    fun cancelQueuedPrompt(assistantId: String) {
+        val removed = promptQueue.firstOrNull { it.assistantId == assistantId }
+        if (removed == null) return
+        promptQueue.remove(removed)
+        _uiState.update { state ->
+            state.copy(messages = state.messages.filterNot {
+                it.id == removed.assistantId || it.id == removed.userMsg.id
+            })
+        }
+        syncQueueUi()
+        persistQueue()
+    }
+
+    fun moveQueuedPrompt(assistantId: String, delta: Int) {
+        val index = promptQueue.indexOfFirst { it.assistantId == assistantId }
+        val target = index + delta
+        if (index < 0 || target < 0 || target >= promptQueue.size) return
+        val item = promptQueue.removeAt(index)
+        promptQueue.add(target, item)
+        val positions = promptQueue.mapIndexed { i, queued -> queued.assistantId to i + 1 }.toMap()
+        _uiState.update { state ->
+            state.copy(messages = state.messages.map { msg ->
+                if (positions.containsKey(msg.id)) msg.copy(queuePosition = positions[msg.id]) else msg
+            })
+        }
+        syncQueueUi()
+        persistQueue()
+    }
+
     private var streamingJob: Job? = null
     private var activeAgentChatJobId: String? = null
     private var activeRequestGeneration: Long = 0L
@@ -1907,6 +1949,26 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun retryOnStrong(messageId: String) {
+        if (_uiState.value.isStreaming) return
+        val messages = _uiState.value.messages
+        val index = messages.indexOfFirst { it.id == messageId }
+        if (index < 0) return
+        val prompt = messages.take(index).lastOrNull { it.role == "user" }?.content?.trim()
+        if (prompt.isNullOrBlank()) return
+        _uiState.update { state ->
+            state.copy(
+                inputText = prompt,
+                selectedModel = "qwen3.5:4b",
+                connectionMode = ConnectionMode.AGENT,
+                agentChatRetryKey = null,
+                agentChatRetryBaseUrl = null,
+                forceLegacyChat = false,
+            )
+        }
+        sendMessage()
+    }
+
     fun regenerateLastAssistant() {
         if (_uiState.value.isStreaming) return
         val messages = _uiState.value.messages
@@ -2019,6 +2081,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { state ->
             state.copy(messages = state.messages + userMsg + placeholder, queuedCount = promptQueue.size)
         }
+        syncQueueUi()
         persistQueue()
     }
 
@@ -2048,6 +2111,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 isStreaming = true,
             )
         }
+        syncQueueUi()
         persistQueue()
         startPrompt(next.text, next.images, queuedUser = next.userMsg, queuedAssistantId = next.assistantId)
     }
@@ -2082,6 +2146,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 queuedCount = promptQueue.size,
             )
         }
+        syncQueueUi()
         if (!_uiState.value.isStreaming && streamingJob?.isActive != true) startNextQueuedPrompt()
     }
 
@@ -2925,6 +2990,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             }
             currentState.copy(messages = updatedMessages, isStreaming = false, queuedCount = 0)
         }
+        syncQueueUi()
     }
 
     fun clearHistory() {

@@ -64,6 +64,8 @@ fun TopAppBarComponent(
     availableModels: List<String>,
     selectedModel: String,
     isFetchingModels: Boolean = false,
+    queuedCount: Int = 0,
+    onQueueClick: () -> Unit = {},
     onModeToggle: (ConnectionMode) -> Unit,
     onModelSelected: (String) -> Unit,
     onNewChatClick: () -> Unit,
@@ -125,6 +127,17 @@ fun TopAppBarComponent(
                 }
             },
             actions = {
+                if (queuedCount > 0) {
+                    Text(
+                        text = "⏳ $queuedCount",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(end = 4.dp)
+                            .clickable { onQueueClick() }
+                            .padding(8.dp)
+                    )
+                }
                 IconButton(onClick = onNewChatClick) {
                     Icon(
                         imageVector = Icons.Default.AddComment,
