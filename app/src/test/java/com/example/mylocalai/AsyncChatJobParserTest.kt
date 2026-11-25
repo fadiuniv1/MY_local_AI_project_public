@@ -158,7 +158,7 @@ class AsyncChatJobParserTest {
         val gson = Gson()
         val json = """
             {"requestId":"req-1","sessionId":"session-1","assistantMessageId":"msg-1",
-             "baseUrl":"http://100.67.146.29:8081","idempotencyKey":"key-1",
+             "baseUrl":"http://agent-host:8081","idempotencyKey":"key-1",
              "startedAtMs":1700000000000,"eventCursor":35,"prompt":"Say hi"}
         """.trimIndent()
 
@@ -167,7 +167,7 @@ class AsyncChatJobParserTest {
         assertEquals("req-1", job.requestId)
         assertEquals("session-1", job.sessionId)
         assertEquals("msg-1", job.assistantMessageId)
-        assertEquals("http://100.67.146.29:8081", job.baseUrl)
+        assertEquals("http://agent-host:8081", job.baseUrl)
         assertEquals("key-1", job.idempotencyKey)
         assertTrue(job.startedAtMs == 1700000000000L)
         assertTrue(job.eventCursor == 35L)

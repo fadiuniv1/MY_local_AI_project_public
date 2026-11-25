@@ -85,14 +85,14 @@ Unit test suite (20 tests): AgentAnswerSanitizerTest, AsyncChatJobParserTest, So
 
 Server Connection & Compatibility
 
-Default base URL: http://100.67.146.29:8081 (Tailscale IP), configured in app/build.gradle.kts and overridable in Settings. Ollama runs on the same host at :11434.
+Default base URL: http://<tailscale-ip>:8081 (Tailscale IP), configured in app/build.gradle.kts and overridable in Settings. Ollama runs on the same host at :11434.
 
 Expected bridge features: Supports tool_mode: "direct" and emits token events on the chat-job stream. Older bridge versions remain compatible (unknown tool_mode falls back to full, and missing token events simply display the full answer upon completion).
 
 Verify bridge health and tool_mode support:
 
-curl -s http://100.67.146.29:8081/api/health | grep -o '"status":"[^"]*"'
-curl -s http://100.67.146.29:8081/openapi.json | grep -o 'tool_mode'
+curl -s http://<tailscale-ip>:8081/api/health | grep -o '"status":"[^"]*"'
+curl -s http://<tailscale-ip>:8081/openapi.json | grep -o 'tool_mode'
 
 
 Important Behaviors

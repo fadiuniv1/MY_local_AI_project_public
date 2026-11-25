@@ -15,7 +15,17 @@ android {
         versionCode = 1
         versionName = "1.0"
         
-        buildConfigField("String", "REMOTE_API_BASE_URL", "\"http://100.67.146.29:8081/\"")
+        // Endpoint comes from the gitignored .env file (or an environment variable).
+        // Never hardcode a Tailscale address in published source.
+        val envFile = rootProject.file(".env")
+        val envValues = if (envFile.exists()) envFile.readLines().associate { line ->
+            val parts = line.split("=", limit = 2)
+            parts[0].trim() to parts.getOrNull(1)?.trim().orEmpty()
+        } else emptyMap()
+        val remoteUrl = System.getenv("REMOTE_API_BASE_URL")
+            ?: envValues["REMOTE_API_BASE_URL"]
+            ?: "http://localhost:8081/"
+        buildConfigField("String", "REMOTE_API_BASE_URL", "\"$remoteUrl\"")
     }
 
     buildTypes {

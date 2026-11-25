@@ -311,7 +311,7 @@ fun SettingsDialog(
                             value = agentUrl,
                             onValueChange = { agentUrl = it },
                             label = { Text("Agent Base URL (Port 8081)") },
-                            placeholder = { Text("http://100.67.146.29:8081") },
+                            placeholder = { Text("http://<tailscale-ip>:8081") },
                             singleLine = true,
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -321,7 +321,7 @@ fun SettingsDialog(
                             value = pureChatUrl,
                             onValueChange = { pureChatUrl = it },
                             label = { Text("Pure Chat Base URL (Port 11434)") },
-                            placeholder = { Text("http://100.67.146.29:11434") },
+                            placeholder = { Text("http://<tailscale-ip>:11434") },
                             singleLine = true,
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.fillMaxWidth()

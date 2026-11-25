@@ -13,3 +13,15 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Secrets / local configuration (never commit)
+.env
+*.env
+!.env.example
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+hs_err_pid*.log
+replay_pid*.log
+*.bak
