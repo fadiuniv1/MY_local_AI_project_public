@@ -2400,8 +2400,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val finalText = if (!isFirstResponse) {
             "[Duplicate response suppressed] This request ID was already handled."
         } else when {
-            response.execution_status.equals("not_executed", ignoreCase = true) ->
-                "[Not executed] No PC changes were made. ${response.error.orEmpty()}\n$assistantText".trim()
+            response.execution_status.equals("not_executed", ignoreCase = true) -> {
+                // Never show the model's narrated "changes" when no change tool actually ran.
+                val reason = response.error?.takeIf { it.isNotBlank() }
+                    ?: "The model did not invoke a change tool."
+                "[Not executed] No PC changes were made. $reason"
+            }
             response.execution_status.equals("task_failed", ignoreCase = true) ->
                 "[Software task failed] ${response.error?.takeIf(String::isNotBlank) ?: assistantText}".trim()
             response.execution_status.equals("task_queued", ignoreCase = true) || taskOffers.isNotEmpty() ->

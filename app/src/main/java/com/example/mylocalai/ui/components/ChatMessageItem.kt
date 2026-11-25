@@ -233,7 +233,13 @@ fun ChatMessageItem(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            AssistChip(onClick = onRetryClick, label = { Text("Restore last prompt") })
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AssistChip(onClick = onRetryClick, label = { Text("Restore last prompt") })
+                                AssistChip(
+                                    onClick = { onRetryStrongClick(message.id) },
+                                    label = { Text("🠃 Retry on 4B") }
+                                )
+                            }
                         }
                     }
                     // Queued prompts wait their turn; the placeholder shows its position.
