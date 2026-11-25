@@ -2919,6 +2919,21 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (event.event_id > 0 && !seenIds.add(event.event_id)) return
         // Streamed answer fragments belong in the message body, never in the action summary.
         if (event.event_type == "token") return
+        // Heartbeats and job lifecycle lines are noise in the tool log. Heartbeats only
+        // update the single progress header; tool/verification events stay in the log.
+        if (event.event_type in setOf("model_step", "accepted", "started", "completed")) {
+            if (event.event_type == "model_step") {
+                val heartbeat = event.message.takeIf(String::isNotBlank)?.take(160)
+                if (heartbeat != null) {
+                    _uiState.update { state ->
+                        state.copy(messages = state.messages.map { msg ->
+                            if (msg.id == assistantMsgId) msg.copy(latestEvent = heartbeat) else msg
+                        })
+                    }
+                }
+            }
+            return
+        }
         val message = event.message.ifBlank {
             event.data?.takeIf { it.isJsonPrimitive && !it.isJsonNull }?.asString?.takeIf(String::isNotBlank).orEmpty()
         }

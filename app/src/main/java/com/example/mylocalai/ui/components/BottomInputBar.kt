@@ -70,6 +70,7 @@ fun BottomInputBar(
     pendingImageCount: Int = 0,
     onClearImages: () -> Unit = {},
     onVoiceClick: () -> Unit = {},
+    macros: List<MacroShortcut> = defaultMacroShortcuts,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
@@ -96,6 +97,36 @@ fun BottomInputBar(
                     Text("Remove", modifier = Modifier.clickable(onClick = onClearImages), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
                 }
             }
+            // One-tap macros (confirmed before any command runs).
+            if (!isStreaming && !isUploading && macros.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(scrollState)
+                        .padding(horizontal = 12.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Macros",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    macros.forEach { macro ->
+                        AssistChip(
+                            onClick = { onMacroClick(macro.prompt) },
+                            label = {
+                                Text(
+                                    "${macro.icon} ${macro.label}",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        )
+                        Spacer(Modifier.width(6.dp))
+                    }
+                }
+            }
+
             // Input TextField & Action Buttons
             Row(
                 modifier = Modifier

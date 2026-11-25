@@ -188,7 +188,7 @@ fun ChatMessageItem(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AssistChip(
                                     onClick = { onRetryStrongClick(message.id) },
-                                    label = { Text("🠃 Retry on 4B", style = MaterialTheme.typography.labelMedium) }
+                                    label = { Text("↻ Retry on 4B", style = MaterialTheme.typography.labelMedium) }
                                 )
                                 AssistChip(
                                     onClick = onRetryClick,
@@ -237,7 +237,7 @@ fun ChatMessageItem(
                                 AssistChip(onClick = onRetryClick, label = { Text("Restore last prompt") })
                                 AssistChip(
                                     onClick = { onRetryStrongClick(message.id) },
-                                    label = { Text("🠃 Retry on 4B") }
+                                    label = { Text("↻ Retry on 4B") }
                                 )
                             }
                         }

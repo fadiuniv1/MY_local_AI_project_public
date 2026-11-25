@@ -378,14 +378,11 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 onStopClick = { viewModel.stopStreaming() },
                 onMacroClick = { prompt ->
                     focusManager.clearFocus()
-                    val command = prompt.takeIf { it.trimStart().startsWith("Run command:", ignoreCase = true) }
-                        ?.substringAfter("Run command:")?.trim()
-                    if (command.isNullOrBlank()) {
-                        submitPrompt(prompt)
+                    // Macros that run commands still require the same approval as typed commands.
+                    if (prompt.trimStart().startsWith("Run command:", ignoreCase = true)) {
+                        pendingCommand = prompt
                     } else {
-                        // Preset macros are intentional one-tap actions; free-form command prompts
-                        // still go through the approval dialog in submitPrompt.
-                        withCompletionNotifications { viewModel.runDirectCommand(command, timeoutSeconds = 600) }
+                        submitPrompt(prompt)
                     }
                 },
                 onAttachFileClick = { filePickerLauncher.launch("*/*") },
@@ -947,7 +944,7 @@ private fun ChatEmptyState(
         Spacer(modifier = Modifier.height(20.dp))
 
         Text(
-            text = "Quick Actions & Prompts",
+            text = "Quick Actions",
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -958,13 +955,45 @@ private fun ChatEmptyState(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            EmptyStateActionCard(
+                icon = "📁",
+                title = "Browse PC files",
+                subtitle = "Read, write, upload and download across the Ubuntu host",
+                onClick = onOpenFilesClick
+            )
+            EmptyStateActionCard(
+                icon = "📊",
+                title = "Health & diagnostics",
+                subtitle = "Memory, CPU, workers, logs and network status",
+                onClick = onOpenStatsClick
+            )
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        Text(
+            text = "Try a prompt",
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             AssistChip(
                 onClick = { onSuggestionClick("What can you tell me about this Ubuntu PC?") },
                 label = { Text("🖥️ Ask about this PC") }
             )
             AssistChip(
-                onClick = { onSuggestionClick("Inspect the path /home/snow and summarize what you find") },
-                label = { Text("📁 Inspect a path") }
+                onClick = { onSuggestionClick("Create a small website with HTML and CSS in a folder on the Desktop") },
+                label = { Text("🌐 Build a website") }
+            )
+            AssistChip(
+                onClick = { onSuggestionClick("Show the last 30 lines of the agent-bridge journal") },
+                label = { Text("📜 Check server logs") }
             )
             AssistChip(
                 onClick = { onSuggestionClick("Explain a file in ~/agent-bridge") },
