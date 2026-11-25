@@ -289,6 +289,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update { state ->
                     state.copy(isOnline = online, isAwaitingNetwork = if (online) false else state.isAwaitingNetwork)
                 }
+                if (online && streamingJob?.isActive != true) {
+                    // A long PC job may have outlived the phone's tracker; reattach to it.
+                    restoreActiveChatJob()
+                }
             }
         }
         viewModelScope.launch { restoreSoftwareTasks() }
@@ -1949,6 +1953,37 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun reviewLastChanges(messageId: String) {
+        if (_uiState.value.isStreaming) return
+        val prompt = "Summarize the quality and risks of the changes just made, with file paths and concrete concerns."
+        _uiState.update { state ->
+            state.copy(
+                inputText = prompt,
+                selectedModel = "qwen2.5-coder:1.5b",
+                connectionMode = ConnectionMode.AGENT,
+                agentChatRetryKey = null,
+                agentChatRetryBaseUrl = null,
+            )
+        }
+        sendMessage()
+    }
+
+    fun deleteChatMessage(messageId: String) {
+        viewModelScope.launch {
+            val messages = _uiState.value.messages
+            val index = messages.indexOfFirst { it.id == messageId }
+            if (index < 0) return@launch
+            val ids = mutableSetOf(messageId)
+            if (messages[index].role == "user") {
+                messages.getOrNull(index + 1)?.takeIf { it.role == "assistant" }?.let { ids.add(it.id) }
+            } else {
+                messages.getOrNull(index - 1)?.takeIf { it.role == "user" }?.let { ids.add(it.id) }
+            }
+            _uiState.update { state -> state.copy(messages = state.messages.filterNot { it.id in ids }) }
+            ids.forEach { runCatching { chatRepository.deleteMessage(it) } }
+        }
+    }
+
     fun retryOnStrong(messageId: String) {
         if (_uiState.value.isStreaming) return
         val messages = _uiState.value.messages
@@ -3050,6 +3085,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         streamingJob = null
         sessionMessagesJob?.cancel()
         _uiState.update { it.copy(sessionId = sessionId, messages = emptyList(), isStreaming = false) }
+        viewModelScope.launch {
+            val job = preferencesRepository.getActiveChatJob()
+            if (job?.sessionId == sessionId && streamingJob?.isActive != true) restoreActiveChatJob()
+        }
         sessionMessagesJob = viewModelScope.launch {
             if (chatRepository.getSession(sessionId) == null) return@launch
             preferencesRepository.saveActiveSessionId(sessionId)

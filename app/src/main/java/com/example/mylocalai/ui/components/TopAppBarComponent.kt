@@ -76,6 +76,7 @@ fun TopAppBarComponent(
     onClearAllChatsClick: () -> Unit = {},
     onRetryConnection: () -> Unit,
     onRefreshModels: () -> Unit = {},
+    onExportChat: () -> Unit = {},
     onNavigationClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -166,6 +167,13 @@ fun TopAppBarComponent(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false }
                     ) {
+                        DropdownMenuItem(
+                            text = { Text("Export chat") },
+                            onClick = {
+                                menuExpanded = false
+                                onExportChat()
+                            }
+                        )
                         DropdownMenuItem(
                             text = { Text(if (isFetchingModels) "Refreshing models…" else "Refresh models") },
                             leadingIcon = {

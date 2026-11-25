@@ -359,6 +359,20 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 onSettingsClick = { viewModel.openSettings() },
                 onRetryConnection = { viewModel.refreshServerCapabilities() },
                 onRefreshModels = { viewModel.refreshServerCapabilities() },
+                onExportChat = {
+                    val text = uiState.messages.joinToString("\n\n") { msg ->
+                        "${msg.role.uppercase()}: ${msg.content}"
+                    }.ifBlank { "Empty chat" }
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, text)
+                    }
+                    runCatching {
+                        context.startActivity(Intent.createChooser(shareIntent, "Export chat"))
+                    }.onFailure {
+                        Toast.makeText(context, "No app available to share chat", Toast.LENGTH_SHORT).show()
+                    }
+                },
                 onNavigationClick = { coroutineScope.launch { drawerState.open() } },
                 onClearConversationClick = { viewModel.requestClearCurrentConversation() },
                 onClearAllChatsClick = { viewModel.requestClearAllChats() }
@@ -415,10 +429,13 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "No internet — waiting to reconnect. Your request is held safely.",
+                        text = "Reconnecting over Tailscale… your request is held safely. Tap to retry now.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { viewModel.refreshServerCapabilities() }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
             }
@@ -489,6 +506,12 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                             },
                             onRetryStrongClick = { messageId ->
                                 viewModel.retryOnStrong(messageId)
+                            },
+                            onDeleteClick = { messageId ->
+                                viewModel.deleteChatMessage(messageId)
+                            },
+                            onReviewClick = { messageId ->
+                                viewModel.reviewLastChanges(messageId)
                             },
                             onDiagnoseClick = viewModel::askAgentToDiagnose,
                             onCopyClick = { handleCopyCode(it) },
@@ -725,6 +748,9 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     uiState.filePreviewState?.let { previewState ->
         FileViewerDialog(
             previewState = previewState,
+            onDownloadClick = { path ->
+                viewModel.downloadRemoteFileToPhone(path, asRoot = uiState.remoteFilesAsRoot)
+            },
             onCopyContent = handleCopyCode,
             onDeleteFile = { filePath ->
                 viewModel.deleteFile(filePath)

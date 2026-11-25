@@ -84,6 +84,8 @@ fun ChatMessageItem(
     onOpenInBrowser: (String) -> Unit = {},
     onRetryClick: () -> Unit = {},
     onRetryStrongClick: (String) -> Unit = {},
+    onDeleteClick: (String) -> Unit = {},
+    onReviewClick: (String) -> Unit = {},
     onDiagnoseClick: (String) -> Unit = {},
     onCopyClick: (String) -> Unit = {},
     onRegenerateClick: () -> Unit = {},
@@ -160,10 +162,16 @@ fun ChatMessageItem(
                             color = Color.White
                         )
                     }
-                    TextButton(
-                        onClick = { onEditClick(message.content) },
-                        modifier = Modifier.padding(top = 2.dp)
-                    ) { Text("Edit", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f)) }
+                    Row {
+                        TextButton(
+                            onClick = { onEditClick(message.content) },
+                            modifier = Modifier.padding(top = 2.dp)
+                        ) { Text("Edit", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f)) }
+                        TextButton(
+                            onClick = { onDeleteClick(message.id) },
+                            modifier = Modifier.padding(top = 2.dp)
+                        ) { Text("Delete", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f)) }
+                    }
                 } else {
                     if (message.content.isNotBlank()) {
                         MarkdownCodeMessageView(
@@ -177,6 +185,7 @@ fun ChatMessageItem(
                             Spacer(modifier = Modifier.size(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AssistChip(onClick = { onCopyClick(message.content) }, label = { Text("⧉ Copy") })
+                                AssistChip(onClick = { onReviewClick(message.id) }, label = { Text("🔍 Review") })
                                 AssistChip(onClick = onRegenerateClick, label = { Text("↻ Regenerate") })
                             }
                         }
