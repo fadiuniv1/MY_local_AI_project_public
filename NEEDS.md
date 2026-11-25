@@ -4,13 +4,18 @@ Small checklist — everything else is implemented and tested.
 
 ## 1. Optional (for fast cloud model)
 - A free API key from **Groq** (recommended: `https://console.groq.com/keys`).
+  Free tier: 30 req/min, 1,000 req/day, 8k tokens/min. `llama-3.3-70b` was retired;
+  use `openai/gpt-oss-20b` (fast) or `openai/gpt-oss-120b` (strong). Alternatives:
+  Gemini AI Studio (free Flash models, but prompts may be used for training) or
+  OpenRouter `:free` models (20/min, 50/day). All need a free key — there is no
+  reliable anonymous free endpoint; the bridge stays fully local without one.
   Set on the Ubuntu host:
   ```bash
   sudo systemctl edit agent-bridge
   # [Service]
   # Environment=CLOUD_BASE_URL=https://api.groq.com/openai/v1
   # Environment=CLOUD_API_KEY=your_key
-  # Environment=CLOUD_FAST_MODEL=llama-3.3-70b-versatile
+  # Environment=CLOUD_FAST_MODEL=openai/gpt-oss-20b
   # Environment=CLOUD_STRONG_MODEL=openai/gpt-oss-120b
   sudo systemctl daemon-reload && sudo systemctl restart agent-bridge
   ```
