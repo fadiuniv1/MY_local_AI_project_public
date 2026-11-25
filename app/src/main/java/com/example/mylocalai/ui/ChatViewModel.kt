@@ -52,6 +52,10 @@ import com.example.mylocalai.model.PendingAgentChatRequest
 import com.example.mylocalai.model.QueuedPromptData
 import com.example.mylocalai.model.QueuedPromptInfo
 import com.example.mylocalai.model.SessionTaskInfo
+import com.example.mylocalai.model.PlanRequest
+import com.example.mylocalai.model.PlanResponse
+import com.example.mylocalai.model.ReviewRequest
+import com.example.mylocalai.model.FileWriteRequest
 import com.example.mylocalai.model.SoftwareTaskOffer
 import com.example.mylocalai.data.remote.SoftwareTaskParser
 import com.example.mylocalai.data.remote.ApiError
@@ -109,6 +113,14 @@ data class ChatUiState(
     val notifyDownloads: Boolean = true,
     val notifyTasks: Boolean = true,
     val sessionTaskInfo: Map<String, SessionTaskInfo> = emptyMap(),
+    val planPreview: PlanResponse? = null,
+    val showPlanDialog: Boolean = false,
+    val reviewFindings: String? = null,
+    val showReviewDialog: Boolean = false,
+    val allowedTools: Set<String> = setOf(
+        "read_file", "list_files", "write_file", "run_command", "transfer_file",
+        "web_search", "research", "fetch_url", "get_system_status", "network_diagnostics",
+    ),
     val isUploading: Boolean = false,
     val uploadProgress: Float? = null,
     val canRetryUpload: Boolean = false,
@@ -237,6 +249,81 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openQueueDialog() { _uiState.update { it.copy(showQueueDialog = true) } }
     fun closeQueueDialog() { _uiState.update { it.copy(showQueueDialog = false) } }
+
+    fun requestPlan(prompt: String) {
+        if (prompt.isBlank()) return
+        _uiState.update { it.copy(showPlanDialog = true, planPreview = null) }
+        viewModelScope.launch {
+            runCatching {
+                val result = chatRepository.createPlan(
+                    _uiState.value.agentBaseUrl,
+                    PlanRequest(prompt, _uiState.value.sessionId),
+                )
+                _uiState.update { it.copy(planPreview = result) }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(errorMessage = "Could not create plan: ${error.displayMessage("unknown error")}")
+                }
+            }
+        }
+    }
+
+    fun closePlanDialog() { _uiState.update { it.copy(showPlanDialog = false) } }
+
+    fun approvePlanAndSend() {
+        val plan = _uiState.value.planPreview ?: return
+        _uiState.update {
+            it.copy(
+                inputText = it.inputText.ifBlank {
+                    "Follow this plan in ${plan.workspace.ifBlank { "the existing workspace" }}:\n${plan.plan}"
+                },
+                showPlanDialog = false,
+            )
+        }
+    }
+
+    fun reviewSessionFiles() {
+        val session = _uiState.value.sessionId
+        _uiState.update { it.copy(showReviewDialog = true, reviewFindings = "Reviewing files…") }
+        viewModelScope.launch {
+            runCatching {
+                val result = chatRepository.reviewFiles(
+                    _uiState.value.agentBaseUrl, ReviewRequest(session),
+                )
+                _uiState.update {
+                    it.copy(reviewFindings = result.findings.ifBlank { "No findings returned." })
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(reviewFindings = "Review failed: ${error.displayMessage("unknown error")}")
+                }
+            }
+        }
+    }
+
+    fun closeReviewDialog() { _uiState.update { it.copy(showReviewDialog = false) } }
+
+    fun undoFileWrite(path: String, previousContent: String) {
+        viewModelScope.launch {
+            runCatching {
+                chatRepository.writeRemoteFile(
+                    _uiState.value.agentBaseUrl,
+                    FileWriteRequest(path, previousContent),
+                )
+                _uiState.update { it.copy(fileDownloadMessage = "Restored previous content of $path") }
+                refreshSessionTaskInfo(_uiState.value.sessionId)
+            }.onFailure { error ->
+                _uiState.update { it.copy(fileDownloadError = "Undo failed: ${error.displayMessage("unknown error")}") }
+            }
+        }
+    }
+
+    fun setToolAllowed(name: String, allowed: Boolean) {
+        _uiState.update { state ->
+            val tools = if (allowed) state.allowedTools + name else state.allowedTools - name
+            state.copy(allowedTools = tools)
+        }
+    }
 
     fun refreshSessionTaskInfo(sessionId: String) {
         if (sessionId.isBlank()) return
@@ -2320,7 +2407,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         model = model,
                         prompt = text,
                         tool_mode = if (_uiState.value.delegateLongWork) "full" else "direct",
-                        images = images
+                        images = images,
+                        allowed_tools = _uiState.value.allowedTools.toList().sorted(),
                     )
                     val requestFingerprint = agentChatRequestFingerprint(chatRequest)
                     val previousRequest = if (retryKey == null) null else preferencesRepository.getPendingAgentChatRequests()

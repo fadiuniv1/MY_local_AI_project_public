@@ -71,6 +71,8 @@ fun SettingsDialog(
     onNotifyDownloadsChange: (Boolean) -> Unit = {},
     notifyTasks: Boolean = true,
     onNotifyTasksChange: (Boolean) -> Unit = {},
+    allowedTools: Set<String> = emptySet(),
+    onToolAllowedChange: (String, Boolean) -> Unit = { _, _ -> },
     onRefreshModels: () -> Unit = {},
     onDismiss: () -> Unit,
     onSave: (mode: ConnectionMode, agentUrl: String, pureChatUrl: String, systemPrompt: String, model: String, terminalTheme: String) -> Unit
@@ -358,6 +360,24 @@ fun SettingsDialog(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+
+                // Tool permissions
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text("Allowed agent tools", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                    val toolNames = listOf(
+                        "read_file", "list_files", "write_file", "run_command", "transfer_file",
+                        "web_search", "research", "fetch_url", "get_system_status", "network_diagnostics",
+                    )
+                    toolNames.forEach { name ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Text(name, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            Switch(
+                                checked = allowedTools.isEmpty() || name in allowedTools,
+                                onCheckedChange = { onToolAllowedChange(name, it) }
+                            )
+                        }
+                    }
                 }
 
                 // Notifications (Android 13+ permission is requested on first launch)

@@ -90,6 +90,8 @@ import com.example.mylocalai.ui.components.BottomInputBar
 import com.example.mylocalai.ui.components.defaultMacroShortcuts
 import com.example.mylocalai.ui.components.ChatMessageItem
 import com.example.mylocalai.ui.components.ChatQueueDialog
+import com.example.mylocalai.ui.components.PlanDialog
+import com.example.mylocalai.ui.components.ReviewDialog
 import com.example.mylocalai.ui.components.FileViewerDialog
 import com.example.mylocalai.ui.components.ServerLogsDialog
 import com.example.mylocalai.ui.components.SettingsDialog
@@ -414,6 +416,10 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 onAttachImageClick = { imagePickerLauncher.launch("image/*") },
                 pendingImageCount = uiState.pendingChatImages.size,
                 onClearImages = viewModel::clearChatImages,
+                onPlanClick = {
+                    focusManager.clearFocus()
+                    viewModel.requestPlan(uiState.inputText)
+                },
                 onVoiceClick = {
                     val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -551,8 +557,11 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                             onDeleteClick = { messageId ->
                                 viewModel.deleteChatMessage(messageId)
                             },
-                            onReviewClick = { messageId ->
-                                viewModel.reviewLastChanges(messageId)
+                            onReviewClick = {
+                                viewModel.reviewSessionFiles()
+                            },
+                            onUndoWrite = { path, previous ->
+                                viewModel.undoFileWrite(path, previous)
                             },
                             onDiagnoseClick = viewModel::askAgentToDiagnose,
                             onCopyClick = { handleCopyCode(it) },
@@ -569,6 +578,21 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
         }
         }
     }
+    }
+
+    if (uiState.showPlanDialog) {
+        PlanDialog(
+            plan = uiState.planPreview,
+            onApprove = { viewModel.approvePlanAndSend() },
+            onDismiss = { viewModel.closePlanDialog() }
+        )
+    }
+
+    if (uiState.showReviewDialog) {
+        ReviewDialog(
+            findings = uiState.reviewFindings,
+            onDismiss = { viewModel.closeReviewDialog() }
+        )
     }
 
     // Settings Dialog
@@ -591,6 +615,8 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             onNotifyDownloadsChange = { viewModel.setNotificationPrefs(uiState.notifyReplies, it, uiState.notifyTasks) },
             notifyTasks = uiState.notifyTasks,
             onNotifyTasksChange = { viewModel.setNotificationPrefs(uiState.notifyReplies, uiState.notifyDownloads, it) },
+            allowedTools = uiState.allowedTools,
+            onToolAllowedChange = { name, allowed -> viewModel.setToolAllowed(name, allowed) },
             onRefreshModels = { viewModel.refreshServerCapabilities() },
             onDismiss = { viewModel.closeSettings() },
             onSave = { mode, agentUrl, pureChatUrl, systemPrompt, model, terminalTheme ->

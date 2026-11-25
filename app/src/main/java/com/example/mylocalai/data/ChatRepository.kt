@@ -71,6 +71,12 @@ class ChatRepository(context: Context) {
     suspend fun getAllSessions() = localHistory.getAllSessions()
     suspend fun getSessionState(baseUrl: String, sessionId: String) =
         service(baseUrl).getSessionState(sessionId)
+    suspend fun createPlan(baseUrl: String, request: com.example.mylocalai.model.PlanRequest) =
+        service(baseUrl).createPlan(request)
+    suspend fun reviewFiles(baseUrl: String, request: com.example.mylocalai.model.ReviewRequest) =
+        service(baseUrl).reviewFiles(request)
+    suspend fun writeRemoteFile(baseUrl: String, request: com.example.mylocalai.model.FileWriteRequest) =
+        service(baseUrl).writeRemoteFile(request).use { it.string() }
     suspend fun getSession(sessionId: String) = localHistory.getSession(sessionId)
     fun getMessagesFlow(sessionId: String) = localHistory.getMessagesFlow(sessionId)
     suspend fun createSession(sessionId: String, title: String = "New chat") = localHistory.createSession(sessionId, title)

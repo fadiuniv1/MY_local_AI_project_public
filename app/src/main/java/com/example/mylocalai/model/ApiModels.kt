@@ -11,6 +11,8 @@ data class ChatRequest(
     // "direct" keeps work in the conversation; "full" allows durable task delegation.
     val tool_mode: String = "direct",
     val images: List<String> = emptyList(),
+    val allowed_tools: List<String>? = null,
+    val plan_approved: Boolean = false,
 )
 
 data class SoftwareTaskOffer(

@@ -86,6 +86,7 @@ fun ChatMessageItem(
     onRetryStrongClick: (String) -> Unit = {},
     onDeleteClick: (String) -> Unit = {},
     onReviewClick: (String) -> Unit = {},
+    onUndoWrite: (String, String) -> Unit = { _, _ -> },
     onDiagnoseClick: (String) -> Unit = {},
     onCopyClick: (String) -> Unit = {},
     onRegenerateClick: () -> Unit = {},
@@ -351,7 +352,8 @@ fun ChatMessageItem(
                             result = result,
                             key = "${message.id}-$index",
                             onFileClick = onFileClick,
-                            onOpenInBrowser = onOpenInBrowser
+                            onOpenInBrowser = onOpenInBrowser,
+                            onUndoWrite = onUndoWrite,
                         )
                     }
                 }
@@ -365,7 +367,8 @@ private fun ToolResultCard(
     result: ToolResultDto,
     key: String,
     onFileClick: (String) -> Unit,
-    onOpenInBrowser: (String) -> Unit = {}
+    onOpenInBrowser: (String) -> Unit = {},
+    onUndoWrite: (String, String) -> Unit = { _, _ -> },
 ) {
     var expanded by remember(key) { mutableStateOf(false) }
     var diffExpanded by remember(key) { mutableStateOf(false) }
@@ -438,6 +441,10 @@ private fun ToolResultCard(
                         modifier = Modifier.padding(top = 6.dp)
                     )
                 }
+                val previousContent = remember(result.data) {
+                    (result.data?.takeIf { it.isJsonObject }?.asJsonObject?.get("previous_content")
+                            as? com.google.gson.JsonPrimitive)?.asString?.takeIf(String::isNotBlank)
+                }
                 val fileTarget = remember(result.data, result.download_url) {
                     val obj = result.data?.takeIf { it.isJsonObject }?.asJsonObject
                     result.download_url
@@ -450,6 +457,12 @@ private fun ToolResultCard(
                     val path = if (target.startsWith("http", true) || target.contains("path=")) runCatching {
                         android.net.Uri.parse(target).getQueryParameter("path")
                     }.getOrNull().orEmpty() else target
+                    if (previousContent != null && path.isNotBlank()) {
+                        AssistChip(
+                            onClick = { onUndoWrite(path, previousContent) },
+                            label = { Text("↶ Undo") }
+                        )
+                    }
                     if (path.isNotBlank()) {
                         AssistChip(onClick = { onFileClick(path) }, label = { Text("Open file") })
                         if (path.endsWith(".html", true) || path.endsWith(".htm", true)) {

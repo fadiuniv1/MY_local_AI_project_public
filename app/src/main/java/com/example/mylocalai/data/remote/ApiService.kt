@@ -22,10 +22,16 @@ import com.example.mylocalai.model.SoftwareTaskRequest
 import com.example.mylocalai.model.SoftwareTaskResumeRequest
 import com.example.mylocalai.model.SessionResetResponse
 import com.example.mylocalai.model.SessionStateDto
+import com.example.mylocalai.model.PlanRequest
+import com.example.mylocalai.model.PlanResponse
+import com.example.mylocalai.model.ReviewRequest
+import com.example.mylocalai.model.ReviewResponse
+import com.example.mylocalai.model.FileWriteRequest
 import com.example.mylocalai.model.FileTransferRequest
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Query
 import retrofit2.http.Path
 import retrofit2.http.DELETE
@@ -38,6 +44,15 @@ import retrofit2.Call
 interface ApiService {
     @GET("api/session-state")
     suspend fun getSessionState(@Query("session_id") sessionId: String): SessionStateDto
+
+    @POST("api/plan")
+    suspend fun createPlan(@Body request: PlanRequest): PlanResponse
+
+    @POST("api/review")
+    suspend fun reviewFiles(@Body request: ReviewRequest): ReviewResponse
+
+    @PUT("api/file")
+    suspend fun writeRemoteFile(@Body request: FileWriteRequest): ResponseBody
 
     @POST("api/chat")
     suspend fun chat(@Body request: ChatRequest): ChatResponse

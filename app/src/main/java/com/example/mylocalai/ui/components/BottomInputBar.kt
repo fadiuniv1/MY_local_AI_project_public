@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +74,7 @@ fun BottomInputBar(
     pendingImageCount: Int = 0,
     onClearImages: () -> Unit = {},
     onVoiceClick: () -> Unit = {},
+    onPlanClick: () -> Unit = {},
     macros: List<MacroShortcut> = defaultMacroShortcuts,
     modifier: Modifier = Modifier
 ) {
@@ -109,6 +111,10 @@ fun BottomInputBar(
                         .padding(horizontal = 12.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    TextButton(onClick = onPlanClick, enabled = inputText.isNotBlank() && !isStreaming) {
+                        Text("📋 Plan")
+                    }
+                    Spacer(Modifier.width(6.dp))
                     Text(
                         "Macros",
                         style = MaterialTheme.typography.labelSmall,
