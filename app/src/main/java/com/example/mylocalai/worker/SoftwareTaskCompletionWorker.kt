@@ -13,8 +13,10 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.example.mylocalai.data.remote.RetrofitClient
 import com.example.mylocalai.data.remote.SoftwareTaskParser
+import com.example.mylocalai.data.PreferencesRepository
 import com.example.mylocalai.notification.AgentNotifications
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import retrofit2.HttpException
 
@@ -56,6 +58,7 @@ class SoftwareTaskCompletionWorker(context: Context, params: WorkerParameters) :
         val baseUrl = inputData.getString(KEY_TASK_BASE_URL) ?: return Result.failure()
         val taskId = inputData.getString(KEY_TASK_ID) ?: return Result.failure()
         val statusUrl = inputData.getString(KEY_TASK_STATUS_URL)?.takeIf(String::isNotBlank)
+        val prefs = PreferencesRepository(applicationContext)
         val api = runCatching { RetrofitClient.createApiService(baseUrl) }.getOrElse { return Result.retry() }
         val startedAt = System.currentTimeMillis()
         var waitMs = 2_000L
@@ -67,7 +70,7 @@ class SoftwareTaskCompletionWorker(context: Context, params: WorkerParameters) :
                 val status = task.status.lowercase()
                 val signature = "${task.status}|${task.phase}|${task.stepsDone}|${task.stepsTotal}"
                 if (signature != lastProgress) {
-                    AgentNotifications.notifySoftwareTaskProgress(
+                    if (prefs.notifyTasksFlow.first()) AgentNotifications.notifySoftwareTaskProgress(
                         applicationContext, task.taskId, task.objective, task.status, task.phase, task.stepsDone, task.stepsTotal
                     )
                     lastProgress = signature

@@ -45,6 +45,9 @@ class PreferencesRepository(private val context: Context) {
         private val KEY_PENDING_AGENT_CHAT = stringPreferencesKey("pending_agent_chat_request")
         private val KEY_ACTIVE_CHAT_JOB = stringPreferencesKey("active_chat_job")
         private val KEY_QUEUED_PROMPTS = stringPreferencesKey("queued_chat_prompts")
+        private val KEY_NOTIFY_REPLIES = booleanPreferencesKey("notify_replies")
+        private val KEY_NOTIFY_DOWNLOADS = booleanPreferencesKey("notify_downloads")
+        private val KEY_NOTIFY_TASKS = booleanPreferencesKey("notify_tasks")
         private val KEY_FORCE_LEGACY_CHAT = booleanPreferencesKey("force_legacy_chat")
         private val KEY_DELEGATE_LONG_WORK = booleanPreferencesKey("delegate_long_work")
 
@@ -248,6 +251,18 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun clearQueuedPrompts() {
         context.dataStore.edit { it.remove(KEY_QUEUED_PROMPTS) }
+    }
+
+    val notifyRepliesFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_NOTIFY_REPLIES] ?: true }
+    val notifyDownloadsFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_NOTIFY_DOWNLOADS] ?: true }
+    val notifyTasksFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_NOTIFY_TASKS] ?: true }
+
+    suspend fun saveNotificationPrefs(replies: Boolean, downloads: Boolean, tasks: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_NOTIFY_REPLIES] = replies
+            prefs[KEY_NOTIFY_DOWNLOADS] = downloads
+            prefs[KEY_NOTIFY_TASKS] = tasks
+        }
     }
 
     val forceLegacyChatFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_FORCE_LEGACY_CHAT] ?: false }

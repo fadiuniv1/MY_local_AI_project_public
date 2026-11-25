@@ -17,6 +17,7 @@ import com.example.mylocalai.notification.AgentNotifications
 import com.example.mylocalai.notification.AppVisibility
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 private const val KEY_BASE_URL = "chat_base_url"
 private const val KEY_REQUEST_ID = "chat_request_id"
@@ -79,7 +80,7 @@ class ChatJobCompletionWorker(
                 val status = repository.getAgentChatJob(baseUrl, requestId)
                 if (status.status.lowercase() in TERMINAL) {
                     prefs.clearActiveChatJob()
-                    if (!AppVisibility.isForeground) {
+                    if (!AppVisibility.isForeground && prefs.notifyRepliesFlow.first()) {
                         val answer = status.response?.message?.content?.takeIf(String::isNotBlank)
                             ?: status.response?.assistant_text?.takeIf(String::isNotBlank)
                             ?: "Job ${status.status}"

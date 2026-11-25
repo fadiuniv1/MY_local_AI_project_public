@@ -439,6 +439,34 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                     )
                 }
             }
+            if (uiState.isDownloadingRemoteFile ||
+                uiState.fileDownloadMessage != null ||
+                uiState.fileDownloadError != null
+            ) {
+                val isError = uiState.fileDownloadError != null
+                Surface(
+                    color = if (isError) MaterialTheme.colorScheme.errorContainer
+                            else MaterialTheme.colorScheme.tertiaryContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = !uiState.isDownloadingRemoteFile) {
+                            viewModel.clearFileDownloadStatus()
+                        }
+                ) {
+                    Text(
+                        text = when {
+                            uiState.isDownloadingRemoteFile -> "↓ Downloading ${uiState.downloadingFileName ?: "file"}…"
+                            isError -> "⚠ ${uiState.fileDownloadError}"
+                            else -> "✓ ${uiState.fileDownloadMessage}"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isError) MaterialTheme.colorScheme.onErrorContainer
+                                else MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+
             val health = uiState.serverHealthMetrics
             val lowMemory = health?.availableMemoryBytes?.let { it < 1_073_741_824L } == true
             val stuck = (health?.staleTaskHeartbeats ?: 0) > 0
@@ -544,6 +572,12 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             onForceLegacyChatChange = { viewModel.setForceLegacyChat(it) },
             delegateLongWork = uiState.delegateLongWork,
             onDelegateLongWorkChange = { viewModel.setDelegateLongWork(it) },
+            notifyReplies = uiState.notifyReplies,
+            onNotifyRepliesChange = { viewModel.setNotificationPrefs(it, uiState.notifyDownloads, uiState.notifyTasks) },
+            notifyDownloads = uiState.notifyDownloads,
+            onNotifyDownloadsChange = { viewModel.setNotificationPrefs(uiState.notifyReplies, it, uiState.notifyTasks) },
+            notifyTasks = uiState.notifyTasks,
+            onNotifyTasksChange = { viewModel.setNotificationPrefs(uiState.notifyReplies, uiState.notifyDownloads, it) },
             onRefreshModels = { viewModel.refreshServerCapabilities() },
             onDismiss = { viewModel.closeSettings() },
             onSave = { mode, agentUrl, pureChatUrl, systemPrompt, model, terminalTheme ->

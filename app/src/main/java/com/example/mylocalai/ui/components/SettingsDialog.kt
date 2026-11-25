@@ -65,6 +65,12 @@ fun SettingsDialog(
     onForceLegacyChatChange: (Boolean) -> Unit = {},
     delegateLongWork: Boolean = false,
     onDelegateLongWorkChange: (Boolean) -> Unit = {},
+    notifyReplies: Boolean = true,
+    onNotifyRepliesChange: (Boolean) -> Unit = {},
+    notifyDownloads: Boolean = true,
+    onNotifyDownloadsChange: (Boolean) -> Unit = {},
+    notifyTasks: Boolean = true,
+    onNotifyTasksChange: (Boolean) -> Unit = {},
     onRefreshModels: () -> Unit = {},
     onDismiss: () -> Unit,
     onSave: (mode: ConnectionMode, agentUrl: String, pureChatUrl: String, systemPrompt: String, model: String, terminalTheme: String) -> Unit
@@ -352,6 +358,23 @@ fun SettingsDialog(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+
+                // Notifications (Android 13+ permission is requested on first launch)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text("Notifications", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text("Agent replies", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        Switch(checked = notifyReplies, onCheckedChange = onNotifyRepliesChange)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text("File downloads", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        Switch(checked = notifyDownloads, onCheckedChange = onNotifyDownloadsChange)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text("Software tasks", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        Switch(checked = notifyTasks, onCheckedChange = onNotifyTasksChange)
+                    }
                 }
 
                 // Debug: force legacy synchronous chat (buried in settings, not the composer)

@@ -104,6 +104,9 @@ data class ChatUiState(
     val queuedCount: Int = 0,
     val queuedPrompts: List<QueuedPromptInfo> = emptyList(),
     val showQueueDialog: Boolean = false,
+    val notifyReplies: Boolean = true,
+    val notifyDownloads: Boolean = true,
+    val notifyTasks: Boolean = true,
     val isUploading: Boolean = false,
     val uploadProgress: Float? = null,
     val canRetryUpload: Boolean = false,
@@ -233,6 +236,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun openQueueDialog() { _uiState.update { it.copy(showQueueDialog = true) } }
     fun closeQueueDialog() { _uiState.update { it.copy(showQueueDialog = false) } }
 
+    fun setNotificationPrefs(replies: Boolean, downloads: Boolean, tasks: Boolean) {
+        _uiState.update {
+            it.copy(notifyReplies = replies, notifyDownloads = downloads, notifyTasks = tasks)
+        }
+        viewModelScope.launch {
+            runCatching { preferencesRepository.saveNotificationPrefs(replies, downloads, tasks) }
+        }
+    }
+
     fun cancelQueuedPrompt(assistantId: String) {
         val removed = promptQueue.firstOrNull { it.assistantId == assistantId }
         if (removed == null) return
@@ -311,6 +323,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val savedActiveSessionId = preferencesRepository.activeSessionIdFlow.first()
             val savedForceLegacyChat = preferencesRepository.forceLegacyChatFlow.first()
             val savedDelegateLongWork = preferencesRepository.delegateLongWorkFlow.first()
+            val savedNotifyReplies = preferencesRepository.notifyRepliesFlow.first()
+            val savedNotifyDownloads = preferencesRepository.notifyDownloadsFlow.first()
+            val savedNotifyTasks = preferencesRepository.notifyTasksFlow.first()
 
             _uiState.update { state ->
                 state.copy(
@@ -322,6 +337,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     terminalTheme = savedTerminalTheme,
                     forceLegacyChat = savedForceLegacyChat,
                     delegateLongWork = savedDelegateLongWork,
+                    notifyReplies = savedNotifyReplies,
+                    notifyDownloads = savedNotifyDownloads,
+                    notifyTasks = savedNotifyTasks,
                 )
             }
 
@@ -669,7 +687,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
                 recordAudit("Direct command: $trimmedCommand", listOf(status, result?.stdout, result?.stderr).filterNotNull().joinToString("\n"), succeeded = result?.exit_code == 0 || result?.exit_code == null)
-                if (!AppVisibility.isForeground) {
+                if (!AppVisibility.isForeground && _uiState.value.notifyReplies) {
                     val output = listOfNotNull(result?.stdout, result?.stderr).filter { it.isNotBlank() }.joinToString("\n")
                     AgentNotifications.notifyReply(getApplication(), sessionId, trimmedCommand, "$status$duration\n$output")
                 }
@@ -686,7 +704,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val errorText = "[Command Error] $detail The command may already have executed; check workstation state before retrying."
                 replaceAssistant(assistantId) { it.copy(content = errorText, isStreaming = false, isJobFailure = true) }
                 recordAudit("Direct command: $trimmedCommand", errorText, succeeded = false)
-                if (!AppVisibility.isForeground) AgentNotifications.notifyReply(getApplication(), sessionId, trimmedCommand, errorText)
+                if (!AppVisibility.isForeground && _uiState.value.notifyReplies) AgentNotifications.notifyReply(getApplication(), sessionId, trimmedCommand, errorText)
             } finally {
                 if (requestGeneration == activeRequestGeneration) {
                     _uiState.update { it.copy(isStreaming = false) }
@@ -1087,7 +1105,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun notifySoftwareTaskProgressIfNeeded(task: SoftwareTaskSummary) {
-        if (AppVisibility.isForeground) return
+        if (AppVisibility.isForeground || !_uiState.value.notifyTasks) return
         val signature = "${task.status}|${task.phase}|${task.stepsDone}|${task.stepsTotal}"
         if (lastTaskNotifications.put(task.taskId, signature) != signature) {
             AgentNotifications.notifySoftwareTaskProgress(getApplication(), task.taskId, task.objective, task.status, task.phase, task.stepsDone, task.stepsTotal)
@@ -1681,7 +1699,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             fileDownloadMessage = "Saved '$fileName' to Downloads."
                         )
                     }
-                    AgentNotifications.notifyDownload(
+                    if (_uiState.value.notifyDownloads) AgentNotifications.notifyDownload(
                         getApplication(), fileName, success = true,
                         detail = "Saved to Downloads",
                     )
@@ -1693,7 +1711,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             fileDownloadError = "Failed to save '$fileName': ${saveError.localizedMessage}"
                         )
                     }
-                    AgentNotifications.notifyDownload(
+                    if (_uiState.value.notifyDownloads) AgentNotifications.notifyDownload(
                         getApplication(), fileName, success = false,
                         detail = saveError.localizedMessage ?: "Could not save file",
                     )
@@ -1706,7 +1724,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         fileDownloadError = "Download error: ${networkError.localizedMessage}"
                     )
                 }
-                AgentNotifications.notifyDownload(
+                if (_uiState.value.notifyDownloads) AgentNotifications.notifyDownload(
                     getApplication(), fileName, success = false,
                     detail = networkError.localizedMessage ?: "Download failed",
                 )
@@ -2341,7 +2359,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                 }
-                if (!AppVisibility.isForeground) {
+                if (!AppVisibility.isForeground && _uiState.value.notifyReplies) {
                     val answer = _uiState.value.messages.firstOrNull { it.id == assistantMsgId }?.content.orEmpty()
                     if (answer.isNotBlank()) {
                         AgentNotifications.notifyReply(
