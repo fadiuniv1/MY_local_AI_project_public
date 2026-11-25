@@ -21,6 +21,7 @@ import com.example.mylocalai.model.AgentNoteRequest
 import com.example.mylocalai.model.SoftwareTaskRequest
 import com.example.mylocalai.model.SoftwareTaskResumeRequest
 import com.example.mylocalai.model.SessionResetResponse
+import com.example.mylocalai.model.SessionStateDto
 import com.example.mylocalai.model.FileTransferRequest
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -35,6 +36,9 @@ import okhttp3.ResponseBody
 import retrofit2.Call
 
 interface ApiService {
+    @GET("api/session-state")
+    suspend fun getSessionState(@Query("session_id") sessionId: String): SessionStateDto
+
     @POST("api/chat")
     suspend fun chat(@Body request: ChatRequest): ChatResponse
 

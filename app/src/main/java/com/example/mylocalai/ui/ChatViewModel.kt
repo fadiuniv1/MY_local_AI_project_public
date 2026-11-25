@@ -51,6 +51,7 @@ import com.example.mylocalai.model.PendingSoftwareTaskCreate
 import com.example.mylocalai.model.PendingAgentChatRequest
 import com.example.mylocalai.model.QueuedPromptData
 import com.example.mylocalai.model.QueuedPromptInfo
+import com.example.mylocalai.model.SessionTaskInfo
 import com.example.mylocalai.model.SoftwareTaskOffer
 import com.example.mylocalai.data.remote.SoftwareTaskParser
 import com.example.mylocalai.data.remote.ApiError
@@ -107,6 +108,7 @@ data class ChatUiState(
     val notifyReplies: Boolean = true,
     val notifyDownloads: Boolean = true,
     val notifyTasks: Boolean = true,
+    val sessionTaskInfo: Map<String, SessionTaskInfo> = emptyMap(),
     val isUploading: Boolean = false,
     val uploadProgress: Float? = null,
     val canRetryUpload: Boolean = false,
@@ -235,6 +237,36 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openQueueDialog() { _uiState.update { it.copy(showQueueDialog = true) } }
     fun closeQueueDialog() { _uiState.update { it.copy(showQueueDialog = false) } }
+
+    fun refreshSessionTaskInfo(sessionId: String) {
+        if (sessionId.isBlank()) return
+        viewModelScope.launch {
+            runCatching {
+                val baseUrl = _uiState.value.agentBaseUrl
+                val dto = chatRepository.getSessionState(baseUrl, sessionId)
+                val success = dto.lastSuccess
+                val info = SessionTaskInfo(
+                    sessionId = sessionId,
+                    goal = (success?.goal ?: dto.goal).take(220),
+                    workspace = (success?.workspace ?: dto.workspace).take(220),
+                    files = (success?.files ?: dto.files).take(8),
+                    lastSuccessAt = success?.at.orEmpty(),
+                    status = if (dto.lastFailure.isNotBlank() && success == null) "Needs attention" else "On track",
+                )
+                _uiState.update { state ->
+                    state.copy(sessionTaskInfo = state.sessionTaskInfo + (sessionId to info))
+                }
+            }
+        }
+    }
+
+    fun continueLastTask(sessionId: String = _uiState.value.sessionId) {
+        val info = _uiState.value.sessionTaskInfo[sessionId]
+        val goal = info?.goal?.takeIf { it.isNotBlank() } ?: return
+        val prompt = "$goal — continue and finish using the existing files in ${info.workspace}."
+        _uiState.update { it.copy(inputText = prompt) }
+        sendMessage()
+    }
 
     fun setNotificationPrefs(replies: Boolean, downloads: Boolean, tasks: Boolean) {
         _uiState.update {
@@ -3115,6 +3147,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         streamingJob = null
         sessionMessagesJob?.cancel()
         _uiState.update { it.copy(sessionId = sessionId, messages = emptyList(), isStreaming = false) }
+        refreshSessionTaskInfo(sessionId)
         viewModelScope.launch {
             val job = preferencesRepository.getActiveChatJob()
             if (job?.sessionId == sessionId && streamingJob?.isActive != true) restoreActiveChatJob()

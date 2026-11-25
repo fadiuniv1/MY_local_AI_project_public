@@ -66,6 +66,7 @@ fun TopAppBarComponent(
     isFetchingModels: Boolean = false,
     queuedCount: Int = 0,
     onQueueClick: () -> Unit = {},
+    currentTaskGoal: String? = null,
     onModeToggle: (ConnectionMode) -> Unit,
     onModelSelected: (String) -> Unit,
     onNewChatClick: () -> Unit,
@@ -116,6 +117,15 @@ fun TopAppBarComponent(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        if (!currentTaskGoal.isNullOrBlank()) {
+                            Text(
+                                text = "Continuing: ${currentTaskGoal.orEmpty()}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         if (!isConnected) {
                             Text(
                                 text = "Offline · Tap to retry",

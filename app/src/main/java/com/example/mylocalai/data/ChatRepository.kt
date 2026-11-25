@@ -69,6 +69,8 @@ class ChatRepository(context: Context) {
     fun getAllSessionsFlow() = localHistory.getAllSessionsFlow()
     fun searchSessionsFlow(query: String) = localHistory.searchSessionsFlow(query)
     suspend fun getAllSessions() = localHistory.getAllSessions()
+    suspend fun getSessionState(baseUrl: String, sessionId: String) =
+        service(baseUrl).getSessionState(sessionId)
     suspend fun getSession(sessionId: String) = localHistory.getSession(sessionId)
     fun getMessagesFlow(sessionId: String) = localHistory.getMessagesFlow(sessionId)
     suspend fun createSession(sessionId: String, title: String = "New chat") = localHistory.createSession(sessionId, title)

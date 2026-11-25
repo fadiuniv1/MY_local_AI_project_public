@@ -316,6 +316,16 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                                     label = {
                                         Column {
                                             Text(session.title, maxLines = 1)
+                                            uiState.sessionTaskInfo[session.sessionId]?.let { info ->
+                                                if (info.goal.isNotBlank()) {
+                                                    Text(
+                                                        text = "↳ ${info.goal} · ${info.status}",
+                                                        maxLines = 1,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                    )
+                                                }
+                                            }
                                             Text(
                                                 text = if (session.preview.isBlank()) "No messages yet" else "${session.messageCount} messages · ${session.preview.replace('\n', ' ')}",
                                                 maxLines = 2,
@@ -349,6 +359,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 isFetchingModels = uiState.isFetchingModels,
                 queuedCount = uiState.queuedCount,
                 onQueueClick = { viewModel.openQueueDialog() },
+                currentTaskGoal = uiState.sessionTaskInfo[uiState.sessionId]?.goal,
                 onModeToggle = { viewModel.setConnectionMode(it) },
                 onModelSelected = { viewModel.selectModel(it) },
                 onNewChatClick = {
@@ -500,7 +511,9 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                         viewModel.updateInputText(prompt)
                     },
                     onOpenFilesClick = { viewModel.openRemoteFiles() },
-                    onOpenStatsClick = { viewModel.openSystemStats() }
+                    onOpenStatsClick = { viewModel.openSystemStats() },
+                    onContinueTask = { viewModel.continueLastTask() },
+                    canContinueTask = uiState.sessionTaskInfo[uiState.sessionId]?.goal?.isNotBlank() == true
                 )
             } else {
                 LazyColumn(
@@ -950,6 +963,8 @@ private fun ChatEmptyState(
     onSuggestionClick: (String) -> Unit,
     onOpenFilesClick: () -> Unit,
     onOpenStatsClick: () -> Unit,
+    onContinueTask: () -> Unit = {},
+    canContinueTask: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -1059,6 +1074,12 @@ private fun ChatEmptyState(
                 onClick = { onSuggestionClick("Explain a file in ~/agent-bridge") },
                 label = { Text("📄 Explain a file") }
             )
+            if (canContinueTask) {
+                AssistChip(
+                    onClick = onContinueTask,
+                    label = { Text("↻ Continue last task") }
+                )
+            }
         }
     }
 }
