@@ -12,8 +12,8 @@ android {
         applicationId = "com.example.mylocalai"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.0.0"
         
         // Endpoint comes from the gitignored .env file (or an environment variable).
         // Never hardcode a Tailscale address in published source.
