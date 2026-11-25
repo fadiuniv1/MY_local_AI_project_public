@@ -522,12 +522,44 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                     canContinueTask = uiState.sessionTaskInfo[uiState.sessionId]?.goal?.isNotBlank() == true
                 )
             } else {
+                // Collapse identical prompts that produced only a no-op reply into one bubble.
+                val displayMessages = remember(uiState.messages) {
+                    val out = mutableListOf<com.example.mylocalai.model.ChatMessage>()
+                    var repeated = 0
+                    var lastUserText = ""
+                    for (message in uiState.messages) {
+                        if (message.role == "user") {
+                            if (message.content.trim() == lastUserText && lastUserText.isNotBlank()) {
+                                repeated += 1
+                                continue
+                            }
+                            repeated = 0
+                            lastUserText = message.content.trim()
+                            out.add(message)
+                        } else {
+                            val noop = message.content.contains("No PC changes were made", ignoreCase = true)
+                            if (repeated > 0 && noop) {
+                                val index = out.lastIndex
+                                if (index >= 0 && out[index].role == "assistant") {
+                                    out[index] = out[index].copy(
+                                        content = out[index].content +
+                                            "\n\n[Repeated $repeated more time(s) without changes]"
+                                    )
+                                }
+                                repeated = 0
+                                continue
+                            }
+                            out.add(message)
+                        }
+                    }
+                    out
+                }
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     items(
-                        items = uiState.messages,
+                        items = displayMessages,
                         key = { message -> message.id }
                     ) { message ->
                         ChatMessageItem(

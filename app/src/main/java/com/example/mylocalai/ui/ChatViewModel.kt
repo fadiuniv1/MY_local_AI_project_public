@@ -319,10 +319,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setToolAllowed(name: String, allowed: Boolean) {
-        _uiState.update { state ->
-            val tools = if (allowed) state.allowedTools + name else state.allowedTools - name
-            state.copy(allowedTools = tools)
-        }
+        val tools = if (allowed) _uiState.value.allowedTools + name else _uiState.value.allowedTools - name
+        _uiState.update { it.copy(allowedTools = tools) }
+        viewModelScope.launch { runCatching { preferencesRepository.saveAllowedTools(tools) } }
     }
 
     fun refreshSessionTaskInfo(sessionId: String) {
@@ -445,6 +444,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val savedNotifyReplies = preferencesRepository.notifyRepliesFlow.first()
             val savedNotifyDownloads = preferencesRepository.notifyDownloadsFlow.first()
             val savedNotifyTasks = preferencesRepository.notifyTasksFlow.first()
+            val savedAllowedTools = preferencesRepository.allowedToolsFlow.first()
 
             _uiState.update { state ->
                 state.copy(
@@ -459,6 +459,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     notifyReplies = savedNotifyReplies,
                     notifyDownloads = savedNotifyDownloads,
                     notifyTasks = savedNotifyTasks,
+                    allowedTools = savedAllowedTools,
                 )
             }
 
@@ -2900,6 +2901,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     runCatching { chatRepository.saveMessage(messageSessionId, message.copy(isStreaming = false)) }
                 }
             }
+            refreshSessionTaskInfo(messageSessionId)
         }
     }
 

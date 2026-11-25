@@ -46,6 +46,7 @@ class PreferencesRepository(private val context: Context) {
         private val KEY_ACTIVE_CHAT_JOB = stringPreferencesKey("active_chat_job")
         private val KEY_QUEUED_PROMPTS = stringPreferencesKey("queued_chat_prompts")
         private val KEY_NOTIFY_REPLIES = booleanPreferencesKey("notify_replies")
+        private val KEY_ALLOWED_TOOLS = stringPreferencesKey("allowed_tools")
         private val KEY_NOTIFY_DOWNLOADS = booleanPreferencesKey("notify_downloads")
         private val KEY_NOTIFY_TASKS = booleanPreferencesKey("notify_tasks")
         private val KEY_FORCE_LEGACY_CHAT = booleanPreferencesKey("force_legacy_chat")
@@ -251,6 +252,18 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun clearQueuedPrompts() {
         context.dataStore.edit { it.remove(KEY_QUEUED_PROMPTS) }
+    }
+
+    val allowedToolsFlow: Flow<Set<String>> = context.dataStore.data.map { prefs ->
+        val raw = prefs[KEY_ALLOWED_TOOLS]
+        if (raw.isNullOrBlank()) emptySet()
+        else runCatching {
+            Gson().fromJson(raw, Array<String>::class.java)?.toSet()
+        }.getOrDefault(emptySet()) ?: emptySet()
+    }
+
+    suspend fun saveAllowedTools(tools: Set<String>) {
+        context.dataStore.edit { it[KEY_ALLOWED_TOOLS] = Gson().toJson(tools.toList().sorted()) }
     }
 
     val notifyRepliesFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_NOTIFY_REPLIES] ?: true }

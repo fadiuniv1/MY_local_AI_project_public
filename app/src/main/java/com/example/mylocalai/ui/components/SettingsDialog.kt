@@ -373,7 +373,7 @@ fun SettingsDialog(
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                             Text(name, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                             Switch(
-                                checked = allowedTools.isEmpty() || name in allowedTools,
+                                checked = name in allowedTools,
                                 onCheckedChange = { onToolAllowedChange(name, it) }
                             )
                         }
