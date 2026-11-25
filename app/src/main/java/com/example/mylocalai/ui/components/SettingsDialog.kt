@@ -397,6 +397,18 @@ fun SettingsDialog(
                     }
                 }
 
+                // Cloud models are opt-in on the bridge via env config.
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text("Cloud models", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                    Text(
+                        "If the bridge is configured with CLOUD_BASE_URL and an API key, " +
+                            "cloud:fast and cloud:strong appear in the model list. " +
+                            "No key means fully local Ollama only.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
                 // Debug: force legacy synchronous chat (buried in settings, not the composer)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Text("Debug: force legacy /api/chat", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
