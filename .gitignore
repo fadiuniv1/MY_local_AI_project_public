@@ -25,3 +25,5 @@ google-services.json
 hs_err_pid*.log
 replay_pid*.log
 *.bak
+__pycache__/
+*.py[cod]
