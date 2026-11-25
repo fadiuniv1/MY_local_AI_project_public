@@ -2686,12 +2686,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         } catch (cancelled: CancellationException) {
             withContext(NonCancellable) {
                 if (requestId.isNotBlank()) {
-                    runCatching { chatRepository.cancelAgentChatJob(baseUrl, requestId) }
+                    // Do NOT cancel the server job: the phone losing track of a long job
+                    // must not kill work already running on the PC. Reopening the chat
+                    // reattaches to the persisted job via its request id.
                     _uiState.update { state ->
                         state.copy(
                             messages = state.messages.map { msg ->
                                 if (msg.id == assistantMsgId) msg.copy(
-                                    content = "[Stopped] The agent job was stopped on request. Some work on the workstation may already have executed; check the PC state before retrying.",
+                                    content = "[Paused] The agent is still working on the PC. Reopen this chat to resume tracking; no work was cancelled.",
                                     isStreaming = false
                                 ) else msg
                             },
