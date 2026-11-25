@@ -26,6 +26,8 @@ android {
             ?: envValues["REMOTE_API_BASE_URL"]
             ?: "http://localhost:8081/"
         buildConfigField("String", "REMOTE_API_BASE_URL", "\"$remoteUrl\"")
+        val bridgeToken = System.getenv("BRIDGE_TOKEN") ?: envValues["BRIDGE_TOKEN"] ?: ""
+        buildConfigField("String", "BRIDGE_TOKEN", "\"$bridgeToken\"")
     }
 
     buildTypes {

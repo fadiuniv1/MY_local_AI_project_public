@@ -16,6 +16,11 @@ object RetrofitClient {
                 chain.proceed(
                     chain.request().newBuilder()
                         .header("User-Agent", "MYlocalAI/${BuildConfig.VERSION_NAME} (Android)")
+                        .apply {
+                            if (BuildConfig.BRIDGE_TOKEN.isNotBlank()) {
+                                header("X-Bridge-Token", BuildConfig.BRIDGE_TOKEN)
+                            }
+                        }
                         .build()
                 )
             }
