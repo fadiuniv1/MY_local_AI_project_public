@@ -96,7 +96,10 @@ needed from the user), `SECURITY.md`, `LICENSE` and `CHANGELOG.md`.
 
 ## Screenshots
 
-_Add 1–2 chat screenshots and a queue-panel screenshot here — see `NEEDS.md`._
+Screenshots are staged in [`docs/screenshots/`](docs/screenshots/) — see that folder for
+the expected filenames. Once the image files are added, this section will embed them.
+The shared screenshots already demonstrate the Ubuntu PC menu, settings, empty state,
+per-tab task drawer, collapsed no-op replies and the `Continuing:` header.
 
 ## Troubleshooting
 

@@ -2154,7 +2154,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { state ->
             state.copy(
                 inputText = prompt,
-                selectedModel = "qwen3.5:4b",
+                selectedModel = "cloud:strong",
                 connectionMode = ConnectionMode.AGENT,
                 agentChatRetryKey = null,
                 agentChatRetryBaseUrl = null,

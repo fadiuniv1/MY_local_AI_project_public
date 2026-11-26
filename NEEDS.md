@@ -37,7 +37,12 @@ Recommended: Groq (no card, 30 req/min, 1k req/day, 8k tokens/min):
 Alternatives: Gemini AI Studio (free Flash models; prompts may be used for training),
 OpenRouter `:free` models (50 req/day). Without this, local Ollama remains fully functional.
 
-## 3. Screenshots / images for the README (optional)
+## 3. Screenshots — you shared them in chat, but I need the files
+I can see the screenshots but chat images are not exposed to me as files. Please save
+them into `docs/screenshots/` with the names listed in `docs/screenshots/README.md`
+(`chat.png`, `queue.png`, `empty-state.png`, `settings.png`, `ubuntu-menu.png`). Then I
+can embed them in the README. No code images are needed — the launcher icon exists.
+Original note below:
 The app already has a custom launcher icon — no code images needed. For a nicer GitHub
 page, send me:
 - 1–2 phone screenshots of the chat (tool cards + final answer),

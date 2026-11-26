@@ -16,7 +16,7 @@
     <string name="chip_edit">Edit</string>
     <string name="chip_delete">Delete</string>
     <string name="chip_queued">Queued · position %1$d</string>
-    <string name="chip_paused">Paused · working on the PC</string>
+    <string name="chip_paused">working on the PC</string>
     <string name="chip_stopped">Stopped</string>
     <string name="empty_browse">Browse PC files</string>
     <string name="empty_browse_sub">Read, write, upload and download across the host</string>
@@ -47,4 +47,5 @@
     <string name="search_hint">Search chats and messages</string>
     <string name="close">Close</string>
     <string name="reconnect_banner">Reconnecting over Tailscale… your request is held safely.</string>
+    <string name="chip_retry_cloud">Retry (cloud)</string>
 </resources>

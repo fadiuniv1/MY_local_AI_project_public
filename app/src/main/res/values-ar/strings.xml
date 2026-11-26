@@ -16,7 +16,7 @@
     <string name="chip_edit">تعديل</string>
     <string name="chip_delete">حذف</string>
     <string name="chip_queued">في الانتظار · الموضع %1$d</string>
-    <string name="chip_paused">موقوف مؤقتاً · يعمل على الجهاز</string>
+    <string name="chip_paused">يعمل على الجهاز</string>
     <string name="chip_stopped">توقف</string>
     <string name="empty_browse">تصفح ملفات الجهاز</string>
     <string name="empty_browse_sub">قراءة وكتابة ورفع وتنزيل من الجهاز بالكامل</string>
@@ -47,4 +47,5 @@
     <string name="search_hint">ابحث في المحادثات والرسائل</string>
     <string name="close">إغلاق</string>
     <string name="reconnect_banner">إعادة الاتصال عبر Tailscale… طلبك محفوظ بأمان.</string>
+    <string name="chip_retry_cloud">إعادة المحاولة (سحابي)</string>
 </resources>

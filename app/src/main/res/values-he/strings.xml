@@ -16,7 +16,7 @@
     <string name="chip_edit">עריכה</string>
     <string name="chip_delete">מחיקה</string>
     <string name="chip_queued">בתור · מיקום %1$d</string>
-    <string name="chip_paused">מושהה · עובד על המחשב</string>
+    <string name="chip_paused">עובד על המחשב</string>
     <string name="chip_stopped">נעצר</string>
     <string name="empty_browse">עיין בקבצים במחשב</string>
     <string name="empty_browse_sub">קריאה, כתיבה, העלאה והורדה בכל המחשב</string>
@@ -47,4 +47,5 @@
     <string name="search_hint">חיפוש בשיחות ובהודעות</string>
     <string name="close">סגירה</string>
     <string name="reconnect_banner">מתחבר מחדש דרך Tailscale… הבקשה שלך נשמרת בבטחה.</string>
+    <string name="chip_retry_cloud">ניסיון שוב (ענן)</string>
 </resources>
