@@ -17,7 +17,9 @@ Deleting from HEAD does not remove history. Choose one:
 
 Tell me a/b/c. I will not rewrite shared history without your go-ahead.
 
-## 2. Fast free cloud model (optional, recommended)
+## 2. Fast free cloud model — DONE (Groq key supplied and configured)
+`cloud:fast` and `cloud:strong` are active on the bridge and verified live. No action needed.
+Original notes below kept for reference:
 All free tiers require a **free API key** — no reliable anonymous endpoint exists.
 Recommended: Groq (no card, 30 req/min, 1k req/day, 8k tokens/min):
 1. Get a key at https://console.groq.com/keys
