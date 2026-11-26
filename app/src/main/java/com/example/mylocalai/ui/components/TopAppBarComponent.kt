@@ -50,6 +50,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
+import com.example.mylocalai.R
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mylocalai.model.ConnectionMode
@@ -111,7 +113,7 @@ fun TopAppBarComponent(
 
                     Column {
                         Text(
-                            text = "MY local AI",
+                            text = stringResource(R.string.app_name),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -119,7 +121,7 @@ fun TopAppBarComponent(
                         )
                         if (!currentTaskGoal.isNullOrBlank()) {
                             Text(
-                                text = "Continuing: ${currentTaskGoal.orEmpty()}",
+                                text = stringResource(R.string.continuing, currentTaskGoal.orEmpty()),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1,
@@ -128,7 +130,7 @@ fun TopAppBarComponent(
                         }
                         if (!isConnected) {
                             Text(
-                                text = "Offline · Tap to retry",
+                                text = stringResource(R.string.nav_offline),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.error,
                                 maxLines = 1,

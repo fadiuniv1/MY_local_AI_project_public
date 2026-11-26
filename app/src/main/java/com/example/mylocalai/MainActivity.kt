@@ -108,9 +108,18 @@ import com.example.mylocalai.model.DesktopRequest
 import com.example.mylocalai.model.SoftwareTaskDiff
 import com.example.mylocalai.notification.AppVisibility
 import com.example.mylocalai.ui.theme.MYLocalAITheme
+import androidx.compose.ui.res.stringResource
+import com.example.mylocalai.R
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context?) {
+        val base = newBase ?: return super.attachBaseContext(null)
+        super.attachBaseContext(com.example.mylocalai.util.LocaleHelper.wrap(
+            base, com.example.mylocalai.util.LocaleHelper.getLanguage(base)
+        ))
+    }
+
     override fun onStart() {
         super.onStart()
         AppVisibility.isForeground = true
@@ -446,7 +455,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Reconnecting over Tailscale… your request is held safely. Tap to retry now.",
+                        text = stringResource(R.string.reconnect_banner),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onTertiaryContainer,
                         modifier = Modifier
@@ -649,6 +658,11 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             onNotifyTasksChange = { viewModel.setNotificationPrefs(uiState.notifyReplies, uiState.notifyDownloads, it) },
             allowedTools = uiState.allowedTools,
             onToolAllowedChange = { name, allowed -> viewModel.setToolAllowed(name, allowed) },
+            language = uiState.language,
+            onLanguageChange = { code ->
+                viewModel.setLanguage(code)
+                (context as? android.app.Activity)?.recreate()
+            },
             onRefreshModels = { viewModel.refreshServerCapabilities() },
             onDismiss = { viewModel.closeSettings() },
             onSave = { mode, agentUrl, pureChatUrl, systemPrompt, model, terminalTheme ->
@@ -1118,24 +1132,24 @@ private fun ChatEmptyState(
         ) {
             AssistChip(
                 onClick = { onSuggestionClick("What can you tell me about this Ubuntu PC?") },
-                label = { Text("🖥️ Ask about this PC") }
+                label = { Text("🖥️ " + stringResource(R.string.empty_browse)) }
             )
             AssistChip(
                 onClick = { onSuggestionClick("Create a small website with HTML and CSS in a folder on the Desktop") },
-                label = { Text("🌐 Build a website") }
+                label = { Text("🌐 " + stringResource(R.string.empty_build_site)) }
             )
             AssistChip(
                 onClick = { onSuggestionClick("Show the last 30 lines of the agent-bridge journal") },
-                label = { Text("📜 Check server logs") }
+                label = { Text("📜 " + stringResource(R.string.empty_logs)) }
             )
             AssistChip(
                 onClick = { onSuggestionClick("Explain a file in ~/agent-bridge") },
-                label = { Text("📄 Explain a file") }
+                label = { Text("📄 " + stringResource(R.string.empty_explain_file)) }
             )
             if (canContinueTask) {
                 AssistChip(
                     onClick = onContinueTask,
-                    label = { Text("↻ Continue last task") }
+                    label = { Text("↻ " + stringResource(R.string.empty_continue)) }
                 )
             }
         }

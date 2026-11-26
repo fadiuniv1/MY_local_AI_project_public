@@ -53,6 +53,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
+import com.example.mylocalai.R
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -167,11 +169,11 @@ fun ChatMessageItem(
                         TextButton(
                             onClick = { onEditClick(message.content) },
                             modifier = Modifier.padding(top = 2.dp)
-                        ) { Text("Edit", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f)) }
+                        ) { Text(stringResource(R.string.chip_edit), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f)) }
                         TextButton(
                             onClick = { onDeleteClick(message.id) },
                             modifier = Modifier.padding(top = 2.dp)
-                        ) { Text("Delete", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f)) }
+                        ) { Text(stringResource(R.string.chip_delete), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f)) }
                     }
                 } else {
                     if (message.content.isNotBlank()) {
@@ -185,9 +187,9 @@ fun ChatMessageItem(
                         if (!message.isStreaming && !hasError) {
                             Spacer(modifier = Modifier.size(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AssistChip(onClick = { onCopyClick(message.content) }, label = { Text("⧉ Copy") })
-                                AssistChip(onClick = { onReviewClick(message.id) }, label = { Text("🔍 Review") })
-                                AssistChip(onClick = onRegenerateClick, label = { Text("↻ Regenerate") })
+                                AssistChip(onClick = { onCopyClick(message.content) }, label = { Text("⧉ " + stringResource(R.string.chip_copy)) })
+                                AssistChip(onClick = { onReviewClick(message.id) }, label = { Text("🔍 " + stringResource(R.string.chip_review)) })
+                                AssistChip(onClick = onRegenerateClick, label = { Text("↻ " + stringResource(R.string.chip_regenerate)) })
                             }
                         }
 
@@ -198,7 +200,7 @@ fun ChatMessageItem(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AssistChip(
                                     onClick = { onRetryStrongClick(message.id) },
-                                    label = { Text("↻ Retry on 4B", style = MaterialTheme.typography.labelMedium) }
+                                    label = { Text("↻ " + stringResource(R.string.chip_retry_strong), style = MaterialTheme.typography.labelMedium) }
                                 )
                                 AssistChip(
                                     onClick = onRetryClick,
@@ -247,7 +249,7 @@ fun ChatMessageItem(
                                 AssistChip(onClick = onRetryClick, label = { Text("Restore last prompt") })
                                 AssistChip(
                                     onClick = { onRetryStrongClick(message.id) },
-                                    label = { Text("↻ Retry on 4B") }
+                                    label = { Text("↻ " + stringResource(R.string.chip_retry_strong)) }
                                 )
                             }
                         }
@@ -255,7 +257,7 @@ fun ChatMessageItem(
                     // Queued prompts wait their turn; the placeholder shows its position.
                     if (!message.isStreaming && message.queuePosition != null) {
                         Text(
-                            text = "⏳ Queued · position ${message.queuePosition} — starts when the current chat finishes",
+                            text = "⏳ " + stringResource(R.string.chip_queued, message.queuePosition ?: 0),
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFFF9E2AF),
                             modifier = Modifier.padding(vertical = 6.dp)

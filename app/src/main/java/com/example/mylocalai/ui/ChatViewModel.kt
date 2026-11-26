@@ -56,6 +56,8 @@ import com.example.mylocalai.model.PlanRequest
 import com.example.mylocalai.model.PlanResponse
 import com.example.mylocalai.model.ReviewRequest
 import com.example.mylocalai.model.FileWriteRequest
+import com.example.mylocalai.util.LocaleHelper
+import com.example.mylocalai.R
 import com.example.mylocalai.model.SoftwareTaskOffer
 import com.example.mylocalai.data.remote.SoftwareTaskParser
 import com.example.mylocalai.data.remote.ApiError
@@ -117,6 +119,7 @@ data class ChatUiState(
     val showPlanDialog: Boolean = false,
     val reviewFindings: String? = null,
     val showReviewDialog: Boolean = false,
+    val language: String = LocaleHelper.LANG_SYSTEM,
     val allowedTools: Set<String> = setOf(
         "read_file", "list_files", "write_file", "run_command", "transfer_file",
         "web_search", "research", "fetch_url", "get_system_status", "network_diagnostics",
@@ -318,6 +321,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setLanguage(language: String) {
+        LocaleHelper.setLanguage(getApplication(), language)
+        _uiState.update { it.copy(language = language) }
+    }
+
     fun setToolAllowed(name: String, allowed: Boolean) {
         val tools = if (allowed) _uiState.value.allowedTools + name else _uiState.value.allowedTools - name
         _uiState.update { it.copy(allowedTools = tools) }
@@ -445,6 +453,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val savedNotifyDownloads = preferencesRepository.notifyDownloadsFlow.first()
             val savedNotifyTasks = preferencesRepository.notifyTasksFlow.first()
             val savedAllowedTools = preferencesRepository.allowedToolsFlow.first()
+            val savedLanguage = LocaleHelper.getLanguage(getApplication())
 
             _uiState.update { state ->
                 state.copy(
@@ -460,6 +469,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     notifyDownloads = savedNotifyDownloads,
                     notifyTasks = savedNotifyTasks,
                     allowedTools = savedAllowedTools,
+                    language = savedLanguage,
                 )
             }
 
@@ -2410,6 +2420,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         tool_mode = if (_uiState.value.delegateLongWork) "full" else "direct",
                         images = images,
                         allowed_tools = _uiState.value.allowedTools.toList().sorted(),
+                        language = _uiState.value.language.takeIf { it != LocaleHelper.LANG_SYSTEM }
+                            ?: java.util.Locale.getDefault().language,
                     )
                     val requestFingerprint = agentChatRequestFingerprint(chatRequest)
                     val previousRequest = if (retryKey == null) null else preferencesRepository.getPendingAgentChatRequests()
@@ -2879,7 +2891,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         state.copy(
                             messages = state.messages.map { msg ->
                                 if (msg.id == assistantMsgId) msg.copy(
-                                    content = "[Paused] The agent is still working on the PC. Reopen this chat to resume tracking; no work was cancelled.",
+                                    content = "[Paused] " + getApplication<Application>().getString(R.string.chip_paused),
                                     isStreaming = false
                                 ) else msg
                             },

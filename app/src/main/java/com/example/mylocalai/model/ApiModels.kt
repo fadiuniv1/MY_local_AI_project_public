@@ -13,6 +13,7 @@ data class ChatRequest(
     val images: List<String> = emptyList(),
     val allowed_tools: List<String>? = null,
     val plan_approved: Boolean = false,
+    val language: String? = null,
 )
 
 data class SoftwareTaskOffer(

@@ -40,6 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
+import com.example.mylocalai.R
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
@@ -112,11 +114,11 @@ fun BottomInputBar(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TextButton(onClick = onPlanClick, enabled = inputText.isNotBlank() && !isStreaming) {
-                        Text("📋 Plan")
+                        Text("📋 " + stringResource(R.string.plan_button))
                     }
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        "Macros",
+                        stringResource(R.string.macro_label),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -178,7 +180,7 @@ fun BottomInputBar(
                     onValueChange = onInputTextChange,
                     placeholder = {
                         Text(
-                            text = "Ask Qwen Code to build something...",
+                            text = stringResource(R.string.input_placeholder),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

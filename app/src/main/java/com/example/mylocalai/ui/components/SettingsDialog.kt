@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -39,6 +40,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.example.mylocalai.R
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,6 +76,8 @@ fun SettingsDialog(
     onNotifyTasksChange: (Boolean) -> Unit = {},
     allowedTools: Set<String> = emptySet(),
     onToolAllowedChange: (String, Boolean) -> Unit = { _, _ -> },
+    language: String = "system",
+    onLanguageChange: (String) -> Unit = {},
     onRefreshModels: () -> Unit = {},
     onDismiss: () -> Unit,
     onSave: (mode: ConnectionMode, agentUrl: String, pureChatUrl: String, systemPrompt: String, model: String, terminalTheme: String) -> Unit
@@ -360,6 +365,21 @@ fun SettingsDialog(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+
+                // Language / RTL
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("system" to R.string.lang_system, "en" to R.string.lang_en,
+                            "he" to R.string.lang_he, "ar" to R.string.lang_ar).forEach { (code, label) ->
+                            AssistChip(
+                                onClick = { onLanguageChange(code) },
+                                label = { Text(stringResource(label)) },
+                                enabled = code != language,
+                            )
+                        }
+                    }
                 }
 
                 // Tool permissions
