@@ -27,3 +27,8 @@ replay_pid*.log
 *.bak
 __pycache__/
 *.py[cod]
+.idea/
+*.iml
+.kotlin/
+captures/
+*.log
