@@ -84,6 +84,11 @@ curl -s http://<tailscale-ip>:8081/api/version
 See `PUBLISHING.md` (history cleaning before going public), `NEEDS.md` (what is still
 needed from the user), `SECURITY.md`, `LICENSE` and `CHANGELOG.md`.
 
+## Verified status (2026-11-26)
+- Android: 30/30 unit tests pass, debug APK builds, CI green.
+- Bridge: 76/76 unit tests, `smoke_test.py` 11/11 checks, SQLite integrity OK.
+- Repos pushed to `master` (app) and `main` (server); no secrets in tracked files.
+
 ## Screenshots
 
 _Add 1–2 chat screenshots and a queue-panel screenshot here — see `NEEDS.md`._
