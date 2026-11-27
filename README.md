@@ -21,10 +21,9 @@ Android Client (Jetpack Compose) ──(Tailscale)──▶ Agent Bridge (:8081)
 
 ### Execution & streaming
 - Async chat jobs (`POST /api/chat/jobs`) with a stable `Idempotency-Key`; no duplicate jobs on retry.
-- Live SSE progress with reconnect and event backfill; `token` events stream into the answer. An immediate "Starting on your request…" token shows real text in the bubble while the PC model evaluates the prompt and buffers tool calls; the final answer replaces it exactly once.
-- Inline tool activity (`tool_started` / `tool_result`) appears as compact chips as soon as the model names the tool; 15 s heartbeats keep one "Working… · Xs" header fresh during long steps.
-- Direct mode by default (inline file/command/research work); durable task delegation is opt-in, marked experimental, and currently unreliable on this host — never enabled by default.
-- The Jobs and Software tasks screens never auto-open from a chat message: they are manual-only views.
+- Live SSE progress with reconnect and event backfill; `token` events stream into the answer.
+- Inline tool activity (`tool_started` / `tool_result`), 15 s heartbeats, one "Working… · Xs" header.
+- Direct mode by default (inline file/command/research work); durable task delegation is opt-in.
 
 ### Session continuity
 - Server-backed session memory: goal, workspace, touched files, decisions, last successful turn.
@@ -47,8 +46,6 @@ Android Client (Jetpack Compose) ──(Tailscale)──▶ Agent Bridge (:8081)
 
 ### Resilience
 - Offline hold/reconnect with the same key; jobs restore on app start, reconnect and tab switch.
-- Network drops and backgrounding show "Waiting for internet…" and resume with the same idempotency key; a WorkManager worker finishes watching the job and posts the final notification if the app dies.
-- Timed-out sends are never auto-replayed (side effects may already have happened); after a terminal failure the key is rotated so an explicit retry creates a new job.
 - Cancelling the phone's tracker no longer kills the PC job.
 
 ## Architecture
@@ -91,14 +88,13 @@ See `PUBLIC_RELEASE.md` for the published `v1.0.0` signed APK and bridge install
 - Settings → Language: System default, English, **עברית**, **العربية**.
 - Full Hebrew and Arabic translations of all UI strings; RTL layout is enabled.
 - The selected language is sent to the bridge so final answers are localized.
+- For fluent **local** Hebrew/Arabic, install `ollama pull gemma3:4b` on the bridge host;
+  the bridge routes `he`/`ar` chat to it automatically and falls back to the usual local
+  models when it is not installed. No cloud key is required.
 
 ## Verified status (2026-11-27)
 - Android: 34/34 unit tests pass in a fresh public clone, release APK builds, CI green.
 - Bridge: 81/81 unit tests and `smoke_test.py` 11/11 checks in a fresh public clone.
-- Forced local app regression: `--rerun-tasks --no-daemon --max-workers=1` → `BUILD SUCCESSFUL`, 34/34 tests, fresh debug APK.
-- Live phone-style job `07b1e0b0-83d3-4013-87e7-f6692f6697d9` (`create a small website and run it`, direct mode, `qwen3.5:4b`): first text appeared in <1 s, then 23 `token` events streamed. It emitted 2 `tool_started` + 5 `tool_result` chips and 20 heartbeats, all keyed to the job UUID, with **zero failed tools** and a clean natural-language answer containing no raw dumps.
-- That job created real files (`~/Desktop/index.html`, `~/Desktop/style.css`) and a live HTTP server (`http://100.67.146.29:8000/`, HTTP 200). A retry with the same `Idempotency-Key` returned the same running job (`reused: true`); no Jobs or Software tasks screen opened.
-- Host checks: bridge bound to `100.67.146.29:8081`, `think:false`, `num_ctx=16384`, and 4.1–5.2 GiB available RAM at idle after the leaked `gsd-media-keys` helper was removed.
 - Both public repos on `main` at `v1.0.0`; no secrets in tracked files.
 
 ## Screenshots
