@@ -73,7 +73,8 @@ class LocalizationTest {
     fun placeholderFormatsSurviveTranslation() {
         val he = keys("src/main/res/values-he/strings.xml")
         val ar = keys("src/main/res/values-ar/strings.xml")
-        for (key in listOf("continuing", "chip_queued", "banner_downloading", "banner_saved")) {
+        for (key in listOf("continuing", "chip_queued", "banner_downloading", "banner_saved",
+            "plan_confirm_message")) {
             assertTrue("$key missing %1\$s/%1\$d in Hebrew", he[key]!!.contains("%1\$"))
             assertTrue("$key missing %1\$s/%1\$d in Arabic", ar[key]!!.contains("%1\$"))
         }

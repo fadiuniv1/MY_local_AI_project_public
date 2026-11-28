@@ -48,4 +48,11 @@
     <string name="close">إغلاق</string>
     <string name="reconnect_banner">إعادة الاتصال عبر Tailscale… طلبك محفوظ بأمان.</string>
     <string name="chip_retry_cloud">إعادة المحاولة (سحابي)</string>
+    <string name="plan_use">استخدم هذه الخطة</string>
+    <string name="plan_confirm_title">إرسال هذه الخطة؟</string>
+    <string name="plan_confirm_message">سيُرسل الطلب التالي إلى الوكيل:\n\n%1$s</string>
+    <string name="plan_confirm_send">أرسل الآن</string>
+    <string name="plan_confirm_edit">تحرير أولاً</string>
+    <string name="connection_checking">جارٍ فحص الاتصال…</string>
+    <string name="connection_reconnecting">إعادة الاتصال بمحطة العمل… جارٍ إعادة المحاولة تلقائياً.</string>
 </resources>
