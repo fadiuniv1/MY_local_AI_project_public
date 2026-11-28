@@ -461,15 +461,19 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            if (uiState.isCheckingConnection || uiState.isAwaitingNetwork) {
+            if (uiState.isCheckingConnection || uiState.isAwaitingNetwork ||
+                (!uiState.isConnected && uiState.isStreaming)) {
                 Surface(
                     color = MaterialTheme.colorScheme.tertiaryContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = stringResource(
-                            if (uiState.isCheckingConnection) R.string.connection_checking
-                            else R.string.reconnect_banner
+                            when {
+                                uiState.isCheckingConnection -> R.string.connection_checking
+                                uiState.isAwaitingNetwork -> R.string.reconnect_banner
+                                else -> R.string.connection_reconnecting
+                            }
                         ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onTertiaryContainer,
