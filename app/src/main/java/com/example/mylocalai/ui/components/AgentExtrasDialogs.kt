@@ -24,7 +24,7 @@ fun PlanDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.plan_confirm_title)) },
+        title = { Text(stringResource(R.string.plan_review_title)) },
         text = {
             Column(
                 modifier = Modifier

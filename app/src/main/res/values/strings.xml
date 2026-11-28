@@ -48,6 +48,7 @@
     <string name="close">Close</string>
     <string name="reconnect_banner">Reconnecting over Tailscale… your request is held safely.</string>
     <string name="chip_retry_cloud">Retry (cloud)</string>
+    <string name="plan_review_title">Review plan before work starts</string>
     <string name="plan_use">Use this plan</string>
     <string name="plan_confirm_title">Send this plan?</string>
     <string name="plan_confirm_message">The following prompt will be sent to the agent:\n\n%1$s</string>
