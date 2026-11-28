@@ -8,6 +8,7 @@ import android.net.NetworkRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import com.example.mylocalai.util.NetworkClassifier
 
 /** Tracks real device connectivity so chat jobs can pause and resume instead of failing. */
 class NetworkMonitor(context: Context) {
@@ -25,8 +26,11 @@ class NetworkMonitor(context: Context) {
         }
 
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-            _isOnline.value = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            _isOnline.value = NetworkClassifier.isUsable(
+                hasInternet = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                isVpn = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
+            )
         }
     }
 
@@ -42,7 +46,11 @@ class NetworkMonitor(context: Context) {
     }
 
     private fun isCurrentlyOnline(): Boolean = runCatching {
-        manager.getNetworkCapabilities(manager.activeNetwork)
-            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ?: false
+        val capabilities = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
+        NetworkClassifier.isUsable(
+            hasInternet = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+            validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+            isVpn = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
+        )
     }.getOrDefault(false)
 }

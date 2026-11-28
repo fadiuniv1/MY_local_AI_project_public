@@ -1,6 +1,7 @@
 package com.example.mylocalai.ui.components
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -10,18 +11,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.example.mylocalai.R
 import com.example.mylocalai.model.PlanResponse
 
 @Composable
 fun PlanDialog(
     plan: PlanResponse?,
-    onApprove: () -> Unit,
+    onUsePlan: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Review plan before work starts") },
+        title = { Text(stringResource(R.string.plan_confirm_title)) },
         text = {
             Column(
                 modifier = Modifier
@@ -46,9 +49,41 @@ fun PlanDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onApprove, enabled = plan != null) { Text("Use this plan") }
+            TextButton(onClick = onUsePlan, enabled = plan != null) {
+                Text(stringResource(R.string.plan_use))
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_cancel)) } },
+    )
+}
+
+/** Second step: the user confirms, edits, or cancels before anything is sent. */
+@Composable
+fun PlanConfirmDialog(
+    prompt: String,
+    onSend: () -> Unit,
+    onEdit: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.plan_confirm_title)) },
+        text = {
+            Text(
+                text = stringResource(R.string.plan_confirm_message, prompt),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+            )
+        },
+        confirmButton = {
+            Row {
+                TextButton(onClick = onEdit) { Text(stringResource(R.string.plan_confirm_edit)) }
+                TextButton(onClick = onSend) { Text(stringResource(R.string.plan_confirm_send)) }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_cancel)) } },
     )
 }
 

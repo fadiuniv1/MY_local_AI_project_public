@@ -11,6 +11,7 @@ import android.content.Intent
 import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.ViewModelProvider
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -91,6 +92,7 @@ import com.example.mylocalai.ui.components.defaultMacroShortcuts
 import com.example.mylocalai.ui.components.ChatMessageItem
 import com.example.mylocalai.ui.components.ChatQueueDialog
 import com.example.mylocalai.ui.components.PlanDialog
+import com.example.mylocalai.ui.components.PlanConfirmDialog
 import com.example.mylocalai.ui.components.ReviewDialog
 import com.example.mylocalai.ui.components.FileViewerDialog
 import com.example.mylocalai.ui.components.ServerLogsDialog
@@ -113,6 +115,10 @@ import com.example.mylocalai.R
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val appViewModel: ChatViewModel by lazy {
+        ViewModelProvider(this)[ChatViewModel::class.java]
+    }
+
     override fun attachBaseContext(newBase: android.content.Context?) {
         val base = newBase ?: return super.attachBaseContext(null)
         super.attachBaseContext(com.example.mylocalai.util.LocaleHelper.wrap(
@@ -128,6 +134,12 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         AppVisibility.isForeground = false
         super.onStop()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Self-heal any stale connection badge without requiring a tap or navigation.
+        appViewModel.onAppResumed()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -449,13 +461,16 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            if (uiState.isAwaitingNetwork) {
+            if (uiState.isCheckingConnection || uiState.isAwaitingNetwork) {
                 Surface(
                     color = MaterialTheme.colorScheme.tertiaryContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = stringResource(R.string.reconnect_banner),
+                        text = stringResource(
+                            if (uiState.isCheckingConnection) R.string.connection_checking
+                            else R.string.reconnect_banner
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onTertiaryContainer,
                         modifier = Modifier
@@ -624,8 +639,17 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     if (uiState.showPlanDialog) {
         PlanDialog(
             plan = uiState.planPreview,
-            onApprove = { viewModel.approvePlanAndSend() },
+            onUsePlan = { viewModel.approvePlanAndSend() },
             onDismiss = { viewModel.closePlanDialog() }
+        )
+    }
+
+    if (uiState.showPlanConfirmDialog) {
+        PlanConfirmDialog(
+            prompt = uiState.planConfirmPrompt,
+            onSend = { viewModel.confirmPlanSend() },
+            onEdit = { viewModel.editPlan() },
+            onDismiss = { viewModel.cancelPlanConfirmation() }
         )
     }
 

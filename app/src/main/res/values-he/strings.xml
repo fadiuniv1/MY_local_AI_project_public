@@ -48,4 +48,11 @@
     <string name="close">סגירה</string>
     <string name="reconnect_banner">מתחבר מחדש דרך Tailscale… הבקשה שלך נשמרת בבטחה.</string>
     <string name="chip_retry_cloud">ניסיון שוב (ענן)</string>
+    <string name="plan_use">השתמש בתוכנית זו</string>
+    <string name="plan_confirm_title">לשלוח את התוכנית?</string>
+    <string name="plan_confirm_message">ההנחיה הבאה תישלח לסוכן:\n\n%1$s</string>
+    <string name="plan_confirm_send">שלח עכשיו</string>
+    <string name="plan_confirm_edit">ערוך תחילה</string>
+    <string name="connection_checking">בודק חיבור…</string>
+    <string name="connection_reconnecting">מתחבר מחדש למחשב העבודה… ניסיון חוזר אוטומטי.</string>
 </resources>

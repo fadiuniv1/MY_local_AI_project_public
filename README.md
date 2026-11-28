@@ -67,7 +67,7 @@ Get-Process java,javaw -ErrorAction SilentlyContinue | Stop-Process -Force
 ```
 
 - Debug APK: `app/build/outputs/apk/debug/app-debug.apk`
-- Unit tests: **38 tests**, 0 failures. CI runs them on push/PR.
+- Unit tests: **43 tests**, 0 failures. CI runs them on push/PR.
 
 ## Configuration
 
@@ -95,7 +95,7 @@ See `PUBLIC_RELEASE.md` for the published `v1.0.0` signed APK and bridge install
   models when it is not installed. No cloud key is required.
 
 ## Verified status (2026-11-27)
-- Android: 38/38 unit tests pass, release APK builds, CI green.
+- Android: 43/43 unit tests pass, release APK builds, CI green.
 - Bridge: 91/91 unit tests and `smoke_test.py` 11/11 checks in a fresh public clone.
 - Both public repos on `main` at `v1.0.0`; no secrets in tracked files.
 

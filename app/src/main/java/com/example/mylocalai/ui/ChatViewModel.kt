@@ -31,6 +31,8 @@ import com.example.mylocalai.model.ServerHealthMetrics
 import com.example.mylocalai.model.PersistedChatJob
 import com.example.mylocalai.MyLocalAIApplication
 import com.example.mylocalai.util.AgentAnswerSanitizer
+import com.example.mylocalai.util.ConnectionHealthTracker
+import com.example.mylocalai.util.PlanPromptBuilder
 import com.example.mylocalai.worker.ChatJobCompletionMonitor
 import com.example.mylocalai.model.SearchResponse
 import com.example.mylocalai.model.ServiceRequest
@@ -106,6 +108,7 @@ data class ChatUiState(
     val agentBaseUrl: String = PreferencesRepository.DEFAULT_AGENT_BASE_URL,
     val pureChatBaseUrl: String = PreferencesRepository.DEFAULT_PURE_CHAT_BASE_URL,
     val isConnected: Boolean = false,
+    val isCheckingConnection: Boolean = false,
     val isFetchingModels: Boolean = false,
     val isStreaming: Boolean = false,
     val queuedCount: Int = 0,
@@ -117,6 +120,8 @@ data class ChatUiState(
     val sessionTaskInfo: Map<String, SessionTaskInfo> = emptyMap(),
     val planPreview: PlanResponse? = null,
     val showPlanDialog: Boolean = false,
+    val showPlanConfirmDialog: Boolean = false,
+    val planConfirmPrompt: String = "",
     val reviewFindings: String? = null,
     val showReviewDialog: Boolean = false,
     val language: String = LocaleHelper.LANG_SYSTEM,
@@ -271,18 +276,41 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun closePlanDialog() { _uiState.update { it.copy(showPlanDialog = false) } }
+    fun closePlanDialog() {
+        _uiState.update { it.copy(showPlanDialog = false, showPlanConfirmDialog = false, planConfirmPrompt = "") }
+    }
 
+    /** Step 1: ask the user before anything is sent. */
     fun approvePlanAndSend() {
         val plan = _uiState.value.planPreview ?: return
         _uiState.update {
             it.copy(
-                inputText = it.inputText.ifBlank {
-                    "Follow this plan in ${plan.workspace.ifBlank { "the existing workspace" }}:\n${plan.plan}"
-                },
                 showPlanDialog = false,
+                showPlanConfirmDialog = true,
+                planConfirmPrompt = PlanPromptBuilder.build(plan),
             )
         }
+    }
+
+    /** Step 2a: send the confirmed prompt through the normal send path. */
+    fun confirmPlanSend() {
+        val prompt = _uiState.value.planConfirmPrompt.takeIf { it.isNotBlank() } ?: return
+        _uiState.update {
+            it.copy(inputText = prompt, showPlanConfirmDialog = false, planConfirmPrompt = "")
+        }
+        sendMessage()
+    }
+
+    /** Step 2b: keep the prompt in the composer so the user can edit before sending. */
+    fun editPlan() {
+        val prompt = _uiState.value.planConfirmPrompt.takeIf { it.isNotBlank() } ?: return
+        _uiState.update {
+            it.copy(inputText = prompt, showPlanConfirmDialog = false, planConfirmPrompt = "")
+        }
+    }
+
+    fun cancelPlanConfirmation() {
+        _uiState.update { it.copy(showPlanConfirmDialog = false, planConfirmPrompt = "") }
     }
 
     fun reviewSessionFiles() {
@@ -405,6 +433,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var activeRequestGeneration: Long = 0L
     private val handledAgentRequestIds = LinkedHashSet<String>()
     private var healthCheckJob: Job? = null
+    private val connectionTracker = ConnectionHealthTracker()
+    private var connectionProbeJob: Job? = null
+    private var connectionProbeGeneration = 0
+    private var lastAutoRecoveryMs = 0L
     private var statsPollingJob: Job? = null
     private var sessionMessagesJob: Job? = null
     private var sessionSearchJob: Job? = null
@@ -427,9 +459,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update { state ->
                     state.copy(isOnline = online, isAwaitingNetwork = if (online) false else state.isAwaitingNetwork)
                 }
-                if (online && streamingJob?.isActive != true) {
-                    // A long PC job may have outlived the phone's tracker; reattach to it.
-                    restoreActiveChatJob()
+                if (online && lastAutoRecoveryMs > 0L) {
+                    // Network came back: reattach and refresh without requiring a tap.
+                    onConnectionRestored()
+                } else if (online) {
+                    lastAutoRecoveryMs = System.currentTimeMillis()
                 }
             }
         }
@@ -486,17 +520,68 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** One authoritative writer for the connection badge; debounces flapping probes. */
+    private fun recordBridgeResult(success: Boolean) {
+        val changed = connectionTracker.record(success)
+        _uiState.update { it.copy(isConnected = connectionTracker.isReachable) }
+        if (changed && connectionTracker.isReachable) onConnectionRestored()
+    }
+
+    /** Debounced, single in-flight probe used by taps, foreground resume and recovery. */
+    fun refreshServerCapabilities() {
+        // Immediate visual feedback: the first tap no longer looks like it did nothing.
+        _uiState.update { it.copy(isCheckingConnection = true) }
+        probeConnection()
+        fetchBridgeHelp()
+        fetchModels(refresh = true)
+    }
+
+    private fun probeConnection() {
+        val now = System.currentTimeMillis()
+        if (connectionProbeJob?.isActive == true || now - lastAutoRecoveryMs < 1_500L) return
+        lastAutoRecoveryMs = now
+        connectionProbeGeneration++
+        val generation = connectionProbeGeneration
+        _uiState.update { it.copy(isCheckingConnection = true) }
+        connectionProbeJob?.cancel()
+        connectionProbeJob = viewModelScope.launch {
+            val url = _uiState.value.activeBaseUrl
+            val result = runCatching { chatRepository.fetchSystemStats(url) }
+            if (generation == connectionProbeGeneration) {
+                _uiState.update { it.copy(isCheckingConnection = false) }
+                recordBridgeResult(result.isSuccess)
+            }
+        }
+    }
+
+    /** Called from MainActivity.onResume and when the network comes back. */
+    fun onAppResumed() {
+        if (!_uiState.value.isCheckingConnection) probeConnection()
+        if (streamingJob?.isActive != true) {
+            viewModelScope.launch { restoreActiveChatJob() }
+        }
+    }
+
+    private fun onConnectionRestored() {
+        val now = System.currentTimeMillis()
+        if (now - lastAutoRecoveryMs < 1_500L) return
+        lastAutoRecoveryMs = now
+        if (streamingJob?.isActive != true) {
+            viewModelScope.launch { restoreActiveChatJob() }
+        }
+        fetchBridgeHelp()
+        fetchModels(refresh = true)
+    }
+
     private fun startPeriodicHealthCheck() {
         healthCheckJob?.cancel()
         healthCheckJob = viewModelScope.launch {
             while (isActive) {
                 delay(20000) // Periodic ping every 20 seconds
-                if (!_uiState.value.isStreaming) {
+                if (!_uiState.value.isStreaming && connectionProbeJob?.isActive != true) {
                     val targetUrl = _uiState.value.activeBaseUrl
-                    val result = chatRepository.fetchSystemStats(targetUrl)
-                    _uiState.update { state ->
-                        state.copy(isConnected = result.isSuccess)
-                    }
+                    val result = runCatching { chatRepository.fetchSystemStats(targetUrl) }
+                    recordBridgeResult(result.isSuccess)
                     // Refresh health too, so the low-RAM banner clears when memory recovers.
                     fetchServerMetrics()
                 }
@@ -545,26 +630,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     state.copy(
                         availableModels = finalModelsList,
                         selectedModel = preselected,
-                        isConnected = true,
                         isFetchingModels = false
                     )
                 }
+                recordBridgeResult(true)
+                _uiState.update { it.copy(isCheckingConnection = false) }
                 preferencesRepository.saveSelectedModel(_uiState.value.selectedModel)
             }.onFailure { error ->
-                _uiState.update { state ->
-                    state.copy(
-                        isConnected = false,
-                        isFetchingModels = false,
-                        errorMessage = "Cannot connect to ${_uiState.value.connectionMode.name} at $targetUrl: ${error.localizedMessage}"
-                    )
-                }
+                _uiState.update { state -> state.copy(isFetchingModels = false,
+                    errorMessage = "Cannot connect to ${_uiState.value.connectionMode.name} at $targetUrl: ${error.localizedMessage}") }
+                recordBridgeResult(false)
+                _uiState.update { it.copy(isCheckingConnection = false) }
             }
         }
-    }
-
-    fun refreshServerCapabilities() {
-        fetchBridgeHelp()
-        fetchModels(refresh = true)
     }
 
     fun fetchBridgeHelp() {
@@ -604,8 +682,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         if (names.isNotEmpty()) {
                             _uiState.update { state ->
                                 val selected = state.selectedModel.takeIf(names::contains) ?: names.first()
-                                state.copy(availableModels = names, selectedModel = selected, visionCapableModels = vision, isConnected = true)
+                                state.copy(availableModels = names, selectedModel = selected, visionCapableModels = vision)
                             }
+                            recordBridgeResult(true)
                             preferencesRepository.saveSelectedModel(_uiState.value.selectedModel)
                         }
                     }
@@ -3041,7 +3120,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     onStreamLost()
                 }
                 delay(backoffMs)
-                backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
+                // Keep live progress responsive after brief dropouts; polling remains the authority.
+                backoffMs = (backoffMs * 2).coerceAtMost(8_000L)
             }
         }
     }
