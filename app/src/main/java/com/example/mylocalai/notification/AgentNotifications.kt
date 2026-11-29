@@ -15,6 +15,12 @@ object AppVisibility {
     var isForeground: Boolean = false
 }
 
+/** Set from MainActivity.onCreate before Compose/ViewModel init, so a notification tap wins the session race. */
+object NotificationTarget {
+    @Volatile var sessionId: String? = null
+    @Volatile var taskId: String? = null
+}
+
 object AgentNotifications {
     private const val CHANNEL_ID = "agent_replies"
     private const val TASK_CHANNEL_ID = "software_task_progress"
@@ -115,6 +121,8 @@ object AgentNotifications {
         }
     }
 
+    private val lastTaskNotice = mutableMapOf<String, Pair<String, Long>>()
+
     fun notifySoftwareTaskProgress(
         context: Context,
         taskId: String,
@@ -139,6 +147,13 @@ object AgentNotifications {
             )
             val progress = if (stepsDone != null || stepsTotal != null) " · ${stepsDone ?: 0}/${stepsTotal ?: "?"} steps" else ""
             val terminal = status.lowercase() in setOf("completed", "failed", "cancelled", "paused", "needs_input", "interrupted")
+            val signature = status.lowercase() + "|" + phase
+            val previous = lastTaskNotice[taskId]
+            val now = System.currentTimeMillis()
+            if (!terminal && previous != null && previous.first == signature && now - previous.second < 5 * 60_000L) {
+                return
+            }
+            lastTaskNotice[taskId] = signature to now
             val notification = NotificationCompat.Builder(context, TASK_CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.stat_sys_download_done)
                 .setContentTitle(if (terminal) "Software task ${status.lowercase()}" else "Software task progress · ${status.lowercase()}")

@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.mylocalai.model.ConnectionMode
+import com.example.mylocalai.notification.NotificationTarget
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -144,6 +145,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        NotificationTarget.sessionId = intent.getStringExtra("notification_session_id")?.takeIf { it.isNotBlank() }
+        NotificationTarget.taskId = intent.getStringExtra("software_task_id")?.takeIf { it.isNotBlank() }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         enableEdgeToEdge()
         setContent {
@@ -172,20 +175,20 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
 
     LaunchedEffect(Unit) {
         val activity = context as? MainActivity
-        val notificationSessionId = activity?.intent?.getStringExtra("notification_session_id")
+        val notificationSessionId = NotificationTarget.sessionId
         if (!notificationSessionId.isNullOrBlank()) {
             viewModel.switchSession(notificationSessionId)
-            activity.intent?.removeExtra("notification_session_id")
+            NotificationTarget.sessionId = null
         }
         if (activity?.intent?.getStringExtra("completed_job_id") != null) {
             viewModel.openJobs()
             activity.intent?.removeExtra("completed_job_id")
         }
-        val softwareTaskId = activity?.intent?.getStringExtra("software_task_id")
+        val softwareTaskId = NotificationTarget.taskId
         if (!softwareTaskId.isNullOrBlank()) {
             viewModel.openSoftwareTasks()
             viewModel.selectSoftwareTask(softwareTaskId)
-            activity.intent?.removeExtra("software_task_id")
+            NotificationTarget.taskId = null
         }
     }
 
