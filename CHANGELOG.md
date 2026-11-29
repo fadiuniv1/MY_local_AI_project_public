@@ -3,6 +3,9 @@
 All notable changes to the Android client. Server changes are in the
 `agent-bridge` repository.
 
+## Unreleased (2026-11-30, notification intent)
+- Notification taps now also work when the app is already open: `MainActivity.onNewIntent()` forwards the target session/task through a state flow that the Compose UI observes.
+
 ## Unreleased (2026-11-29, notification fixes)
 - Notification taps now pass the target session synchronously before the ViewModel restores the saved session, so the correct chat opens instead of a new/old mix-up.
 - Non-terminal software-task progress notifications are throttled (5 minutes per status/phase signature); terminal notifications always appear.
