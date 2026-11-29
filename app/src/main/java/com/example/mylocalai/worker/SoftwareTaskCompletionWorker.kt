@@ -38,7 +38,7 @@ object SoftwareTaskMonitor {
             .build()
         runCatching {
             WorkManager.getInstance(context).enqueueUniqueWork(TASK_MONITOR_PREFIX + taskId, ExistingWorkPolicy.KEEP, request)
-        }.onFailure { Log.w("SoftwareTaskMonitor", "Could not schedule monitoring for $taskId", it) }
+        }.onFailure { Log.w("SoftwareTaskMonitor", "Could not schedule monitoring for $taskId (${it.javaClass.simpleName})") }
     }
 
     internal fun continueMonitoring(context: Context, input: Data) {
@@ -49,7 +49,7 @@ object SoftwareTaskMonitor {
             .build()
         runCatching {
             WorkManager.getInstance(context).enqueueUniqueWork(TASK_MONITOR_PREFIX + taskId, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
-        }.onFailure { Log.w("SoftwareTaskMonitor", "Could not continue monitoring $taskId", it) }
+        }.onFailure { Log.w("SoftwareTaskMonitor", "Could not continue monitoring $taskId (${it.javaClass.simpleName})") }
     }
 }
 

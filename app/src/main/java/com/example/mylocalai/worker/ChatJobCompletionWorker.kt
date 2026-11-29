@@ -41,7 +41,7 @@ object ChatJobCompletionMonitor {
                 ExistingWorkPolicy.KEEP,
                 buildRequest(input),
             )
-        }.onFailure { Log.w("ChatJobMonitor", "Could not schedule chat job monitor", it) }
+        }.onFailure { Log.w("ChatJobMonitor", "Could not schedule chat job monitor (${it.javaClass.simpleName})") }
     }
 
     internal fun continueMonitoring(context: Context, input: Data) {
@@ -51,7 +51,7 @@ object ChatJobCompletionMonitor {
                 ExistingWorkPolicy.APPEND_OR_REPLACE,
                 buildRequest(input),
             )
-        }.onFailure { Log.w("ChatJobMonitor", "Could not continue chat job monitor", it) }
+        }.onFailure { Log.w("ChatJobMonitor", "Could not continue chat job monitor (${it.javaClass.simpleName})") }
     }
 
     private fun buildRequest(input: Data) = OneTimeWorkRequestBuilder<ChatJobCompletionWorker>()
