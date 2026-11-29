@@ -66,6 +66,7 @@ import com.example.mylocalai.data.remote.ApiError
 import com.example.mylocalai.worker.JobCompletionMonitor
 import com.example.mylocalai.worker.SoftwareTaskMonitor
 import com.example.mylocalai.notification.AgentNotifications
+import com.example.mylocalai.notification.NotificationTarget
 import com.example.mylocalai.notification.AppVisibility
 import com.google.gson.JsonObject
 import retrofit2.HttpException
@@ -510,8 +511,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             val sessions = chatRepository.getAllSessions()
-            val initialSessionId = sessions.firstOrNull { it.sessionId == savedActiveSessionId }?.sessionId
+            val notificationSession = NotificationTarget.sessionId?.takeIf { it.isNotBlank() }
+            val initialSessionId = notificationSession
+                ?: sessions.firstOrNull { it.sessionId == savedActiveSessionId }?.sessionId
                 ?: sessions.firstOrNull()?.sessionId
+            NotificationTarget.sessionId = null
             if (initialSessionId != null) switchSession(initialSessionId) else createNewSession()
             restoreQueuedPrompts()
 
