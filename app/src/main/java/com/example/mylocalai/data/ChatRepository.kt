@@ -42,6 +42,8 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.Job
+import kotlin.coroutines.coroutineContext
 import okhttp3.ConnectionPool
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -110,8 +112,10 @@ class ChatRepository(context: Context) {
             .url("$cleanUrl/api/chat/jobs/$requestId/events/stream?after_id=$afterId")
             .get()
             .build()
+        val call = sseClient.newCall(request)
+        coroutineContext[Job]?.invokeOnCompletion { call.cancel() }
         try {
-            sseClient.newCall(request).execute().use { response ->
+            call.execute().use { response ->
                 if (!response.isSuccessful) return@use
                 val body = response.body ?: return@use
                 val source = body.source()
@@ -144,7 +148,7 @@ class ChatRepository(context: Context) {
                     if (event != null) onEvent(event)
                 }
 
-                while (!terminalSeen && !source.exhausted()) {
+                while (isActive && !terminalSeen && !source.exhausted()) {
                     val line = source.readUtf8Line() ?: break
                     when {
                         line.isEmpty() -> dispatch()
@@ -157,6 +161,8 @@ class ChatRepository(context: Context) {
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
+        } finally {
+            call.cancel()
         }
     }
     suspend fun cancelAgentChatJob(baseUrl: String, requestId: String): String =
@@ -793,6 +799,8 @@ class ChatRepository(context: Context) {
             body.close()
         } catch (e: Exception) {
             emit(StreamChunk(content = "\n[Connection Error] ${e.localizedMessage ?: e.javaClass.simpleName}", isDone = true))
+        } finally {
+            call.cancel()
         }
     }.flowOn(Dispatchers.IO)
 }

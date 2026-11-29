@@ -194,7 +194,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     ) { granted ->
         val action = pendingNotificationAction
         pendingNotificationAction = null
-        if (!granted) Toast.makeText(context, "Notifications are off; requests still run, but completion alerts are disabled.", Toast.LENGTH_LONG).show()
+        if (!granted) Toast.makeText(context, context.getString(R.string.notif_off_notice), Toast.LENGTH_LONG).show()
         action?.invoke()
     }
 
@@ -281,9 +281,10 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     }
 
     // Show error snackbar if error occurs
+    val retryUploadLabel = stringResource(R.string.retry_upload)
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let { msg ->
-            val result = snackbarHostState.showSnackbar(msg, actionLabel = if (uiState.canRetryUpload) "Retry upload" else null)
+            val result = snackbarHostState.showSnackbar(msg, actionLabel = if (uiState.canRetryUpload) retryUploadLabel else null)
             if (result == androidx.compose.material3.SnackbarResult.ActionPerformed && uiState.canRetryUpload) viewModel.retryLastUpload()
             viewModel.clearErrorMessage()
         }
@@ -300,18 +301,18 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                             coroutineScope.launch { drawerState.close() }
                         },
                         modifier = Modifier.fillMaxWidth().padding(12.dp)
-                    ) { Text("＋ New Chat") }
+                    ) { Text("＋ " + stringResource(R.string.nav_new_chat)) }
                     TextButton(
                         onClick = {
                             showUbuntuMenu = true
                             coroutineScope.launch { drawerState.close() }
                         },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-                    ) { Text("🖥️ Ubuntu PC · files, tools, jobs, health") }
+                    ) { Text("🖥️ " + stringResource(R.string.ubuntu_pc_subtitle)) }
                     OutlinedTextField(
                         value = uiState.sessionSearchQuery,
                         onValueChange = viewModel::updateSessionSearch,
-                        label = { Text("Search chats and messages") },
+                        label = { Text(stringResource(R.string.search_hint)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
                     )
@@ -350,7 +351,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                                                 }
                                             }
                                             Text(
-                                                text = if (session.preview.isBlank()) "No messages yet" else "${session.messageCount} messages · ${session.preview.replace('\n', ' ')}",
+                                                text = if (session.preview.isBlank()) stringResource(R.string.no_messages) else "${session.messageCount} messages · ${session.preview.replace('\n', ' ')}",
                                                 maxLines = 2,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -702,10 +703,10 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     pendingCommand?.let { prompt ->
         AlertDialog(
             onDismissRequest = { pendingCommand = null },
-            title = { Text("Approve workstation command?") },
+            title = { Text(stringResource(R.string.dialog_approve_title)) },
             text = {
                 Column {
-                    Text("This command will run on the remote Ubuntu workstation:")
+                    Text(stringResource(R.string.dialog_approve_text))
                     Text(
                         prompt.removePrefix("Run command:").trim(),
                         modifier = Modifier.padding(top = 10.dp),
@@ -718,10 +719,10 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                     pendingCommand = null
                     val command = prompt.substringAfter("Run command:", "").trim()
                     withCompletionNotifications { viewModel.runDirectCommand(command) }
-                }) { Text("Approve & Run") }
+                }) { Text(stringResource(R.string.dialog_approve_run)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingCommand = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingCommand = null }) { Text(stringResource(R.string.dialog_cancel)) }
             }
         )
     }
@@ -943,7 +944,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     if (uiState.showClearConversationDialog) {
         AlertDialog(
             onDismissRequest = viewModel::dismissClearConversationDialog,
-            title = { Text("Clear conversation") },
+            title = { Text(stringResource(R.string.clear_conversation)) },
             text = { Text("Clear server-side history for this conversation and remove local messages? The session will be kept for future use.") },
             confirmButton = {
                 TextButton(onClick = {
@@ -961,13 +962,13 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     if (uiState.showClearAllChatsDialog) {
         AlertDialog(
             onDismissRequest = viewModel::dismissClearAllChatsDialog,
-            title = { Text("Clear all chats") },
+            title = { Text(stringResource(R.string.clear_all_chats)) },
             text = { Text("Clear server-side history and local messages for all conversations? Session IDs are retained. Tasks, jobs, and notes are not affected.") },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.dismissClearAllChatsDialog()
                     viewModel.clearAllChats()
-                }) { Text("Clear all") }
+                }) { Text(stringResource(R.string.clear_all)) }
             },
             dismissButton = {
                 TextButton(onClick = viewModel::dismissClearAllChatsDialog) { Text("Cancel") }
@@ -980,7 +981,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     if (clearError != null) {
         AlertDialog(
             onDismissRequest = viewModel::dismissClearChatError,
-            title = { Text("Clear failed") },
+            title = { Text(stringResource(R.string.clear_failed)) },
             text = { Text(clearError) },
             confirmButton = {
                 TextButton(onClick = {
@@ -990,10 +991,10 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                     } else {
                         viewModel.retryClearCurrentConversation()
                     }
-                }) { Text("Retry") }
+                }) { Text(stringResource(R.string.retry)) }
             },
             dismissButton = {
-                TextButton(onClick = viewModel::dismissClearChatError) { Text("Dismiss") }
+                TextButton(onClick = viewModel::dismissClearChatError) { Text(stringResource(R.string.dismiss)) }
             }
         )
     }
@@ -1001,7 +1002,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     if (showUbuntuMenu) {
         AlertDialog(
             onDismissRequest = { showUbuntuMenu = false },
-            title = { Text("Ubuntu PC") },
+            title = { Text(stringResource(R.string.ubuntu_pc_subtitle)) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     TextButton(onClick = {
@@ -1011,27 +1012,27 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                     TextButton(onClick = {
                         showUbuntuMenu = false
                         viewModel.openBridgeTools()
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Bridge tools") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.drawer_bridge_tools)) }
                     TextButton(onClick = {
                         showUbuntuMenu = false
                         withCompletionNotifications { viewModel.openJobs() }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Background jobs") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.drawer_background_jobs)) }
                     TextButton(onClick = {
                         showUbuntuMenu = false
                         viewModel.openAuditHistory()
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Action history") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.drawer_action_history)) }
                     TextButton(onClick = {
                         showUbuntuMenu = false
                         viewModel.openAgentNotes()
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Sync notes") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.drawer_sync_notes)) }
                     TextButton(onClick = {
                         showUbuntuMenu = false
                         viewModel.openSystemStats()
-                    }, modifier = Modifier.fillMaxWidth()) { Text("System stats & health") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.drawer_system_stats)) }
                     TextButton(onClick = {
                         showUbuntuMenu = false
                         viewModel.openServerLogs()
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Server logs") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.drawer_server_logs)) }
                     HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
                     Text("Quick workstation commands", style = MaterialTheme.typography.labelMedium)
                     defaultMacroShortcuts.forEach { macro ->
@@ -1044,7 +1045,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                     TextButton(onClick = {
                         showUbuntuMenu = false
                         viewModel.requestClearCurrentConversation()
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Clear this conversation") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.drawer_clear_this)) }
                     TextButton(onClick = {
                         showUbuntuMenu = false
                         viewModel.requestClearAllChats()
@@ -1106,9 +1107,9 @@ private fun ChatEmptyState(
         ) {
             Text(
                 text = if (isConnected) {
-                    if (connectionMode == ConnectionMode.AGENT) "⚡ Ubuntu Agent Bridge Active" else "💬 Pure Chat Mode Active"
+                    if (connectionMode == ConnectionMode.AGENT) stringResource(R.string.status_agent_active) else stringResource(R.string.status_chat_active)
                 } else {
-                    "🔴 Offline · Tap top indicator to retry"
+                    stringResource(R.string.status_offline_detail)
                 },
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = if (isConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
@@ -1119,7 +1120,7 @@ private fun ChatEmptyState(
         Spacer(modifier = Modifier.height(20.dp))
 
         Text(
-            text = "Quick Actions",
+            text = stringResource(R.string.quick_actions),
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
