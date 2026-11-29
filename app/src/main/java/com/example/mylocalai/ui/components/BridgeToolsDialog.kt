@@ -1,4 +1,6 @@
 package com.example.mylocalai.ui.components
+import com.example.mylocalai.R
+import androidx.compose.ui.res.stringResource
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -90,8 +92,8 @@ fun BridgeToolsDialog(
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Ubuntu workstation", style = MaterialTheme.typography.headlineSmall)
-                    Text("Remote tools · actions run on your PC", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.workstation_title), style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.workstation_sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(onClick = onDismiss) { Text("Done") }
             }
@@ -101,12 +103,12 @@ fun BridgeToolsDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 ToolSection("Command runner", "Run a short command now or monitor longer work as a background job.") {
-                    OutlinedTextField(command, { command = it }, label = { Text("Bash command") }, modifier = Modifier.fillMaxWidth(), minLines = 1, maxLines = 3)
+                    OutlinedTextField(command, { command = it }, label = { Text(stringResource(R.string.bash_command)) }, modifier = Modifier.fillMaxWidth(), minLines = 1, maxLines = 3)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        AssistChip(onClick = { dispatch { onDirectCommand(command) } }, label = { Text("▶ Run now") }, enabled = command.isNotBlank() && !busy)
-                        AssistChip(onClick = { dispatch { onBackgroundCommand(command) } }, label = { Text("↗ Start job") }, enabled = command.isNotBlank() && !busy)
-                        AssistChip(onClick = { dispatch(onOpenJobs) }, label = { Text("Jobs") })
-                        AssistChip(onClick = { dispatch(onSoftwareTasks) }, label = { Text("Software tasks") })
+                        AssistChip(onClick = { dispatch { onDirectCommand(command) } }, label = { Text(stringResource(R.string.run_now)) }, enabled = command.isNotBlank() && !busy)
+                        AssistChip(onClick = { dispatch { onBackgroundCommand(command) } }, label = { Text(stringResource(R.string.start_job)) }, enabled = command.isNotBlank() && !busy)
+                        AssistChip(onClick = { dispatch(onOpenJobs) }, label = { Text(stringResource(R.string.jobs)) })
+                        AssistChip(onClick = { dispatch(onSoftwareTasks) }, label = { Text(stringResource(R.string.software_tasks)) })
                     }
                 }
 
@@ -201,7 +203,7 @@ fun BridgeToolsDialog(
 
                 if (busy) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CircularProgressIndicator()
-                    Text("Waiting for Ubuntu…", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.waiting_ubuntu), style = MaterialTheme.typography.bodyMedium)
                 }
                 result?.let { ToolSection("Latest response", "Tap and hold to select or copy output.") {
                     SelectionContainer {
@@ -221,9 +223,9 @@ fun BridgeToolsDialog(
                 TextButton(onClick = {
                     pendingAdminAction = null
                     pending.action()
-                }) { Text("Continue") }
+                }) { Text(stringResource(R.string.continue_action)) }
             },
-            dismissButton = { TextButton(onClick = { pendingAdminAction = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pendingAdminAction = null }) { Text(stringResource(R.string.dialog_cancel)) } },
         )
     }
 }

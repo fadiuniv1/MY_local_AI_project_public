@@ -373,7 +373,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     workspace = (success?.workspace ?: dto.workspace).take(220),
                     files = (success?.files ?: dto.files).take(8),
                     lastSuccessAt = success?.at.orEmpty(),
-                    status = if (dto.lastFailure.isNotBlank() && success == null) "Needs attention" else "On track",
+                    status = if (dto.lastFailure.isNotBlank() && success == null)
+                getApplication<Application>().getString(R.string.task_status_attention)
+            else getApplication<Application>().getString(R.string.task_status_track),
                 )
                 _uiState.update { state ->
                     state.copy(sessionTaskInfo = state.sessionTaskInfo + (sessionId to info))
@@ -638,7 +640,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 preferencesRepository.saveSelectedModel(_uiState.value.selectedModel)
             }.onFailure { error ->
                 _uiState.update { state -> state.copy(isFetchingModels = false,
-                    errorMessage = "Cannot connect to ${_uiState.value.connectionMode.name} at $targetUrl: ${error.localizedMessage}") }
+                    errorMessage = "Cannot connect to ${_uiState.value.connectionMode.name} at $targetUrl: ${error.displayMessage("unknown error")}") }
                 recordBridgeResult(false)
                 _uiState.update { it.copy(isCheckingConnection = false) }
             }
@@ -787,7 +789,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             isUploading = false,
                             uploadProgress = null,
                             canRetryUpload = !tooLarge,
-                            errorMessage = if (tooLarge) "Upload rejected. ${error.localizedMessage} Choose a smaller file." else "Upload failed: ${error.localizedMessage}"
+                            errorMessage = if (tooLarge) "Upload rejected. ${error.displayMessage("unknown error")} Choose a smaller file." else "Upload failed: ${error.displayMessage("unknown error")}"
                         )
                     }
                 }
@@ -797,7 +799,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         isUploading = false,
                         uploadProgress = null,
                         canRetryUpload = true,
-                        errorMessage = "Error reading file: ${e.localizedMessage}"
+                        errorMessage = "Error reading file: ${e.displayMessage("unknown error")}"
                     )
                 }
             }
@@ -1805,7 +1807,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             result.onSuccess { stats ->
                 _uiState.update { it.copy(systemStats = stats, isFetchingStats = false) }
             }.onFailure { error ->
-                _uiState.update { it.copy(isFetchingStats = false, errorMessage = "Stats error: ${error.localizedMessage}") }
+                _uiState.update { it.copy(isFetchingStats = false, errorMessage = "Stats error: ${error.displayMessage("unknown error")}") }
             }
         }
     }
@@ -1917,7 +1919,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         it.copy(
                             isDownloadingRemoteFile = false,
                             downloadingFileName = null,
-                            fileDownloadError = "Failed to save '$fileName': ${saveError.localizedMessage}"
+                            fileDownloadError = "Failed to save '$fileName': ${saveError.displayMessage("unknown error")}"
                         )
                     }
                     if (_uiState.value.notifyDownloads) AgentNotifications.notifyDownload(
@@ -1930,7 +1932,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(
                         isDownloadingRemoteFile = false,
                         downloadingFileName = null,
-                        fileDownloadError = "Download error: ${networkError.localizedMessage}"
+                        fileDownloadError = "Download error: ${networkError.displayMessage("unknown error")}"
                     )
                 }
                 if (_uiState.value.notifyDownloads) AgentNotifications.notifyDownload(
@@ -2002,7 +2004,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             isLoading = false,
                             downloadProgress = null,
                             canRetry = error !is IllegalArgumentException,
-                            errorMessage = "Cannot download file: ${error.localizedMessage}"
+                            errorMessage = "Cannot download file: ${error.displayMessage("unknown error")}"
                         )
                     )
                 }
@@ -2383,6 +2385,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 syncQueueUi()
                 persistQueue()
+                if (promptQueue.isNotEmpty()) startNextQueuedPrompt()
                 return
             }
         }

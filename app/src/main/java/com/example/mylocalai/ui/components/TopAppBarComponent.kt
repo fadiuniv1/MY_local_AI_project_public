@@ -94,7 +94,7 @@ fun TopAppBarComponent(
         TopAppBar(
             navigationIcon = {
                 IconButton(onClick = onNavigationClick) {
-                    Icon(Icons.Default.Menu, contentDescription = "Open chat sessions")
+                    Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.cd_sessions))
                 }
             },
             title = {
@@ -164,7 +164,7 @@ fun TopAppBarComponent(
                 IconButton(onClick = onSettingsClick) {
                     Icon(
                         imageVector = Icons.Default.Settings,
-                        contentDescription = "Settings",
+                        contentDescription = stringResource(R.string.nav_settings),
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -173,7 +173,7 @@ fun TopAppBarComponent(
                     IconButton(onClick = { menuExpanded = true }) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
-                            contentDescription = "More actions",
+                            contentDescription = stringResource(R.string.more_actions),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -182,14 +182,14 @@ fun TopAppBarComponent(
                         onDismissRequest = { menuExpanded = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Export chat") },
+                            text = { Text(stringResource(R.string.export_chat)) },
                             onClick = {
                                 menuExpanded = false
                                 onExportChat()
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text(if (isFetchingModels) "Refreshing models…" else "Refresh models") },
+                            text = { Text(if (isFetchingModels) stringResource(R.string.refreshing_models) else stringResource(R.string.refresh_models)) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Default.Refresh,
@@ -247,7 +247,7 @@ fun TopAppBarComponent(
                     }
                 ) {
                     Text(
-                        text = if (connectionMode == ConnectionMode.AGENT) "⚡ Agent Mode" else "💬 Pure Chat",
+                        text = if (connectionMode == ConnectionMode.AGENT) stringResource(R.string.agent_mode) else stringResource(R.string.pure_chat),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = if (connectionMode == ConnectionMode.AGENT) {
                             MaterialTheme.colorScheme.onPrimaryContainer
@@ -271,7 +271,7 @@ fun TopAppBarComponent(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         ) {
                             Text(
-                                text = selectedModel.ifBlank { "Select model" },
+                                text = selectedModel.ifBlank { stringResource(R.string.cd_model) },
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = MaterialTheme.colorScheme.primary,
                                 maxLines = 1,
@@ -284,7 +284,7 @@ fun TopAppBarComponent(
                             } else {
                                 Icon(
                                     imageVector = Icons.Default.ArrowDropDown,
-                                    contentDescription = "Select Model",
+                                    contentDescription = stringResource(R.string.cd_model),
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -315,7 +315,7 @@ fun TopAppBarComponent(
                             HorizontalDivider()
                         }
                         DropdownMenuItem(
-                            text = { Text(if (isFetchingModels) "Refreshing models…" else "Refresh models from server") },
+                            text = { Text(if (isFetchingModels) "Refreshing models…" else stringResource(R.string.refresh_models)) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Default.Refresh,
