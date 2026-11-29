@@ -48,7 +48,7 @@ object JobCompletionMonitor {
                 ExistingWorkPolicy.KEEP,
                 request,
             )
-        }.onFailure { Log.w("JobCompletionMonitor", "Could not schedule monitoring for $jobId", it) }
+        }.onFailure { Log.w("JobCompletionMonitor", "Could not schedule monitoring for $jobId (${it.javaClass.simpleName})") }
     }
 
     internal fun continueMonitoring(context: Context, input: Data) {
@@ -67,7 +67,7 @@ object JobCompletionMonitor {
                 ExistingWorkPolicy.APPEND_OR_REPLACE,
                 request,
             )
-        }.onFailure { Log.w("JobCompletionMonitor", "Could not continue monitoring $jobId", it) }
+        }.onFailure { Log.w("JobCompletionMonitor", "Could not continue monitoring $jobId (${it.javaClass.simpleName})") }
     }
 }
 
@@ -168,9 +168,9 @@ class JobCompletionWorker(
             .build()
         manager.notify(jobId.hashCode(), notification)
         } catch (error: SecurityException) {
-            Log.w("JobCompletionMonitor", "Notification permission is unavailable", error)
+            Log.w("JobCompletionMonitor", "Notification permission is unavailable (${error.javaClass.simpleName})")
         } catch (error: Exception) {
-            Log.w("JobCompletionMonitor", "Could not post job completion notification", error)
+            Log.w("JobCompletionMonitor", "Could not post job completion notification (${error.javaClass.simpleName})")
         }
     }
 

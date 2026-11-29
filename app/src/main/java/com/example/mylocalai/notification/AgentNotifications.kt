@@ -54,9 +54,9 @@ object AgentNotifications {
                 .build()
             manager.notify(notificationId, notification)
         } catch (error: SecurityException) {
-            Log.w("AgentNotifications", "Notification permission is unavailable", error)
+            Log.w("AgentNotifications", "Notification permission is unavailable (${error.javaClass.simpleName})")
         } catch (error: Exception) {
-            Log.w("AgentNotifications", "Could not post download notification", error)
+            Log.w("AgentNotifications", "Could not post download notification (${error.javaClass.simpleName})")
         }
     }
 
@@ -109,9 +109,9 @@ object AgentNotifications {
             val notification = builder.build()
             manager.notify(notificationId, notification)
         } catch (error: SecurityException) {
-            Log.w("AgentNotifications", "Notification permission is unavailable", error)
+            Log.w("AgentNotifications", "Notification permission is unavailable (${error.javaClass.simpleName})")
         } catch (error: Exception) {
-            Log.w("AgentNotifications", "Could not post reply notification", error)
+            Log.w("AgentNotifications", "Could not post reply notification (${error.javaClass.simpleName})")
         }
     }
 
@@ -152,9 +152,9 @@ object AgentNotifications {
                 .build()
             manager.notify(requestCode, notification)
         } catch (error: SecurityException) {
-            Log.w("AgentNotifications", "Notification permission is unavailable", error)
+            Log.w("AgentNotifications", "Notification permission is unavailable (${error.javaClass.simpleName})")
         } catch (error: Exception) {
-            Log.w("AgentNotifications", "Could not post software task progress", error)
+            Log.w("AgentNotifications", "Could not post software task progress (${error.javaClass.simpleName})")
         }
     }
 }
