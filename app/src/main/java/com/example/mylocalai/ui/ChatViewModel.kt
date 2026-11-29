@@ -571,6 +571,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (streamingJob?.isActive != true) {
             viewModelScope.launch { restoreActiveChatJob() }
         }
+        viewModelScope.launch { restoreSoftwareTasks() }
         fetchBridgeHelp()
         fetchModels(refresh = true)
     }
@@ -1065,8 +1066,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             tracked.forEach { taskEventCursors[it.taskId] = it.eventCursor }
             tracked.forEach { item ->
                 val task = refreshSoftwareTask(item.taskId, item.baseUrl)
-                if (task == null || task.status.lowercase() in setOf("queued", "running")) {
+                if (task != null && task.status.lowercase() in setOf("queued", "running")) {
                     SoftwareTaskMonitor.enqueue(getApplication(), item.baseUrl, item.taskId, item.statusUrl)
+                } else {
+                    // Finished, deleted or unreachable tasks must not keep a WorkManager
+                    // monitor polling forever. A later reconnect re-runs this restore.
+                    SoftwareTaskMonitor.cancel(getApplication(), item.taskId)
                 }
             }
             startSoftwareTaskPollingIfNeeded()

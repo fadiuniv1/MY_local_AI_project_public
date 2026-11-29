@@ -41,6 +41,12 @@ object SoftwareTaskMonitor {
         }.onFailure { Log.w("SoftwareTaskMonitor", "Could not schedule monitoring for $taskId (${it.javaClass.simpleName})") }
     }
 
+    fun cancel(context: Context, taskId: String) {
+        runCatching {
+            WorkManager.getInstance(context).cancelUniqueWork(TASK_MONITOR_PREFIX + taskId)
+        }.onFailure { Log.w("SoftwareTaskMonitor", "Could not cancel monitoring for $taskId (${it.javaClass.simpleName})") }
+    }
+
     internal fun continueMonitoring(context: Context, input: Data) {
         val taskId = input.getString(KEY_TASK_ID) ?: return
         val request = OneTimeWorkRequestBuilder<SoftwareTaskCompletionWorker>()
@@ -63,12 +69,14 @@ class SoftwareTaskCompletionWorker(context: Context, params: WorkerParameters) :
         val startedAt = System.currentTimeMillis()
         var waitMs = 2_000L
         var lastProgress = ""
+        var consecutiveNetworkFailures = 0
         while (System.currentTimeMillis() - startedAt < TASK_MONITOR_SEGMENT_MS) {
             try {
                 val response = if (statusUrl.isNullOrBlank()) api.getSoftwareTask(taskId) else api.getSoftwareTaskAt(statusUrl)
                 val task = response.use { SoftwareTaskParser.parseTask(it.string(), taskId) }
                 val status = task.status.lowercase()
                 val signature = "${task.status}|${task.phase}|${task.stepsDone}|${task.stepsTotal}"
+                consecutiveNetworkFailures = 0
                 if (signature != lastProgress) {
                     if (prefs.notifyTasksFlow.first()) AgentNotifications.notifySoftwareTaskProgress(
                         applicationContext, task.taskId, task.objective, task.status, task.phase, task.stepsDone, task.stepsTotal
@@ -94,6 +102,11 @@ class SoftwareTaskCompletionWorker(context: Context, params: WorkerParameters) :
             } catch (error: Exception) {
                 // Log one line only: the exception message contains the bridge URL/IP and
                 // a full throwable floods logcat on every retry during Tailscale dropouts.
+                consecutiveNetworkFailures++
+                if (consecutiveNetworkFailures >= 3) {
+                    Log.w("SoftwareTaskMonitor", "Stopping monitor for $taskId after $consecutiveNetworkFailures connection failures; it will resume on reconnect")
+                    return Result.success()
+                }
                 Log.w("SoftwareTaskMonitor", "Could not poll task $taskId (${error.javaClass.simpleName}); retrying in ${waitMs}ms")
                 delay(waitMs)
                 waitMs = (waitMs * 2).coerceAtMost(30_000L)
