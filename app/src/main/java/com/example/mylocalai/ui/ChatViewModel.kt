@@ -2360,6 +2360,32 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun startNextQueuedPrompt() {
+        val head = promptQueue.firstOrNull()
+        if (head != null && head.images.isNotEmpty()) {
+            val state = _uiState.value
+            val reason = when {
+                state.connectionMode != ConnectionMode.AGENT -> "Image prompts require Agent mode."
+                state.visionCapableModels.isNotEmpty() && state.selectedModel !in state.visionCapableModels ->
+                    "Choose a vision-capable model before sending attached images."
+                else -> null
+            }
+            if (reason != null) {
+                promptQueue.removeFirst()
+                _uiState.update {
+                    it.copy(
+                        errorMessage = reason,
+                        messages = it.messages.map { msg ->
+                            if (msg.id == head.assistantId) msg.copy(isStreaming = false, jobStatus = null) else msg
+                        },
+                        queuedCount = promptQueue.size,
+                        isStreaming = false,
+                    )
+                }
+                syncQueueUi()
+                persistQueue()
+                return
+            }
+        }
         val next = promptQueue.removeFirstOrNull()
         if (next == null) {
             _uiState.update { it.copy(queuedCount = 0) }
@@ -2527,6 +2553,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             response, assistantMsgId, baseUrl,
                             rememberAgentRequestId(response.request_id.orEmpty()),
                             requestIdForMarker = response.request_id.orEmpty(),
+                            requestGeneration = requestGeneration,
                         )
                     } else {
                         runAgentChatJobFlow(
@@ -2658,6 +2685,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         baseUrl: String,
         isFirstResponse: Boolean,
         requestIdForMarker: String = "",
+        requestGeneration: Long? = null,
     ) {
         val taskOffers = extractSoftwareTaskOffers(response)
         if (isFirstResponse && taskOffers.isNotEmpty()) {
@@ -2690,7 +2718,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             failedTools.isNotEmpty() ->
                 "[Tool failure] The server returned unsuccessful tool results; this request is not reported as successful.\n$toolFailureSummary\n\n$assistantText".trim()
             assistantText.isNotBlank() && !response.error.isNullOrBlank() &&
-                !assistantText.contains(response.error!!, ignoreCase = true) -> "$assistantText\n\n${response.error}"
+                !assistantText.contains(response.error.orEmpty(), ignoreCase = true) -> "$assistantText\n\n${response.error}"
             assistantText.isNotBlank() -> assistantText
             !response.error.isNullOrBlank() -> "[Error] ${response.error}"
             else -> ""
@@ -2727,7 +2755,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         delegatedSummary = null,
                     ) else message
                 },
-                isStreaming = false,
+                isStreaming = if (requestGeneration == null || requestGeneration == activeRequestGeneration)
+                    false else currentState.isStreaming,
                 agentChatRetryKey = null,
                 agentChatRetryBaseUrl = null,
             )
@@ -2861,6 +2890,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 response, assistantMsgId, baseUrl,
                                 rememberAgentRequestId(responseRequestId),
                                 requestIdForMarker = responseRequestId,
+                                requestGeneration = requestGeneration,
                             )
                             _uiState.update { it.copy(agentChatRetryKey = null, agentChatRetryBaseUrl = null) }
                             break
@@ -3327,8 +3357,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun switchSession(sessionId: String) {
         if (sessionId.isBlank()) return
-        streamingJob?.cancel()
-        streamingJob = null
+        stopStreaming()
         sessionMessagesJob?.cancel()
         _uiState.update { it.copy(sessionId = sessionId, messages = emptyList(), isStreaming = false) }
         refreshSessionTaskInfo(sessionId)

@@ -36,6 +36,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -141,20 +142,21 @@ fun TopAppBarComponent(
             },
             actions = {
                 if (queuedCount > 0) {
-                    Text(
-                        text = "⏳ $queuedCount",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .padding(end = 4.dp)
-                            .clickable { onQueueClick() }
-                            .padding(8.dp)
+                    AssistChip(
+                        onClick = onQueueClick,
+                        label = {
+                            Text(
+                                text = "⏳ $queuedCount",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            )
+                        },
+                        modifier = Modifier.padding(end = 4.dp),
                     )
                 }
                 IconButton(onClick = onNewChatClick) {
                     Icon(
                         imageVector = Icons.Default.AddComment,
-                        contentDescription = "New Chat",
+                        contentDescription = stringResource(R.string.cd_new_chat),
                         tint = MaterialTheme.colorScheme.onSurface
                     )
                 }

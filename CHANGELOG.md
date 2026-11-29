@@ -3,6 +3,13 @@
 All notable changes to the Android client. Server changes are in the
 `agent-bridge` repository.
 
+## Unreleased (2026-11-29)
+- Fixed a queue state bug where an image prompt could leave the app permanently "streaming".
+- Cancelled the real OkHttp SSE call on coroutine cancellation and made the loop cancellation-aware.
+- Session switching now stops the active stream and bumps the request generation, so old responses cannot clear a newer stream's state.
+- Terminal-first GUI pass: accessible queue chip, image attachments shown in the queue, honest "Run on PC…" label.
+- 46 UI strings localized across English, Hebrew and Arabic (approval dialog, settings, drawer, status pills, quick actions, accessibility labels).
+
 ## 1.0.0 (2026-11-26)
 - Async chat jobs with idempotent sends, live token streaming, SSE reconnect and
   WorkManager completion.

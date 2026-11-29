@@ -1,5 +1,8 @@
 package com.example.mylocalai.ui.components
 
+import com.example.mylocalai.R
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,7 +32,7 @@ fun ChatQueueDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Chat queue (${items.size} waiting)") },
+        title = { Text(stringResource(R.string.queue_title, items.size)) },
         text = {
             Column(
                 modifier = Modifier
@@ -37,7 +40,7 @@ fun ChatQueueDialog(
                     .verticalScroll(rememberScrollState())
             ) {
                 if (items.isEmpty()) {
-                    Text("No queued prompts. Send another prompt while one is running to add it here.")
+                    Text(stringResource(R.string.queue_empty))
                 }
                 items.forEachIndexed { index, item ->
                     Row(
@@ -49,13 +52,21 @@ fun ChatQueueDialog(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
-                        Text(
-                            text = item.text,
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = item.text,
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (item.imageCount > 0) {
+                                Text(
+                                    text = stringResource(R.string.queue_attachments, item.imageCount),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
                         TextButton(onClick = { onMoveUp(item.assistantId) }, enabled = index > 0) {
                             Text("↑")
                         }
@@ -68,12 +79,12 @@ fun ChatQueueDialog(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Prompts run one after another. The queue survives app restarts.",
+                    stringResource(R.string.queue_info),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) } },
     )
 }

@@ -384,7 +384,7 @@ fun SettingsDialog(
 
                 // Tool permissions
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Text("Allowed agent tools", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                    Text(stringResource(R.string.settings_tools), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                     val toolNames = listOf(
                         "read_file", "list_files", "write_file", "run_command", "transfer_file",
                         "web_search", "research", "fetch_url", "get_system_status", "network_diagnostics",
@@ -402,24 +402,24 @@ fun SettingsDialog(
 
                 // Notifications (Android 13+ permission is requested on first launch)
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Text("Notifications", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                    Text(stringResource(R.string.settings_notifications), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Text("Agent replies", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.notify_replies), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         Switch(checked = notifyReplies, onCheckedChange = onNotifyRepliesChange)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Text("File downloads", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.notify_downloads), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         Switch(checked = notifyDownloads, onCheckedChange = onNotifyDownloadsChange)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Text("Software tasks", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.notify_tasks), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         Switch(checked = notifyTasks, onCheckedChange = onNotifyTasksChange)
                     }
                 }
 
                 // Cloud models are opt-in on the bridge via env config.
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Text("Cloud models", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                    Text(stringResource(R.string.settings_cloud), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                     Text(
                         "If the bridge is configured with CLOUD_BASE_URL and an API key, " +
                             "cloud:fast and cloud:strong appear in the model list. " +
@@ -431,7 +431,7 @@ fun SettingsDialog(
 
                 // Debug: force legacy synchronous chat (buried in settings, not the composer)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text("Debug: force legacy /api/chat", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.settings_debug_legacy), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                     Switch(checked = forceLegacyChat, onCheckedChange = onForceLegacyChatChange)
                 }
             }
@@ -440,12 +440,12 @@ fun SettingsDialog(
             TextButton(
                 onClick = { onSave(mode, agentUrl, pureChatUrl, systemPrompt, model, terminalTheme) }
             ) {
-                Text("Save", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.settings_save), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.dialog_cancel))
             }
         }
     )

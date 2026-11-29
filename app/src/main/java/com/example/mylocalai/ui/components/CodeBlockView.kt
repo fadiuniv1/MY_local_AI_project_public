@@ -1,5 +1,8 @@
 package com.example.mylocalai.ui.components
 
+import com.example.mylocalai.R
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -174,7 +177,7 @@ fun CodeBlockCard(
                 AssistChip(onClick = { onCopyCode(code) }, label = { Text("📋 Copy Code") })
                 AssistChip(
                     onClick = { onRunCode("Run command: ${code.trim()}") },
-                    label = { Text("⚡ Run on PC Immediately") },
+                    label = { Text(stringResource(R.string.code_run_pc)) },
                     colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
                 )
             }
