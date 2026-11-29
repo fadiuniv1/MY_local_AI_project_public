@@ -86,13 +86,15 @@ class SoftwareTaskCompletionWorker(context: Context, params: WorkerParameters) :
                 throw cancelled
             } catch (http: HttpException) {
                 if (http.code() in 400..499) {
-                    Log.w("SoftwareTaskMonitor", "Task monitor got HTTP ${http.code()} for $taskId", http)
+                    Log.w("SoftwareTaskMonitor", "Task monitor got HTTP ${http.code()} for $taskId; stopping monitor")
                     return Result.success()
                 }
                 delay(waitMs)
                 waitMs = (waitMs * 2).coerceAtMost(30_000L)
             } catch (error: Exception) {
-                Log.w("SoftwareTaskMonitor", "Could not poll task $taskId", error)
+                // Log one line only: the exception message contains the bridge URL/IP and
+                // a full throwable floods logcat on every retry during Tailscale dropouts.
+                Log.w("SoftwareTaskMonitor", "Could not poll task $taskId (${error.javaClass.simpleName}); retrying in ${waitMs}ms")
                 delay(waitMs)
                 waitMs = (waitMs * 2).coerceAtMost(30_000L)
             }
