@@ -99,9 +99,9 @@ fun BottomInputBar(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("$pendingImageCount image${if (pendingImageCount == 1) "" else "s"} attached", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.images_attached, pendingImageCount), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.weight(1f))
-                    Text("Remove", modifier = Modifier.clickable(onClick = onClearImages), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.remove_image), modifier = Modifier.clickable(onClick = onClearImages), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
                 }
             }
             // One-tap macros (confirmed before any command runs).
@@ -159,20 +159,20 @@ fun BottomInputBar(
                     } else {
                         Icon(
                             imageVector = Icons.Default.AttachFile,
-                            contentDescription = "Attach File to Workspace",
+                            contentDescription = stringResource(R.string.cd_attach),
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
 
                 IconButton(onClick = onAttachImageClick, enabled = !isUploading && !isStreaming) {
-                    Icon(Icons.Default.Image, contentDescription = "Attach image to chat", tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Default.Image, contentDescription = stringResource(R.string.attach_image), tint = MaterialTheme.colorScheme.primary)
                 }
 
                 Spacer(modifier = Modifier.width(4.dp))
 
                 IconButton(onClick = onVoiceClick, enabled = !isStreaming && !isUploading) {
-                    Icon(Icons.Default.Mic, contentDescription = "Dictate command", tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Default.Mic, contentDescription = stringResource(R.string.dictate), tint = MaterialTheme.colorScheme.primary)
                 }
 
                 OutlinedTextField(

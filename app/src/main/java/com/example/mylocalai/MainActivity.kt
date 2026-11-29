@@ -263,7 +263,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clip = ClipData.newPlainText("Copied Content", code)
         clipboard.setPrimaryClip(clip)
-        Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.toast_copied), Toast.LENGTH_SHORT).show()
     }
 
     // Auto-scroll to bottom as tokens/logs stream or new messages arrive
@@ -403,9 +403,9 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                         putExtra(Intent.EXTRA_TEXT, text)
                     }
                     runCatching {
-                        context.startActivity(Intent.createChooser(shareIntent, "Export chat"))
+                        context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.export_chat)))
                     }.onFailure {
-                        Toast.makeText(context, "No app available to share chat", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.toast_no_share_app), Toast.LENGTH_SHORT).show()
                     }
                 },
                 onNavigationClick = { coroutineScope.launch { drawerState.open() } },
@@ -448,7 +448,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                         putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak a command")
                     }
                     runCatching { speechLauncher.launch(intent) }
-                        .onFailure { Toast.makeText(context, "Speech recognition is unavailable", Toast.LENGTH_SHORT).show() }
+                        .onFailure { Toast.makeText(context, context.getString(R.string.toast_speech_unavailable), Toast.LENGTH_SHORT).show() }
                 },
                 modifier = Modifier
                     .windowInsetsPadding(WindowInsets.navigationBars)
@@ -523,13 +523,16 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                         .fillMaxWidth()
                         .clickable { viewModel.openSystemStats() }
                 ) {
+                    val lowRamText = stringResource(R.string.low_ram)
+                    val stuckText = stringResource(R.string.stuck_worker)
+                    val detailsText = stringResource(R.string.health_warning, "")
                     Text(
                         text = buildString {
                             append("⚠ ")
-                            if (lowMemory) append("Low RAM on Ubuntu PC")
+                            if (lowMemory) append(lowRamText)
                             if (lowMemory && stuck) append(" · ")
-                            if (stuck) append("Stuck worker detected")
-                            append(" · tap for details")
+                            if (stuck) append(stuckText)
+                            append(detailsText)
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onErrorContainer,
@@ -945,12 +948,12 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
         AlertDialog(
             onDismissRequest = viewModel::dismissClearConversationDialog,
             title = { Text(stringResource(R.string.clear_conversation)) },
-            text = { Text("Clear server-side history for this conversation and remove local messages? The session will be kept for future use.") },
+            text = { Text(stringResource(R.string.clear_conv_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.dismissClearConversationDialog()
                     viewModel.clearCurrentConversation()
-                }) { Text("Clear") }
+                }) { Text(stringResource(R.string.action_clear)) }
             },
             dismissButton = {
                 TextButton(onClick = viewModel::dismissClearConversationDialog) { Text("Cancel") }
@@ -963,7 +966,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
         AlertDialog(
             onDismissRequest = viewModel::dismissClearAllChatsDialog,
             title = { Text(stringResource(R.string.clear_all_chats)) },
-            text = { Text("Clear server-side history and local messages for all conversations? Session IDs are retained. Tasks, jobs, and notes are not affected.") },
+            text = { Text(stringResource(R.string.clear_all_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.dismissClearAllChatsDialog()
@@ -1008,7 +1011,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                     TextButton(onClick = {
                         showUbuntuMenu = false
                         viewModel.openRemoteFiles()
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Browse files (whole PC)") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.browse_whole_pc)) }
                     TextButton(onClick = {
                         showUbuntuMenu = false
                         viewModel.openBridgeTools()
@@ -1034,7 +1037,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                         viewModel.openServerLogs()
                     }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.drawer_server_logs)) }
                     HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
-                    Text("Quick workstation commands", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.drawer_quick_commands), style = MaterialTheme.typography.labelMedium)
                     defaultMacroShortcuts.forEach { macro ->
                         TextButton(onClick = {
                             showUbuntuMenu = false
@@ -1049,7 +1052,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                     TextButton(onClick = {
                         showUbuntuMenu = false
                         viewModel.requestClearAllChats()
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Clear all chats") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.clear_all_chats)) }
                 }
             },
             confirmButton = { TextButton(onClick = { showUbuntuMenu = false }) { Text("Close") } }
@@ -1133,14 +1136,14 @@ private fun ChatEmptyState(
         ) {
             EmptyStateActionCard(
                 icon = "📁",
-                title = "Browse PC files",
-                subtitle = "Read, write, upload and download across the Ubuntu host",
+                title = stringResource(R.string.empty_browse),
+                subtitle = stringResource(R.string.browse_pc_sub),
                 onClick = onOpenFilesClick
             )
             EmptyStateActionCard(
                 icon = "📊",
-                title = "Health & diagnostics",
-                subtitle = "Memory, CPU, workers, logs and network status",
+                title = stringResource(R.string.empty_health),
+                subtitle = stringResource(R.string.health_sub),
                 onClick = onOpenStatsClick
             )
         }
@@ -1148,7 +1151,7 @@ private fun ChatEmptyState(
         Spacer(modifier = Modifier.height(18.dp))
 
         Text(
-            text = "Try a prompt",
+            text = stringResource(R.string.empty_try_prompt),
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

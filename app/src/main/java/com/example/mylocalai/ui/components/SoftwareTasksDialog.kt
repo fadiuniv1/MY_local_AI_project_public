@@ -1,4 +1,6 @@
 package com.example.mylocalai.ui.components
+import com.example.mylocalai.R
+import androidx.compose.ui.res.stringResource
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -94,10 +96,10 @@ fun SoftwareTasksDialog(
         Column(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.94f).padding(horizontal = 20.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Software tasks", style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.software_tasks), style = MaterialTheme.typography.headlineSmall)
                     Text("Persistent, reviewable project work", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = onDismiss) { Text("Done") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) }
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
             Column(
@@ -115,9 +117,9 @@ fun SoftwareTasksDialog(
                         }
                     }
                 } else {
-                    Text("Create task", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.create_task), style = MaterialTheme.typography.titleMedium)
                     Text("Agent Bridge task/job coordination must run with a single server worker. Completion is only reported after the configured verification commands pass; review the resulting diff.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
-                    OutlinedTextField(objective, { objective = it }, label = { Text("Objective") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4)
+                    OutlinedTextField(objective, { objective = it }, label = { Text(stringResource(R.string.objective)) }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4)
                     OutlinedTextField(workspace, { workspace = it }, label = { Text("Absolute Ubuntu workspace path") }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("/home/snow/project") })
                     OutlinedTextField(criteria, { criteria = it }, label = { Text("Acceptance criteria · one per line") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4)
                     OutlinedTextField(verifyCommands, { verifyCommands = it }, label = { Text("Verification commands · one per line") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4)
@@ -194,9 +196,9 @@ fun SoftwareTasksDialog(
                     selected.finalReport?.let { TaskTextCard("Final report · server status ${selected.status}", it) }
                     TaskTextCard("Task status payload", selected.rawJson)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AssistChip(onClick = { onRefreshTask(selected.taskId) }, enabled = !loading, label = { Text("Refresh") })
-                        if (selected.worktreePath != null) AssistChip(onClick = { onLoadDiff(selected.taskId) }, enabled = !diffLoading, label = { Text(if (diffLoading) "Loading diff…" else "Review diff") })
-                        if (selected.status.lowercase() in setOf("queued", "running")) AssistChip(onClick = { onCancelTask(selected.taskId) }, enabled = !loading, label = { Text("Cancel task") })
+                        AssistChip(onClick = { onRefreshTask(selected.taskId) }, enabled = !loading, label = { Text(stringResource(R.string.refresh)) })
+                        if (selected.worktreePath != null) AssistChip(onClick = { onLoadDiff(selected.taskId) }, enabled = !diffLoading, label = { Text(if (diffLoading) "Loading diff…" else stringResource(R.string.review_diff)) })
+                        if (selected.status.lowercase() in setOf("queued", "running")) AssistChip(onClick = { onCancelTask(selected.taskId) }, enabled = !loading, label = { Text(stringResource(R.string.cancel_task)) })
                     }
                     if (selected.status.lowercase() in setOf("paused", "needs_input")) {
                         Text("Review the plan, recent events, and workspace before resuming. The app will not resume automatically.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
@@ -243,7 +245,7 @@ fun SoftwareTasksDialog(
                 Column {
                     TextButton(onClick = { onExportDiff(value) }, modifier = Modifier.fillMaxWidth()) { Text("Export diff") }
                     if (!diffReviewed) TextButton(onClick = { diffReviewed = true }, modifier = Modifier.fillMaxWidth()) { Text("I reviewed this diff") }
-                    else TextButton(onClick = { onConfirmDeleteWorktree(selectedTaskId.orEmpty()) }, modifier = Modifier.fillMaxWidth()) { Text("Remove worktree") }
+                    else TextButton(onClick = { onConfirmDeleteWorktree(selectedTaskId.orEmpty()) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.remove_worktree)) }
                     TextButton(onClick = onCloseDiff, modifier = Modifier.fillMaxWidth()) { Text("Close") }
                 }
             },
@@ -253,8 +255,8 @@ fun SoftwareTasksDialog(
         AlertDialog(
             onDismissRequest = onDismissDeleteWorktree,
             title = { Text("Confirm worktree removal") },
-            text = { Text("Remove the uncommitted task changes for $taskId?") },
-            confirmButton = { TextButton(onClick = { onDeleteWorktree(taskId) }) { Text("Remove") } },
+            text = { Text(stringResource(R.string.remove_worktree_message, taskId)) },
+            confirmButton = { TextButton(onClick = { onDeleteWorktree(taskId) }) { Text(stringResource(R.string.action_clear)) } },
             dismissButton = { TextButton(onClick = onDismissDeleteWorktree) { Text("Cancel") } },
         )
     }

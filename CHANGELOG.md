@@ -3,6 +3,13 @@
 All notable changes to the Android client. Server changes are in the
 `agent-bridge` repository.
 
+## Unreleased (2026-11-29, second pass)
+- Fixed a queue stall: rejecting an invalid image prompt now drains the remaining queue.
+- Error messages no longer render "null" for exceptions without a message.
+- Localized toasts, destructive-action confirmations, health banners, top-bar chrome,
+  attachment controls, Bridge Tools / task dialogs and session-goal status in English,
+  Hebrew and Arabic (+49 strings per locale).
+
 ## Unreleased (2026-11-29)
 - Fixed a queue state bug where an image prompt could leave the app permanently "streaming".
 - Cancelled the real OkHttp SSE call on coroutine cancellation and made the loop cancellation-aware.

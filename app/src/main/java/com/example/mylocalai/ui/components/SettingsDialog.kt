@@ -109,7 +109,7 @@ fun SettingsDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Connection & Model Settings",
+                text = stringResource(R.string.connection_model_settings),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -134,7 +134,7 @@ fun SettingsDialog(
                         }
 
                         // Default model selector
-                        Text("Default model", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.default_model), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(modifier = Modifier.weight(1f)) {
                                 Surface(
@@ -150,7 +150,7 @@ fun SettingsDialog(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = model.ifBlank { "Select model" },
+                                            text = model.ifBlank { stringResource(R.string.cd_model) },
                                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                             color = MaterialTheme.colorScheme.primary,
                                             maxLines = 1,
@@ -257,12 +257,12 @@ fun SettingsDialog(
                                 )
                                 Column(modifier = Modifier.padding(start = 6.dp)) {
                                     Text(
-                                        text = "Agent Mode (Ubuntu Tools)",
+                                        text = stringResource(R.string.agent_mode_full),
                                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "FastAPI Bridge on port 8081 (Executes file/shell tools)",
+                                        text = stringResource(R.string.agent_mode_sub),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -289,7 +289,7 @@ fun SettingsDialog(
                                 )
                                 Column(modifier = Modifier.padding(start = 6.dp)) {
                                     Text(
-                                        text = "Pure Chat Mode (Ollama Direct)",
+                                        text = stringResource(R.string.pure_chat_full),
                                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
