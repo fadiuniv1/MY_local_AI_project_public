@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.mylocalai.model.ConnectionMode
 import com.example.mylocalai.notification.NotificationTarget
+import kotlinx.coroutines.flow.collect
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -127,6 +128,12 @@ class MainActivity : ComponentActivity() {
         ))
     }
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        NotificationTarget.setFrom(intent)
+    }
+
     override fun onStart() {
         super.onStart()
         AppVisibility.isForeground = true
@@ -145,8 +152,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        NotificationTarget.sessionId = intent.getStringExtra("notification_session_id")?.takeIf { it.isNotBlank() }
-        NotificationTarget.taskId = intent.getStringExtra("software_task_id")?.takeIf { it.isNotBlank() }
+        NotificationTarget.setFrom(intent)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         enableEdgeToEdge()
         setContent {
@@ -174,21 +180,22 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     var showUbuntuMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        val activity = context as? MainActivity
-        val notificationSessionId = NotificationTarget.sessionId
-        if (!notificationSessionId.isNullOrBlank()) {
-            viewModel.switchSession(notificationSessionId)
-            NotificationTarget.sessionId = null
+        NotificationTarget.events.collect { event ->
+            if (event == 0) return@collect
+            val (notificationSessionId, softwareTaskId) = NotificationTarget.consume()
+            if (!notificationSessionId.isNullOrBlank()) viewModel.switchSession(notificationSessionId)
+            if (!softwareTaskId.isNullOrBlank()) {
+                viewModel.openSoftwareTasks()
+                viewModel.selectSoftwareTask(softwareTaskId)
+            }
         }
+    }
+
+    LaunchedEffect(Unit) {
+        val activity = context as? MainActivity
         if (activity?.intent?.getStringExtra("completed_job_id") != null) {
             viewModel.openJobs()
             activity.intent?.removeExtra("completed_job_id")
-        }
-        val softwareTaskId = NotificationTarget.taskId
-        if (!softwareTaskId.isNullOrBlank()) {
-            viewModel.openSoftwareTasks()
-            viewModel.selectSoftwareTask(softwareTaskId)
-            NotificationTarget.taskId = null
         }
     }
 

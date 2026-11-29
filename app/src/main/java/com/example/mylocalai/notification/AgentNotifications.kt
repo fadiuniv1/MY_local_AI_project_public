@@ -19,6 +19,21 @@ object AppVisibility {
 object NotificationTarget {
     @Volatile var sessionId: String? = null
     @Volatile var taskId: String? = null
+    private val _events = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val events: kotlinx.coroutines.flow.StateFlow<Int> = _events
+
+    fun setFrom(intent: android.content.Intent) {
+        sessionId = intent.getStringExtra("notification_session_id")?.takeIf { it.isNotBlank() }
+        taskId = intent.getStringExtra("software_task_id")?.takeIf { it.isNotBlank() }
+        if (sessionId != null || taskId != null) _events.value++
+    }
+
+    fun consume(): Pair<String?, String?> {
+        val result = sessionId to taskId
+        sessionId = null
+        taskId = null
+        return result
+    }
 }
 
 object AgentNotifications {
