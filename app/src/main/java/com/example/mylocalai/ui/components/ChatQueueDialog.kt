@@ -3,6 +3,7 @@ package com.example.mylocalai.ui.components
 import com.example.mylocalai.R
 import androidx.compose.ui.res.stringResource
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +17,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,8 +37,10 @@ fun ChatQueueDialog(
     onMoveDown: (String) -> Unit,
     onCancel: (String) -> Unit,
     onDismiss: () -> Unit,
+    onClearQueue: () -> Unit,
 ) {
     val context = LocalContext.current
+    var confirmClear by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.queue_title, items.size)) },
@@ -101,6 +108,28 @@ fun ChatQueueDialog(
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) } },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { confirmClear = true }) { Text(stringResource(R.string.action_clear)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) }
+            }
+        },
     )
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text(stringResource(R.string.clear_queue_title)) },
+            text = { Text(stringResource(R.string.clear_queue_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClear = false
+                    onClearQueue()
+                    onDismiss()
+                }) { Text(stringResource(R.string.action_clear)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.dialog_cancel)) }
+            },
+        )
+    }
 }

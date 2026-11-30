@@ -863,7 +863,8 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             onMoveUp = { viewModel.moveQueuedPrompt(it, -1) },
             onMoveDown = { viewModel.moveQueuedPrompt(it, 1) },
             onCancel = { viewModel.cancelQueuedPrompt(it) },
-            onDismiss = { viewModel.closeQueueDialog() }
+            onDismiss = { viewModel.closeQueueDialog() },
+            onClearQueue = { viewModel.clearQueue() },
         )
     }
 

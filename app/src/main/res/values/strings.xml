@@ -191,4 +191,6 @@
     <string name="notif_reply_fallback">Your request has finished.</string>
     <string name="notif_task_title">Software task %1$s</string>
     <string name="notif_task_progress">Software task progress · %1$s</string>
+    <string name="clear_queue_title">Clear all queued work?</string>
+    <string name="clear_queue_message">This cancels queued prompts, active chat jobs and workstation tasks on the bridge. Running work will stop.</string>
 </resources>

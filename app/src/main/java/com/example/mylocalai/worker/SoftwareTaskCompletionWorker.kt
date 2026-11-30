@@ -47,6 +47,10 @@ object SoftwareTaskMonitor {
         }.onFailure { Log.w("SoftwareTaskMonitor", "Could not cancel monitoring for $taskId (${it.javaClass.simpleName})") }
     }
 
+    fun cancelAll(context: Context, taskIds: List<String>) {
+        taskIds.forEach { cancel(context, it) }
+    }
+
     internal fun continueMonitoring(context: Context, input: Data) {
         val taskId = input.getString(KEY_TASK_ID) ?: return
         val request = OneTimeWorkRequestBuilder<SoftwareTaskCompletionWorker>()

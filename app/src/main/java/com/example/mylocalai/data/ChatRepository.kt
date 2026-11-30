@@ -165,6 +165,20 @@ class ChatRepository(context: Context) {
             call.cancel()
         }
     }
+    suspend fun clearQueue(baseUrl: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanUrl = baseUrl.trim().removeSuffix("/")
+            val request = Request.Builder()
+                .url("$cleanUrl/api/queue/clear?confirm=true")
+                .post(RequestBody.create("application/json".toMediaType(), "{}"))
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) error("Queue clear failed: ${response.code}")
+                Unit
+            }
+        }
+    }
+
     suspend fun cancelAgentChatJob(baseUrl: String, requestId: String): String =
         service(baseUrl).cancelAgentChatJob(requestId).use { it.string() }
     suspend fun runCommand(baseUrl: String, request: CommandRequest): CommandResponse = service(baseUrl).runCommand(request)
