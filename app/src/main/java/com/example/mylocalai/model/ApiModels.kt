@@ -36,6 +36,9 @@ data class ChatResponse(
     val ollama: JsonObject? = null,
     val ollama_queue_wait_ms: JsonElement? = null,
     val execution_status: String? = null,
+    val display_id: String? = null,
+    val prompt_class: String? = null,
+    val outcome: String? = null,
     val software_tasks: List<SoftwareTaskOffer> = emptyList(),
     val error: String? = null,
 )
@@ -62,6 +65,9 @@ data class AsyncChatJobStatus(
     val task_url: String? = null,
     val elapsed_seconds: Double? = null,
     val stream_url: String? = null,
+    val display_id: String? = null,
+    val prompt_class: String? = null,
+    val outcome: String? = null,
 )
 
 data class AsyncChatJobEvent(

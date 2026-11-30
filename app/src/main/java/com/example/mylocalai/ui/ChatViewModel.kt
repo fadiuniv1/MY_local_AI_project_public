@@ -2566,6 +2566,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             rememberAgentRequestId(response.request_id.orEmpty()),
                             requestIdForMarker = response.request_id.orEmpty(),
                             requestGeneration = requestGeneration,
+                            displayId = response.display_id,
+                            outcome = response.outcome,
                         )
                     } else {
                         runAgentChatJobFlow(
@@ -2698,6 +2700,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         isFirstResponse: Boolean,
         requestIdForMarker: String = "",
         requestGeneration: Long? = null,
+        displayId: String? = null,
+        outcome: String? = null,
     ) {
         val taskOffers = extractSoftwareTaskOffers(response)
         if (isFirstResponse && taskOffers.isNotEmpty()) {
@@ -2738,7 +2742,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val responseDetails = if (!isFirstResponse) {
             "Request ID: ${response.request_id}\nDuplicate response ignored to prevent showing the same result twice."
         } else buildList {
-            response.request_id?.takeIf { it.isNotBlank() }?.let { add("Request ID: $it") }
+            displayId?.takeIf { it.isNotBlank() }?.let { add("Job: $it") }
+                ?: response.request_id?.takeIf { it.isNotBlank() }?.let { add("Request ID: $it") }
+            outcome?.takeIf { it.isNotBlank() }?.let { add("Outcome: $it") }
             if (response.actions.isNotEmpty()) add("Actions: ${response.actions.joinToString()}")
             if (response.execution_status?.isNotBlank() == true) add("Execution status: ${response.execution_status}")
             if (failedTools.isNotEmpty()) add("Tool failures:\n$toolFailureSummary")
@@ -2903,6 +2909,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 rememberAgentRequestId(responseRequestId),
                                 requestIdForMarker = responseRequestId,
                                 requestGeneration = requestGeneration,
+                                displayId = response.display_id ?: status.display_id,
+                                outcome = response.outcome ?: status.outcome,
                             )
                             _uiState.update { it.copy(agentChatRetryKey = null, agentChatRetryBaseUrl = null) }
                             break
