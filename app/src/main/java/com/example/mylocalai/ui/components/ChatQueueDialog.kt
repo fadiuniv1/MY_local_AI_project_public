@@ -16,8 +16,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mylocalai.model.QueuedPromptInfo
@@ -30,6 +33,7 @@ fun ChatQueueDialog(
     onCancel: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.queue_title, items.size)) },
@@ -67,14 +71,26 @@ fun ChatQueueDialog(
                                 )
                             }
                         }
-                        TextButton(onClick = { onMoveUp(item.assistantId) }, enabled = index > 0) {
-                            Text("↑")
-                        }
+                        TextButton(
+                            onClick = { onMoveUp(item.assistantId) },
+                            enabled = index > 0,
+                            modifier = Modifier.semantics {
+                                contentDescription = context.getString(R.string.cd_move_up)
+                            },
+                        ) { Text("↑") }
                         TextButton(
                             onClick = { onMoveDown(item.assistantId) },
                             enabled = index < items.lastIndex,
+                            modifier = Modifier.semantics {
+                                contentDescription = context.getString(R.string.cd_move_down)
+                            },
                         ) { Text("↓") }
-                        TextButton(onClick = { onCancel(item.assistantId) }) { Text("✕") }
+                        TextButton(
+                            onClick = { onCancel(item.assistantId) },
+                            modifier = Modifier.semantics {
+                                contentDescription = context.getString(R.string.cd_cancel_prompt)
+                            },
+                        ) { Text("✕") }
                     }
                 }
                 Spacer(Modifier.height(4.dp))
