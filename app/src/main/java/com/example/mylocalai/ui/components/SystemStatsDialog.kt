@@ -1,4 +1,6 @@
 package com.example.mylocalai.ui.components
+import com.example.mylocalai.R
+import androidx.compose.ui.res.stringResource
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -62,12 +64,12 @@ fun SystemStatsDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Default.Speed,
-                        contentDescription = "System Stats",
+                        contentDescription = stringResource(R.string.stats_cd_system),
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Ubuntu PC Stats",
+                        text = stringResource(R.string.stats_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -76,7 +78,7 @@ fun SystemStatsDialog(
                     IconButton(onClick = onViewServerLogs, modifier = Modifier.size(32.dp)) {
                         Icon(
                             imageVector = Icons.Default.Terminal,
-                            contentDescription = "View Server Logs",
+                            contentDescription = stringResource(R.string.stats_cd_logs),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
@@ -87,7 +89,7 @@ fun SystemStatsDialog(
                         } else {
                             Icon(
                                 imageVector = Icons.Default.Refresh,
-                                contentDescription = "Refresh Stats",
+                                contentDescription = stringResource(R.string.stats_cd_refresh),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -104,7 +106,7 @@ fun SystemStatsDialog(
                 ) {
                     CircularProgressIndicator()
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Fetching PC metrics...")
+                    Text(stringResource(R.string.stats_fetching))
                 }
             } else if (stats != null || serverMetrics != null || serverMetricsLoading) {
                 Column(
@@ -201,7 +203,7 @@ fun SystemStatsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(stringResource(R.string.close))
             }
         }
     )
