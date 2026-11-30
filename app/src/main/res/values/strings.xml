@@ -171,4 +171,12 @@
     <string name="task_criteria_label">Acceptance criteria · one per line</string>
     <string name="task_verify_label">Verification commands · one per line</string>
     <string name="task_checks_notice">Choose checks appropriate for this project; completion depends on these commands passing.</string>
+    <string name="bt_cmd_title">Command runner</string>
+    <string name="bt_cmd_sub">Run a short command now or monitor longer work as a background job.</string>
+    <string name="bt_search_title">Search &amp; diagnostics</string>
+    <string name="bt_search_sub">Search the web or inspect the current Ubuntu system state.</string>
+    <string name="bt_system_title">System services</string>
+    <string name="bt_system_sub">Service operations use the Ubuntu service account\'s permissions.</string>
+    <string name="bt_latest_title">Latest response</string>
+    <string name="bt_latest_sub">Tap and hold to select or copy output.</string>
 </resources>

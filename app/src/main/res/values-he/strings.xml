@@ -171,4 +171,12 @@
     <string name="task_criteria_label">קריטריוני קבלה · אחד בשורה</string>
     <string name="task_verify_label">פקודות בדיקה · אחת בשורה</string>
     <string name="task_checks_notice">בחרו בדיקות מתאימות לפרויקט; ההשלמה תלויה בהצלחת הפקודות האלה.</string>
+    <string name="bt_cmd_title">מפעיל פקודות</string>
+    <string name="bt_cmd_sub">הריצו פקודה קצרה עכשיו או עקבו אחר עבודה ארוכה כמשימת רקע.</string>
+    <string name="bt_search_title">חיפוש ואבחון</string>
+    <string name="bt_search_sub">חפשו באינטרנט או בדקו את מצב מערכת Ubuntu הנוכחי.</string>
+    <string name="bt_system_title">שירותי מערכת</string>
+    <string name="bt_system_sub">פעולות שירות משתמשות בהרשאות חשבון השירות ב-Ubuntu.</string>
+    <string name="bt_latest_title">תגובה אחרונה</string>
+    <string name="bt_latest_sub">החזיקו כדי לבחור או להעתיק את הפלט.</string>
 </resources>
