@@ -113,18 +113,18 @@ fun BridgeToolsDialog(
                 }
 
                 ToolSection(stringResource(R.string.bt_search_title), stringResource(R.string.bt_search_sub)) {
-                    OutlinedTextField(query, { query = it }, label = { Text("Search or app name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(query, { query = it }, label = { Text(stringResource(R.string.bt_search_label)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        AssistChip(onClick = { dispatch { onSearch(query) } }, label = { Text("Web search") }, enabled = query.isNotBlank() && !busy)
-                        AssistChip(onClick = { dispatch(onProcesses) }, label = { Text("Top processes") }, enabled = !busy)
-                        AssistChip(onClick = { dispatch(onHealth) }, label = { Text("API health") }, enabled = !busy)
+                        AssistChip(onClick = { dispatch { onSearch(query) } }, label = { Text(stringResource(R.string.bt_web_search)) }, enabled = query.isNotBlank() && !busy)
+                        AssistChip(onClick = { dispatch(onProcesses) }, label = { Text(stringResource(R.string.bt_processes)) }, enabled = !busy)
+                        AssistChip(onClick = { dispatch(onHealth) }, label = { Text(stringResource(R.string.bt_api_health)) }, enabled = !busy)
                         AssistChip(onClick = { dispatch(onLogs) }, label = { Text("Server logs") }, enabled = !busy)
-                        AssistChip(onClick = { dispatch(onTags) }, label = { Text("Installed models") }, enabled = !busy)
+                        AssistChip(onClick = { dispatch(onTags) }, label = { Text(stringResource(R.string.bt_installed_models)) }, enabled = !busy)
                     }
                 }
 
                 ToolSection(stringResource(R.string.bt_system_title), stringResource(R.string.bt_system_sub)) {
-                    OutlinedTextField(service, { service = it }, label = { Text("Service unit") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(service, { service = it }, label = { Text(stringResource(R.string.bt_service_unit)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("status", "start", "stop", "restart").forEach { action ->
                             AssistChip(onClick = {
@@ -192,13 +192,13 @@ fun BridgeToolsDialog(
                         AssistChip(onClick = { dispatch { onDesktop(DesktopRequest("screenshot")) } }, label = { Text("Screenshot") }, enabled = !busy)
                         AssistChip(onClick = { dispatch(onDesktopDiagnostics) }, label = { Text("Diagnostics") }, enabled = !busy)
                         AssistChip(onClick = { dispatch { onDesktop(DesktopRequest("type", text = command)) } }, label = { Text("Type command") }, enabled = command.isNotBlank() && !busy)
-                        AssistChip(onClick = { dispatch { onDesktop(DesktopRequest("key", key = "ctrl+l")) } }, label = { Text("Send Ctrl+L") }, enabled = !busy)
+                        AssistChip(onClick = { dispatch { onDesktop(DesktopRequest("key", key = "ctrl+l")) } }, label = { Text(stringResource(R.string.bt_ctrl_l)) }, enabled = !busy)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(desktopX, { desktopX = it }, label = { Text("X") }, modifier = Modifier.weight(1f), singleLine = true)
                         OutlinedTextField(desktopY, { desktopY = it }, label = { Text("Y") }, modifier = Modifier.weight(1f), singleLine = true)
                     }
-                    AssistChip(onClick = { dispatch { onDesktop(DesktopRequest("click", x = desktopX.toIntOrNull(), y = desktopY.toIntOrNull())) } }, label = { Text("Click coordinates") }, enabled = !busy && desktopX.toIntOrNull() != null && desktopY.toIntOrNull() != null)
+                    AssistChip(onClick = { dispatch { onDesktop(DesktopRequest("click", x = desktopX.toIntOrNull(), y = desktopY.toIntOrNull())) } }, label = { Text(stringResource(R.string.bt_click_coords)) }, enabled = !busy && desktopX.toIntOrNull() != null && desktopY.toIntOrNull() != null)
                 }
 
                 if (busy) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

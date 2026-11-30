@@ -179,4 +179,16 @@
     <string name="bt_system_sub">Service operations use the Ubuntu service account\'s permissions.</string>
     <string name="bt_latest_title">Latest response</string>
     <string name="bt_latest_sub">Tap and hold to select or copy output.</string>
+    <string name="bt_search_label">Search or app name</string>
+    <string name="bt_web_search">Web search</string>
+    <string name="bt_processes">Top processes</string>
+    <string name="bt_api_health">API health</string>
+    <string name="bt_installed_models">Installed models</string>
+    <string name="bt_service_unit">Service unit</string>
+    <string name="bt_ctrl_l">Send Ctrl+L</string>
+    <string name="bt_click_coords">Click coordinates</string>
+    <string name="notif_reply_title">Your Ubuntu request is finished</string>
+    <string name="notif_reply_fallback">Your request has finished.</string>
+    <string name="notif_task_title">Software task %1$s</string>
+    <string name="notif_task_progress">Software task progress · %1$s</string>
 </resources>
