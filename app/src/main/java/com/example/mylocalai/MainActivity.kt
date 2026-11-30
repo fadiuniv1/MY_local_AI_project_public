@@ -179,17 +179,20 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     var pendingTaskDiffExport by remember { mutableStateOf<SoftwareTaskDiff?>(null) }
     var showUbuntuMenu by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        NotificationTarget.events.collect { event ->
-            if (event == 0) return@collect
-            val (notificationSessionId, softwareTaskId, openJobs) = NotificationTarget.consume()
-            if (!notificationSessionId.isNullOrBlank()) viewModel.switchSession(notificationSessionId)
-            if (!softwareTaskId.isNullOrBlank()) {
-                viewModel.openSoftwareTasks()
-                viewModel.selectSoftwareTask(softwareTaskId)
-            }
-            if (openJobs) viewModel.openJobs()
+    fun dispatchNotificationTarget() {
+        val (notificationSessionId, softwareTaskId, openJobs) = NotificationTarget.consume()
+        if (!notificationSessionId.isNullOrBlank()) viewModel.switchSession(notificationSessionId)
+        if (!softwareTaskId.isNullOrBlank()) {
+            viewModel.openSoftwareTasks()
+            viewModel.selectSoftwareTask(softwareTaskId)
         }
+        if (openJobs) viewModel.openJobs()
+    }
+
+    LaunchedEffect(Unit) {
+        // Cold start: onCreate set the target before the collector existed.
+        if (NotificationTarget.hasPending()) dispatchNotificationTarget()
+        NotificationTarget.events.collect { dispatchNotificationTarget() }
     }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(

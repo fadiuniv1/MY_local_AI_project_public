@@ -21,14 +21,20 @@ object NotificationTarget {
     @Volatile var sessionId: String? = null
     @Volatile var taskId: String? = null
     @Volatile var openJobs = false
-    private val _events = kotlinx.coroutines.flow.MutableStateFlow(0)
-    val events: kotlinx.coroutines.flow.StateFlow<Int> = _events
+    private val _events = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+    val events: kotlinx.coroutines.flow.SharedFlow<Unit> = _events
+    @Volatile private var pending = false
+
+    fun hasPending(): Boolean = pending
 
     fun setFrom(intent: android.content.Intent) {
         sessionId = intent.getStringExtra("notification_session_id")?.takeIf { it.isNotBlank() }
         taskId = intent.getStringExtra("software_task_id")?.takeIf { it.isNotBlank() }
         openJobs = intent.hasExtra("completed_job_id")
-        if (sessionId != null || taskId != null || openJobs) _events.value++
+        if (sessionId != null || taskId != null || openJobs) {
+            pending = true
+            _events.tryEmit(Unit)
+        }
     }
 
     fun consume(): Triple<String?, String?, Boolean> {
@@ -36,6 +42,7 @@ object NotificationTarget {
         sessionId = null
         taskId = null
         openJobs = false
+        pending = false
         return result
     }
 }
