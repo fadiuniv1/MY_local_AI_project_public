@@ -18,6 +18,7 @@ data class ChatRequest(
 
 data class SoftwareTaskOffer(
     val task_id: String = "",
+    val display_id: String? = null,
     val status: String = "queued",
     val phase: String = "",
     val reused: Boolean = false,
@@ -138,6 +139,7 @@ data class CommandResponse(
 
 data class JobDto(
     val job_id: String = "",
+    val display_id: String? = null,
     val status: String = "unknown",
     val command: String = "",
     val cwd: String = "",
@@ -171,6 +173,7 @@ data class SoftwareTaskResumeRequest(
 
 data class SoftwareTaskSummary(
     val taskId: String,
+    val displayId: String? = null,
     val objective: String = "",
     val status: String = "unknown",
     val phase: String = "",
