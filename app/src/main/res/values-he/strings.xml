@@ -191,4 +191,6 @@
     <string name="notif_reply_fallback">הבקשה שלך הסתיימה.</string>
     <string name="notif_task_title">משימת תוכנה %1$s</string>
     <string name="notif_task_progress">התקדמות משימת תוכנה · %1$s</string>
+    <string name="clear_queue_title">לנקות את כל העבודה בתור?</string>
+    <string name="clear_queue_message">זה מבטל הודעות בתור, משימות צ\'אט פעילות ומשימות מחשב בגשר. עבודה פעילה תיעצר.</string>
 </resources>

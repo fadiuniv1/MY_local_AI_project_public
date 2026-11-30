@@ -3337,6 +3337,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         syncQueueUi()
     }
 
+    fun clearQueue() {
+        stopStreaming()
+        viewModelScope.launch {
+            runCatching {
+                val tracked = preferencesRepository.getTrackedSoftwareTasks().map { it.taskId }
+                SoftwareTaskMonitor.cancelAll(getApplication(), tracked)
+            }
+            runCatching {
+                chatRepository.clearQueue(_uiState.value.agentBaseUrl)
+            }
+        }
+    }
+
     fun clearHistory() {
         createNewSession()
     }

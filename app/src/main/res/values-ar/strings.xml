@@ -191,4 +191,6 @@
     <string name="notif_reply_fallback">انتهى طلبك.</string>
     <string name="notif_task_title">مهمة برمجية %1$s</string>
     <string name="notif_task_progress">تقدّم مهمة برمجية · %1$s</string>
+    <string name="clear_queue_title">مسح كل العمل في قائمة الانتظار؟</string>
+    <string name="clear_queue_message">يلغي هذا الطلبات في الانتظار ومهام الدردشة النشطة ومهام جهاز العمل على الجسر. سيتم إيقاف العمل الجاري.</string>
 </resources>
