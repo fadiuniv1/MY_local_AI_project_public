@@ -165,4 +165,10 @@
     <string name="stats_cd_logs">عرض سجلات الخادم</string>
     <string name="stats_cd_refresh">تحديث الإحصاءات</string>
     <string name="stats_fetching">جارٍ جلب مقاييس الجهاز…</string>
+    <string name="task_subtitle">عمل مشروع مستمر وقابل للمراجعة</string>
+    <string name="task_workspace_label">المسار المطلق لمجلد العمل في Ubuntu</string>
+    <string name="task_workspace_hint">&lt;مجلد العمل></string>
+    <string name="task_criteria_label">معايير القبول · واحدة لكل سطر</string>
+    <string name="task_verify_label">أوامر التحقق · واحد لكل سطر</string>
+    <string name="task_checks_notice">اختر فحوصات مناسبة للمشروع؛ يعتمد الإكمال على نجاح هذه الأوامر.</string>
 </resources>

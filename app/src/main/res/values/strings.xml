@@ -165,4 +165,10 @@
     <string name="stats_cd_logs">View Server Logs</string>
     <string name="stats_cd_refresh">Refresh Stats</string>
     <string name="stats_fetching">Fetching PC metrics...</string>
+    <string name="task_subtitle">Persistent, reviewable project work</string>
+    <string name="task_workspace_label">Absolute Ubuntu workspace path</string>
+    <string name="task_workspace_hint">&lt;workspace></string>
+    <string name="task_criteria_label">Acceptance criteria · one per line</string>
+    <string name="task_verify_label">Verification commands · one per line</string>
+    <string name="task_checks_notice">Choose checks appropriate for this project; completion depends on these commands passing.</string>
 </resources>
