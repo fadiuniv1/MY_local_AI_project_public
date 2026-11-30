@@ -1232,6 +1232,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val summaries = validOffers.map { offer ->
             SoftwareTaskSummary(
                 taskId = offer.task_id,
+                displayId = offer.display_id,
                 status = offer.status,
                 phase = offer.phase,
                 statusUrl = offer.status_url,
