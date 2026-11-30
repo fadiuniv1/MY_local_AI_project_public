@@ -165,4 +165,10 @@
     <string name="stats_cd_logs">הצגת לוגים של השרת</string>
     <string name="stats_cd_refresh">רענון נתונים</string>
     <string name="stats_fetching">טוען נתוני מחשב…</string>
+    <string name="task_subtitle">עבודת פרויקט מתמדת שניתן לבדוק</string>
+    <string name="task_workspace_label">נתיב מוחלט לספריית עבודה ב-Ubuntu</string>
+    <string name="task_workspace_hint">&lt;ספריית עבודה></string>
+    <string name="task_criteria_label">קריטריוני קבלה · אחד בשורה</string>
+    <string name="task_verify_label">פקודות בדיקה · אחת בשורה</string>
+    <string name="task_checks_notice">בחרו בדיקות מתאימות לפרויקט; ההשלמה תלויה בהצלחת הפקודות האלה.</string>
 </resources>

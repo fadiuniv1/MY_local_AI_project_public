@@ -97,7 +97,7 @@ fun SoftwareTasksDialog(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.software_tasks), style = MaterialTheme.typography.headlineSmall)
-                    Text("Persistent, reviewable project work", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.task_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) }
             }
@@ -120,10 +120,10 @@ fun SoftwareTasksDialog(
                     Text(stringResource(R.string.create_task), style = MaterialTheme.typography.titleMedium)
                     Text("Agent Bridge task/job coordination must run with a single server worker. Completion is only reported after the configured verification commands pass; review the resulting diff.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                     OutlinedTextField(objective, { objective = it }, label = { Text(stringResource(R.string.objective)) }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4)
-                    OutlinedTextField(workspace, { workspace = it }, label = { Text("Absolute Ubuntu workspace path") }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("/home/snow/project") })
-                    OutlinedTextField(criteria, { criteria = it }, label = { Text("Acceptance criteria · one per line") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4)
-                    OutlinedTextField(verifyCommands, { verifyCommands = it }, label = { Text("Verification commands · one per line") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4)
-                    Text("Choose checks appropriate for this project; completion depends on these commands passing.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(workspace, { workspace = it }, label = { Text(stringResource(R.string.task_workspace_label)) }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text(stringResource(R.string.task_workspace_hint)) })
+                    OutlinedTextField(criteria, { criteria = it }, label = { Text(stringResource(R.string.task_criteria_label)) }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4)
+                    OutlinedTextField(verifyCommands, { verifyCommands = it }, label = { Text(stringResource(R.string.task_verify_label)) }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4)
+                    Text(stringResource(R.string.task_checks_notice), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         val suggestions = when {
                             workspace.contains("android", true) || workspace.contains("gradle", true) -> listOf("./gradlew :app:compileDebugKotlin", "./gradlew test")
