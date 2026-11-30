@@ -1,4 +1,6 @@
 package com.example.mylocalai.ui.components
+import com.example.mylocalai.R
+import androidx.compose.ui.res.stringResource
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,7 +34,7 @@ fun HealthDiagnosticsDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Agent Bridge health") },
+        title = { Text(stringResource(R.string.health_title)) },
         text = {
             Column(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 if (loading) CircularProgressIndicator()
@@ -59,10 +61,10 @@ fun HealthDiagnosticsDialog(
                 result?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), maxLines = 80, overflow = TextOverflow.Clip)
                 }
-                if (!loading && result == null && error == null) Text("No health response yet.")
+                if (!loading && result == null && error == null) Text(stringResource(R.string.health_no_response))
             }
         },
-        confirmButton = { TextButton(onClick = onRefresh, enabled = !loading) { Text("Refresh") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onRefresh, enabled = !loading) { Text(stringResource(R.string.refresh)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
     )
 }

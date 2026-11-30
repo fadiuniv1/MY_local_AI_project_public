@@ -151,4 +151,7 @@
     <string name="task_status_track">On track</string>
     <string name="remove_worktree">Remove worktree</string>
     <string name="remove_worktree_message">Remove the uncommitted task changes for %1$s?</string>
+    <string name="review_title">Review of this chat\'s files</string>
+    <string name="health_title">Agent Bridge health</string>
+    <string name="health_no_response">No health response yet.</string>
 </resources>

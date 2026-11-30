@@ -94,7 +94,7 @@ fun ReviewDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Review of this chat's files") },
+        title = { Text(stringResource(R.string.review_title)) },
         text = {
             Column(
                 modifier = Modifier
@@ -107,6 +107,6 @@ fun ReviewDialog(
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) } },
     )
 }

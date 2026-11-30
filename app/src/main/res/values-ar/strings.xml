@@ -151,4 +151,7 @@
     <string name="task_status_track">يسير كما هو مخطط</string>
     <string name="remove_worktree">إزالة شجرة العمل</string>
     <string name="remove_worktree_message">إزالة تغييرات المهمة غير المُثبَّتة لـ %1$s؟</string>
+    <string name="review_title">مراجعة ملفات هذه المحادثة</string>
+    <string name="health_title">صحة جسر الوكيل</string>
+    <string name="health_no_response">لا توجد استجابة صحية بعد.</string>
 </resources>

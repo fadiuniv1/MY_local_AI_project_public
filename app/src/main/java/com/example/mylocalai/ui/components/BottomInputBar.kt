@@ -210,7 +210,7 @@ fun BottomInputBar(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Stop,
-                            contentDescription = "Stop Generating",
+                            contentDescription = stringResource(R.string.cd_stop),
                             tint = Color.White
                         )
                     }
@@ -225,7 +225,7 @@ fun BottomInputBar(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Send,
-                            contentDescription = "Send Message",
+                            contentDescription = stringResource(R.string.cd_send),
                             tint = if (inputText.isNotBlank()) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
