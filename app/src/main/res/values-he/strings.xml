@@ -179,4 +179,16 @@
     <string name="bt_system_sub">פעולות שירות משתמשות בהרשאות חשבון השירות ב-Ubuntu.</string>
     <string name="bt_latest_title">תגובה אחרונה</string>
     <string name="bt_latest_sub">החזיקו כדי לבחור או להעתיק את הפלט.</string>
+    <string name="bt_search_label">חיפוש או שם אפליקציה</string>
+    <string name="bt_web_search">חיפוש באינטרנט</string>
+    <string name="bt_processes">תהליכים מובילים</string>
+    <string name="bt_api_health">בריאות API</string>
+    <string name="bt_installed_models">מודלים מותקנים</string>
+    <string name="bt_service_unit">יחידת שירות</string>
+    <string name="bt_ctrl_l">שליחת Ctrl+L</string>
+    <string name="bt_click_coords">לחיצה לפי קואורדינטות</string>
+    <string name="notif_reply_title">הבקשה שלך ב-Ubuntu הסתיימה</string>
+    <string name="notif_reply_fallback">הבקשה שלך הסתיימה.</string>
+    <string name="notif_task_title">משימת תוכנה %1$s</string>
+    <string name="notif_task_progress">התקדמות משימת תוכנה · %1$s</string>
 </resources>

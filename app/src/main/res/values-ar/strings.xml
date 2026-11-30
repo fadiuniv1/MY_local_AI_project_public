@@ -179,4 +179,16 @@
     <string name="bt_system_sub">تستخدم عمليات الخدمة صلاحيات حساب خدمة Ubuntu.</string>
     <string name="bt_latest_title">آخر استجابة</string>
     <string name="bt_latest_sub">اضغط مطولًا لتحديد الإخراج أو نسخه.</string>
+    <string name="bt_search_label">بحث أو اسم تطبيق</string>
+    <string name="bt_web_search">بحث في الويب</string>
+    <string name="bt_processes">أعلى العمليات</string>
+    <string name="bt_api_health">صحة API</string>
+    <string name="bt_installed_models">النماذج المثبّتة</string>
+    <string name="bt_service_unit">وحدة الخدمة</string>
+    <string name="bt_ctrl_l">إرسال Ctrl+L</string>
+    <string name="bt_click_coords">نقر بالإحداثيات</string>
+    <string name="notif_reply_title">انتهى طلبك على Ubuntu</string>
+    <string name="notif_reply_fallback">انتهى طلبك.</string>
+    <string name="notif_task_title">مهمة برمجية %1$s</string>
+    <string name="notif_task_progress">تقدّم مهمة برمجية · %1$s</string>
 </resources>

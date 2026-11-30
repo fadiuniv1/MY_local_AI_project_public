@@ -1,4 +1,5 @@
 package com.example.mylocalai.notification
+import com.example.mylocalai.R
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -107,8 +108,8 @@ object AgentNotifications {
             )
             val builder = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.stat_notify_chat)
-                .setContentTitle("Your Ubuntu request is finished")
-                .setContentText(answer.trim().replace('\n', ' ').take(150).ifBlank { "Your request has finished." })
+                .setContentTitle(context.getString(R.string.notif_reply_title))
+                .setContentText(answer.trim().replace('\n', ' ').take(150).ifBlank { context.getString(R.string.notif_reply_fallback) })
                 .setStyle(
                     NotificationCompat.BigTextStyle().bigText(
                         "Request: ${prompt.trim().take(180)}\n\n${answer.trim().take(1200)}"
@@ -174,7 +175,8 @@ object AgentNotifications {
             lastTaskNotice[taskId] = signature to now
             val notification = NotificationCompat.Builder(context, TASK_CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                .setContentTitle(if (terminal) "Software task ${status.lowercase()}" else "Software task progress · ${status.lowercase()}")
+                .setContentTitle(if (terminal) context.getString(R.string.notif_task_title, status.lowercase())
+                    else context.getString(R.string.notif_task_progress, status.lowercase()))
                 .setContentText(listOf(objective.take(80), phase.takeIf(String::isNotBlank), progress.removePrefix(" · ").takeIf(String::isNotBlank)).filterNotNull().joinToString(" · "))
                 .setStyle(NotificationCompat.BigTextStyle().bigText("$objective\nStatus: $status\nPhase: ${phase.ifBlank { "—" }}$progress\nTask ID: $taskId"))
                 .setContentIntent(pendingIntent)
