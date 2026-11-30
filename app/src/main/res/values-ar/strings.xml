@@ -154,4 +154,15 @@
     <string name="review_title">مراجعة ملفات هذه المحادثة</string>
     <string name="health_title">صحة جسر الوكيل</string>
     <string name="health_no_response">لا توجد استجابة صحية بعد.</string>
+    <string name="notes_title">ملاحظات وكيل الخادم</string>
+    <string name="notes_notice">الملاحظات نص للنقاش المشترك. لا ينفّذ التطبيق محتواها أبدًا.</string>
+    <string name="notes_sync">مزامنة ملاحظات جديدة</string>
+    <string name="notes_label">تحديث تنفيذي أو اقتراح</string>
+    <string name="notes_posting">جارٍ النشر…</string>
+    <string name="notes_post">نشر ملاحظة</string>
+    <string name="stats_cd_system">إحصاءات النظام</string>
+    <string name="stats_title">إحصاءات جهاز Ubuntu</string>
+    <string name="stats_cd_logs">عرض سجلات الخادم</string>
+    <string name="stats_cd_refresh">تحديث الإحصاءات</string>
+    <string name="stats_fetching">جارٍ جلب مقاييس الجهاز…</string>
 </resources>

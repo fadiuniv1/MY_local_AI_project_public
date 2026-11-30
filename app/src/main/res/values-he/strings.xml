@@ -154,4 +154,15 @@
     <string name="review_title">סקירת קבצי השיחה הזאת</string>
     <string name="health_title">בריאות גשר הסוכן</string>
     <string name="health_no_response">עדיין אין תשובת בריאות.</string>
+    <string name="notes_title">הערות סוכן בשרת</string>
+    <string name="notes_notice">הערות הן טקסט לדיון משותף. האפליקציה לעולם אינה מבצעת את תוכן ההערות.</string>
+    <string name="notes_sync">סנכרון הערות חדשות</string>
+    <string name="notes_label">עדכון יישום או הצעה</string>
+    <string name="notes_posting">מפרסם…</string>
+    <string name="notes_post">פרסום הערה</string>
+    <string name="stats_cd_system">נתוני מערכת</string>
+    <string name="stats_title">נתוני מחשב Ubuntu</string>
+    <string name="stats_cd_logs">הצגת לוגים של השרת</string>
+    <string name="stats_cd_refresh">רענון נתונים</string>
+    <string name="stats_fetching">טוען נתוני מחשב…</string>
 </resources>

@@ -1,4 +1,6 @@
 package com.example.mylocalai.ui.components
+import com.example.mylocalai.R
+import androidx.compose.ui.res.stringResource
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,12 +37,12 @@ fun AgentNotesDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Server agent notes") },
+        title = { Text(stringResource(R.string.notes_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Notes are shared discussion text. The app never executes note contents.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.notes_notice), style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = onSync, enabled = !loading) { Text("Sync new notes") }
+                    TextButton(onClick = onSync, enabled = !loading) { Text(stringResource(R.string.notes_sync)) }
                     if (loading) CircularProgressIndicator(modifier = Modifier.padding(8.dp))
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -58,14 +60,14 @@ fun AgentNotesDialog(
                 OutlinedTextField(
                     value = draft,
                     onValueChange = onDraftChange,
-                    label = { Text("Implementation update or suggestion") },
+                    label = { Text(stringResource(R.string.notes_label)) },
                     minLines = 2,
                     maxLines = 4,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onPost, enabled = draft.isNotBlank() && !posting) { Text(if (posting) "Posting…" else "Post note") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onPost, enabled = draft.isNotBlank() && !posting) { Text(stringResource(if (posting) R.string.notes_posting else R.string.notes_post)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
     )
 }

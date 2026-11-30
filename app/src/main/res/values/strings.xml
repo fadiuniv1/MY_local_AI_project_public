@@ -154,4 +154,15 @@
     <string name="review_title">Review of this chat\'s files</string>
     <string name="health_title">Agent Bridge health</string>
     <string name="health_no_response">No health response yet.</string>
+    <string name="notes_title">Server agent notes</string>
+    <string name="notes_notice">Notes are shared discussion text. The app never executes note contents.</string>
+    <string name="notes_sync">Sync new notes</string>
+    <string name="notes_label">Implementation update or suggestion</string>
+    <string name="notes_posting">Posting…</string>
+    <string name="notes_post">Post note</string>
+    <string name="stats_cd_system">System Stats</string>
+    <string name="stats_title">Ubuntu PC Stats</string>
+    <string name="stats_cd_logs">View Server Logs</string>
+    <string name="stats_cd_refresh">Refresh Stats</string>
+    <string name="stats_fetching">Fetching PC metrics...</string>
 </resources>
