@@ -182,20 +182,13 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     LaunchedEffect(Unit) {
         NotificationTarget.events.collect { event ->
             if (event == 0) return@collect
-            val (notificationSessionId, softwareTaskId) = NotificationTarget.consume()
+            val (notificationSessionId, softwareTaskId, openJobs) = NotificationTarget.consume()
             if (!notificationSessionId.isNullOrBlank()) viewModel.switchSession(notificationSessionId)
             if (!softwareTaskId.isNullOrBlank()) {
                 viewModel.openSoftwareTasks()
                 viewModel.selectSoftwareTask(softwareTaskId)
             }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        val activity = context as? MainActivity
-        if (activity?.intent?.getStringExtra("completed_job_id") != null) {
-            viewModel.openJobs()
-            activity.intent?.removeExtra("completed_job_id")
+            if (openJobs) viewModel.openJobs()
         }
     }
 
