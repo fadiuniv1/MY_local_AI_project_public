@@ -151,4 +151,7 @@
     <string name="task_status_track">במסלול תקין</string>
     <string name="remove_worktree">הסרת עץ עבודה</string>
     <string name="remove_worktree_message">להסיר את שינויי המשימה שלא בוצעו commits עבור %1$s?</string>
+    <string name="review_title">סקירת קבצי השיחה הזאת</string>
+    <string name="health_title">בריאות גשר הסוכן</string>
+    <string name="health_no_response">עדיין אין תשובת בריאות.</string>
 </resources>
