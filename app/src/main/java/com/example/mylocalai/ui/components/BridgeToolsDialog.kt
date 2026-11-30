@@ -95,14 +95,14 @@ fun BridgeToolsDialog(
                     Text(stringResource(R.string.workstation_title), style = MaterialTheme.typography.headlineSmall)
                     Text(stringResource(R.string.workstation_sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = onDismiss) { Text("Done") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) }
             }
             HorizontalDivider(modifier = Modifier.padding(top = 8.dp, bottom = 12.dp))
             Column(
                 modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                ToolSection("Command runner", "Run a short command now or monitor longer work as a background job.") {
+                ToolSection(stringResource(R.string.bt_cmd_title), stringResource(R.string.bt_cmd_sub)) {
                     OutlinedTextField(command, { command = it }, label = { Text(stringResource(R.string.bash_command)) }, modifier = Modifier.fillMaxWidth(), minLines = 1, maxLines = 3)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         AssistChip(onClick = { dispatch { onDirectCommand(command) } }, label = { Text(stringResource(R.string.run_now)) }, enabled = command.isNotBlank() && !busy)
@@ -112,7 +112,7 @@ fun BridgeToolsDialog(
                     }
                 }
 
-                ToolSection("Search & diagnostics", "Search the web or inspect the current Ubuntu system state.") {
+                ToolSection(stringResource(R.string.bt_search_title), stringResource(R.string.bt_search_sub)) {
                     OutlinedTextField(query, { query = it }, label = { Text("Search or app name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         AssistChip(onClick = { dispatch { onSearch(query) } }, label = { Text("Web search") }, enabled = query.isNotBlank() && !busy)
@@ -123,7 +123,7 @@ fun BridgeToolsDialog(
                     }
                 }
 
-                ToolSection("System services", "Service operations use the Ubuntu service account’s permissions.") {
+                ToolSection(stringResource(R.string.bt_system_title), stringResource(R.string.bt_system_sub)) {
                     OutlinedTextField(service, { service = it }, label = { Text("Service unit") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("status", "start", "stop", "restart").forEach { action ->
@@ -205,7 +205,7 @@ fun BridgeToolsDialog(
                     CircularProgressIndicator()
                     Text(stringResource(R.string.waiting_ubuntu), style = MaterialTheme.typography.bodyMedium)
                 }
-                result?.let { ToolSection("Latest response", "Tap and hold to select or copy output.") {
+                result?.let { ToolSection(stringResource(R.string.bt_latest_title), stringResource(R.string.bt_latest_sub)) {
                     SelectionContainer {
                         Text(it, modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState()), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                     }

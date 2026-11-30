@@ -171,4 +171,12 @@
     <string name="task_criteria_label">معايير القبول · واحدة لكل سطر</string>
     <string name="task_verify_label">أوامر التحقق · واحد لكل سطر</string>
     <string name="task_checks_notice">اختر فحوصات مناسبة للمشروع؛ يعتمد الإكمال على نجاح هذه الأوامر.</string>
+    <string name="bt_cmd_title">مشغّل الأوامر</string>
+    <string name="bt_cmd_sub">شغّل أمرًا قصيرًا الآن أو تابع عملًا طويلًا كمهمة خلفية.</string>
+    <string name="bt_search_title">البحث والتشخيص</string>
+    <string name="bt_search_sub">ابحث في الويب أو افحص حالة نظام Ubuntu الحالية.</string>
+    <string name="bt_system_title">خدمات النظام</string>
+    <string name="bt_system_sub">تستخدم عمليات الخدمة صلاحيات حساب خدمة Ubuntu.</string>
+    <string name="bt_latest_title">آخر استجابة</string>
+    <string name="bt_latest_sub">اضغط مطولًا لتحديد الإخراج أو نسخه.</string>
 </resources>
