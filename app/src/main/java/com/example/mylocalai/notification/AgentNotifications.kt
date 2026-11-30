@@ -28,9 +28,11 @@ object NotificationTarget {
     fun hasPending(): Boolean = pending
 
     fun setFrom(intent: android.content.Intent) {
-        sessionId = intent.getStringExtra("notification_session_id")?.takeIf { it.isNotBlank() }
-        taskId = intent.getStringExtra("software_task_id")?.takeIf { it.isNotBlank() }
-        openJobs = intent.hasExtra("completed_job_id")
+        // Each intent may carry only one kind of target. Do not clear a target
+        // still waiting to be delivered from another recent notification.
+        intent.getStringExtra("notification_session_id")?.takeIf { it.isNotBlank() }?.let { sessionId = it }
+        intent.getStringExtra("software_task_id")?.takeIf { it.isNotBlank() }?.let { taskId = it }
+        if (intent.hasExtra("completed_job_id")) openJobs = true
         if (sessionId != null || taskId != null || openJobs) {
             pending = true
             _events.tryEmit(Unit)
