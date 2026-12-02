@@ -13,11 +13,12 @@ object AgentAnswerSanitizer {
         var inRemoteExecutionSummary = false
         for (raw in text.lines()) {
             val line = raw.trim()
-            if (fenceOpen != null) {
+            val openFence = fenceOpen
+            if (openFence != null) {
                 if (line.startsWith("```")) {
                     val isJsonPayload = fenceBuffer.firstOrNull()?.trim()?.startsWith("{") == true
                     if (!isJsonPayload && !fenceIsToolOutput) {
-                        kept.add(fenceOpen!!)
+                        kept.add(openFence)
                         kept.addAll(fenceBuffer)
                         kept.add("```")
                     }

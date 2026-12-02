@@ -555,7 +555,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val result = if (state.connectionMode == ConnectionMode.AGENT) {
                 chatRepository.fetchSystemStats(state.agentBaseUrl).map { true }
             } else {
-                chatRepository.fetchModels(state.pureChatBaseUrl, refresh = true).map { it.isNotEmpty() }
+                chatRepository.probeBaseUrl(state.pureChatBaseUrl).map { true }
             }
             if (generation == connectionProbeGeneration) {
                 _uiState.update { it.copy(isCheckingConnection = false) }
@@ -594,7 +594,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     val result = if (state.connectionMode == ConnectionMode.AGENT) {
                         chatRepository.fetchSystemStats(state.agentBaseUrl).map { true }
                     } else {
-                        chatRepository.fetchModels(state.pureChatBaseUrl, refresh = true).map { it.isNotEmpty() }
+                        chatRepository.probeBaseUrl(state.pureChatBaseUrl).map { true }
                     }
                     recordBridgeResult(result.getOrDefault(false))
                     // Refresh health too, so the low-RAM banner clears when memory recovers.
@@ -1708,15 +1708,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun parseServerHealthMetrics(raw: String): ServerHealthMetrics? {
         val json = runCatching { JSONObject(raw) }.getOrNull() ?: return null
         val memory = json.optJSONObject("memory")
-        val availableMemoryBytes = memory?.optLong("available_bytes")?.takeIf { it > 0 }
-            ?: memory?.optLong("available")?.takeIf { it > 0 }
+        val availableMemoryBytes = memory?.optLong("available_bytes").takeIf { it != null && it > 0 }
+            ?: memory?.optLong("available").takeIf { it != null && it > 0 }
         val system = json.optJSONObject("system")
-        val diskFreeBytes = system?.optLong("disk_root_free_bytes")?.takeIf { it > 0 }
-            ?: system?.optLong("disk_home_free_bytes")?.takeIf { it > 0 }
-            ?: json.optLong("disk_free_bytes")?.takeIf { it > 0 }
-        val diskTotalBytes = system?.optLong("disk_root_total_bytes")?.takeIf { it > 0 }
-            ?: system?.optLong("disk_total_bytes")?.takeIf { it > 0 }
-            ?: json.optLong("disk_total_bytes")?.takeIf { it > 0 }
+        val diskFreeBytes = system?.optLong("disk_root_free_bytes").takeIf { it != null && it > 0 }
+            ?: system?.optLong("disk_home_free_bytes").takeIf { it != null && it > 0 }
+            ?: json.optLong("disk_free_bytes").takeIf { it > 0 }
+        val diskTotalBytes = system?.optLong("disk_root_total_bytes").takeIf { it != null && it > 0 }
+            ?: system?.optLong("disk_total_bytes").takeIf { it != null && it > 0 }
+            ?: json.optLong("disk_total_bytes").takeIf { it > 0 }
         val diskFreePercent = when {
             diskFreeBytes != null && diskTotalBytes != null && diskTotalBytes > 0 ->
                 ((diskFreeBytes.toFloat() / diskTotalBytes) * 100f).roundToInt().toFloat()
@@ -3313,7 +3313,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             state.copy(messages = state.messages.map { msg ->
                 if (msg.id == assistantMsgId && msg.actionSummary.lines().none { it.trim() == text }) {
                     val updatedLatest = if (event.event_type == "model_step") {
-                        if (msg.latestEvent.isNullOrBlank() || msg.latestEvent?.startsWith("Working") == true) {
+                        val latestEvent = msg.latestEvent
+                        if (latestEvent.isNullOrBlank() || latestEvent.startsWith("Working")) {
                             message.take(160)
                         } else {
                             msg.latestEvent

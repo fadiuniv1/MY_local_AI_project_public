@@ -166,6 +166,16 @@
     <string name="stats_cd_logs">View Server Logs</string>
     <string name="stats_cd_refresh">Refresh Stats</string>
     <string name="stats_fetching">Fetching PC metrics...</string>
+    <string name="stats_available_ram">Available RAM</string>
+    <string name="stats_disk_free">Disk free</string>
+    <string name="stats_chat_jobs_pending">Chat jobs pending</string>
+    <string name="stats_software_tasks">Software tasks</string>
+    <string name="stats_job_elapsed">Job elapsed</string>
+    <string name="stats_system_uptime">System uptime</string>
+    <string name="stats_cpu_usage">CPU usage: %1$s</string>
+    <string name="stats_ram_memory">RAM Memory</string>
+    <string name="stats_disk_space">Disk Space</string>
+    <string name="stats_fetch_failed">Failed to fetch system stats from Ubuntu host.</string>
     <string name="task_subtitle">Persistent, reviewable project work</string>
     <string name="task_workspace_label">Absolute Ubuntu workspace path</string>
     <string name="task_workspace_hint">&lt;workspace></string>

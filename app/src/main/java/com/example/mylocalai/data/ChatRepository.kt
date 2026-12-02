@@ -63,6 +63,7 @@ import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
 import java.io.InputStreamReader
 import java.net.URLEncoder
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 class ChatRepository(context: Context) {
@@ -170,7 +171,7 @@ class ChatRepository(context: Context) {
             val cleanUrl = baseUrl.trim().removeSuffix("/")
             val request = Request.Builder()
                 .url("$cleanUrl/api/queue/clear?confirm=true")
-                .post(RequestBody.create("application/json".toMediaType(), "{}"))
+                .post("{}".toRequestBody("application/json".toMediaType()))
                 .build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) error("Queue clear failed: ${response.code}")
@@ -453,6 +454,22 @@ class ChatRepository(context: Context) {
         }
     }
 
+    suspend fun probeBaseUrl(baseUrl: String): Result<Unit> = withContext(Dispatchers.IO) {
+        val cleanUrl = baseUrl.trim().removeSuffix("/")
+        val request = Request.Builder()
+            .url("$cleanUrl/api/tags")
+            .get()
+            .build()
+        try {
+            client.newCall(request).execute().use { response ->
+                if (response.isSuccessful) Result.success(Unit)
+                else Result.failure(Exception("HTTP Error: ${response.code}"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun uploadFile(
         baseUrl: String,
         fileName: String,
@@ -519,7 +536,7 @@ class ChatRepository(context: Context) {
                 val availableBytes = memory?.optLong("available_bytes", 0L)?.takeIf { it > 0 }
                 val usedBytes = if (totalBytes != null && availableBytes != null) (totalBytes - availableBytes).coerceAtLeast(0L) else null
                 val ramPercent = if (totalBytes != null && usedBytes != null && totalBytes > 0) {
-                    String.format("%.1f%%", usedBytes.toDouble() / totalBytes.toDouble() * 100.0)
+                    String.format(Locale.US, "%.1f%%", usedBytes.toDouble() / totalBytes.toDouble() * 100.0)
                 } else "N/A"
                 val diskTotal = system?.optLong("disk_root_total_bytes", 0L)?.takeIf { it > 0 }
                     ?: json.optLong("disk_total_bytes", 0L).takeIf { it > 0 }
@@ -527,13 +544,13 @@ class ChatRepository(context: Context) {
                     ?: json.optLong("disk_free_bytes", 0L).takeIf { it > 0 }
                 val diskUsed = if (diskTotal != null && diskFree != null) (diskTotal - diskFree).coerceAtLeast(0L) else null
                 val diskPercent = if (diskTotal != null && diskUsed != null && diskTotal > 0) {
-                    String.format("%.1f%%", diskUsed.toDouble() / diskTotal.toDouble() * 100.0)
+                    String.format(Locale.US, "%.1f%%", diskUsed.toDouble() / diskTotal.toDouble() * 100.0)
                 } else "N/A"
                 val uptimeSeconds = json.optDouble("uptime_seconds", -1.0).takeIf { it >= 0 }
                 val loadAvg = system?.optJSONArray("load_average")?.optDouble(0, Double.NaN)
                     ?.takeIf { !it.isNaN() }
                 val cpuCount = system?.optInt("cpu_count", 0)?.takeIf { it > 0 } ?: 1
-                val cpuUsage = if (loadAvg != null) String.format("%.0f%% (1m load)", (loadAvg / cpuCount) * 100.0) else "N/A"
+                val cpuUsage = if (loadAvg != null) String.format(Locale.US, "%.0f%% (1m load)", (loadAvg / cpuCount) * 100.0) else "N/A"
                 val stats = SystemStats(
                     cpuUsage = cpuUsage,
                     uptime = uptimeSeconds?.let { formatUptimeSeconds(it.toLong()) } ?: "N/A",
@@ -552,9 +569,9 @@ class ChatRepository(context: Context) {
     }
 
     private fun formatBytesHuman(bytes: Long): String = when {
-        bytes >= 1024L * 1024 * 1024 -> String.format("%.1f GB", bytes / (1024.0 * 1024 * 1024))
-        bytes >= 1024L * 1024 -> String.format("%.0f MB", bytes / (1024.0 * 1024))
-        bytes >= 1024L -> String.format("%.0f KB", bytes / 1024.0)
+        bytes >= 1024L * 1024 * 1024 -> String.format(Locale.US, "%.1f GB", bytes / (1024.0 * 1024 * 1024))
+        bytes >= 1024L * 1024 -> String.format(Locale.US, "%.0f MB", bytes / (1024.0 * 1024))
+        bytes >= 1024L -> String.format(Locale.US, "%.0f KB", bytes / 1024.0)
         else -> "$bytes B"
     }
 
