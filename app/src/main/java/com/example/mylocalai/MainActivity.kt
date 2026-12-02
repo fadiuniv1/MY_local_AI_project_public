@@ -422,9 +422,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 onModeToggle = { viewModel.setConnectionMode(it) },
                 onModelSelected = { viewModel.selectModel(it) },
                 onQueueClick = { viewModel.openQueueDialog() },
-                modifier = Modifier
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .imePadding(),
+                modifier = Modifier,
             )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
