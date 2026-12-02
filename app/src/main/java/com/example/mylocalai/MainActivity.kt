@@ -173,6 +173,8 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var showAboutDialog by remember { mutableStateOf<Boolean>(false) }
+
+    var showCommandPalette by remember { mutableStateOf<Boolean>(false) }
     val haptics = LocalHapticFeedback.current
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     var pendingCommand by remember { mutableStateOf<String?>(null) }
@@ -400,6 +402,8 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 onLogsClick = { viewModel.openServerLogs() },
                 onSettingsClick = { viewModel.openSettings() },
                 onAboutClick = { showAboutDialog = true },
+
+                onCommandPaletteClick = { showCommandPalette = true },
                 onRetryConnection = { viewModel.refreshServerCapabilities() },
                 onRefreshModels = { viewModel.refreshServerCapabilities() },
                 onExportChat = {
@@ -677,6 +681,34 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     }
 
     // Settings Dialog
+    if (showCommandPalette) {
+
+        com.example.mylocalai.ui.components.CommandPalette(
+
+            onDismiss = { showCommandPalette = false },
+
+            onNewChat = { viewModel.createNewSession() },
+
+            onClearQueue = { viewModel.clearQueue() },
+
+            onRefreshModels = { viewModel.refreshServerCapabilities() },
+
+            onExportChat = { },
+
+            onOpenJobs = { viewModel.openJobs() },
+
+            onOpenTasks = { viewModel.openSoftwareTasks() },
+
+            onOpenSettings = { viewModel.openSettings() },
+
+            onOpenAbout = { showAboutDialog = true },
+
+        )
+
+    }
+
+
+
     if (showAboutDialog) {
         com.example.mylocalai.ui.components.AboutDialog(
             onDismiss = { showAboutDialog = false },
