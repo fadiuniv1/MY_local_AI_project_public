@@ -20,7 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Settings
@@ -45,9 +45,8 @@ import com.example.mylocalai.ui.theme.AppMono
 import com.example.mylocalai.ui.theme.AppTokens
 
 /**
- * Empty workspace landing surface. It keeps the same dense, terminal-adjacent
- * rhythm as the rest of the app while making the first useful action obvious:
- * ask the agent, open a workspace tool, or jump straight into the palette.
+ * OpenCode-inspired empty workspace: calm hero, prompt affordance, quick
+ * actions and suggested prompts. Flat - no nested cards.
  */
 @Composable
 fun WorkspaceEmptyState(
@@ -66,223 +65,127 @@ fun WorkspaceEmptyState(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Spacer(Modifier.height(24.dp))
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 560.dp),
+            modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp),
         ) {
-            Surface(
-                color = AppTokens.SurfaceBase,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, AppTokens.BorderSubtle),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = stringResource(R.string.empty_workspace_ready).uppercase(),
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
-                            color = AppTokens.TextFaint,
-                        )
-                        Spacer(Modifier.weight(1f))
-                        EmptyStatusPill(isConnected)
-                    }
-
-                    Spacer(Modifier.height(18.dp))
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(11.dp))
-                                .background(AppTokens.Accent.copy(alpha = 0.14f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("◆", color = AppTokens.Accent, fontSize = 16.sp)
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = stringResource(R.string.app_name),
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = AppTokens.TextBase,
-                            )
-                            Text(
-                                text = if (isConnected) {
-                                    if (connectionMode == ConnectionMode.AGENT) {
-                                        stringResource(R.string.status_agent_active)
-                                    } else {
-                                        stringResource(R.string.status_chat_active)
-                                    }
-                                } else {
-                                    stringResource(R.string.status_offline_detail)
-                                },
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
-                                color = if (isConnected) AppTokens.Success else AppTokens.Danger,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-
-                    Text(
-                        text = stringResource(R.string.empty_workspace_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = AppTokens.TextMuted,
-                    )
-
-                    Spacer(Modifier.height(14.dp))
-
-                    Surface(
-                        onClick = onOpenPaletteClick,
-                        color = AppTokens.BgDeep,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, AppTokens.BorderSubtle),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "❯",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AppMono),
-                                color = AppTokens.Accent,
-                            )
-                            Spacer(Modifier.width(9.dp))
-                            Text(
-                                text = stringResource(R.string.empty_prompt_placeholder),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = AppTokens.TextFaint,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Surface(
-                                color = AppTokens.SurfaceRaised,
-                                shape = RoundedCornerShape(5.dp),
-                            ) {
-                                Text(
-                                    text = "⌘K",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
-                                    color = AppTokens.TextMuted,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-
-                    Text(
-                        text = stringResource(R.string.quick_actions).uppercase(),
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
-                        color = AppTokens.TextFaint,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        EmptyActionTile(
-                            icon = Icons.Default.FolderOpen,
-                            title = stringResource(R.string.empty_browse),
-                            onClick = onOpenFilesClick,
-                            modifier = Modifier.weight(1f),
-                        )
-                        EmptyActionTile(
-                            icon = Icons.Default.BarChart,
-                            title = stringResource(R.string.empty_health),
-                            onClick = onOpenStatsClick,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        EmptyActionTile(
-                            icon = Icons.Default.Terminal,
-                            title = stringResource(R.string.empty_command_palette),
-                            onClick = onOpenPaletteClick,
-                            modifier = Modifier.weight(1f),
-                        )
-                        EmptyActionTile(
-                            icon = Icons.Default.Settings,
-                            title = stringResource(R.string.nav_settings),
-                            onClick = onOpenSettingsClick,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(14.dp))
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 2.dp),
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(if (isConnected) AppTokens.Success else AppTokens.Danger),
+                )
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    text = stringResource(R.string.empty_try_prompt).uppercase(),
+                    text = stringResource(R.string.empty_workspace_ready).uppercase(),
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
                     color = AppTokens.TextFaint,
                 )
-                Spacer(Modifier.height(6.dp))
-                PromptRow(
-                    label = stringResource(R.string.empty_browse),
-                    prompt = "What can you tell me about this Ubuntu PC?",
-                    onClick = onSuggestionClick,
-                )
-                PromptRow(
-                    label = stringResource(R.string.empty_build_site),
-                    prompt = "Create a small website with HTML and CSS in a folder on the Desktop",
-                    onClick = onSuggestionClick,
-                )
-                PromptRow(
-                    label = stringResource(R.string.empty_logs),
-                    prompt = "Show the last 30 lines of the agent-bridge journal",
-                    onClick = onSuggestionClick,
-                )
-                PromptRow(
-                    label = stringResource(R.string.empty_explain_file),
-                    prompt = "Explain a file in ~/agent-bridge",
-                    onClick = onSuggestionClick,
-                )
-                if (canContinueTask) {
-                    PromptRow(
-                        label = stringResource(R.string.empty_continue),
-                        prompt = "",
-                        onClick = { onContinueTask() },
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.displaySmall.copy(fontSize = 34.sp),
+                fontWeight = FontWeight.SemiBold,
+                color = AppTokens.TextBase,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = if (isConnected) {
+                    if (connectionMode == ConnectionMode.AGENT) {
+                        stringResource(R.string.status_agent_active)
+                    } else {
+                        stringResource(R.string.status_chat_active)
+                    }
+                } else {
+                    stringResource(R.string.status_offline_detail)
+                },
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMono),
+                color = if (isConnected) AppTokens.TextMuted else AppTokens.Danger,
+            )
+
+            Spacer(Modifier.height(20.dp))
+
+            Surface(
+                onClick = onOpenPaletteClick,
+                color = AppTokens.SurfaceBase,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, AppTokens.BorderStrong.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "❯",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AppMono),
+                        color = AppTokens.Accent,
                     )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = stringResource(R.string.empty_workspace_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AppTokens.TextFaint,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Surface(
+                        color = AppTokens.SurfaceRaised,
+                        shape = RoundedCornerShape(5.dp),
+                        border = BorderStroke(1.dp, AppTokens.BorderSubtle),
+                    ) {
+                        Text(
+                            text = "⌘K",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                            color = AppTokens.TextMuted,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                        )
+                    }
                 }
             }
-        }
-    }
-}
 
-@Composable
-private fun EmptyStatusPill(isConnected: Boolean) {
-    val color = if (isConnected) AppTokens.Success else AppTokens.Danger
-    Surface(color = color.copy(alpha = 0.12f), shape = RoundedCornerShape(5.dp)) {
-        Row(
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(5.dp)
-                    .clip(CircleShape)
-                    .background(color),
-            )
-            Spacer(Modifier.width(5.dp))
+            Spacer(Modifier.height(28.dp))
+
             Text(
-                text = stringResource(if (isConnected) R.string.status_online else R.string.status_offline),
+                text = stringResource(R.string.quick_actions).uppercase(),
                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
-                color = color,
+                color = AppTokens.TextFaint,
             )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EmptyActionTile(Icons.Default.FolderOpen, stringResource(R.string.empty_browse), onOpenFilesClick, Modifier.weight(1f))
+                EmptyActionTile(Icons.Default.BarChart, stringResource(R.string.empty_health), onOpenStatsClick, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EmptyActionTile(Icons.Default.Terminal, stringResource(R.string.empty_command_palette), onOpenPaletteClick, Modifier.weight(1f))
+                EmptyActionTile(Icons.Default.Settings, stringResource(R.string.nav_settings), onOpenSettingsClick, Modifier.weight(1f))
+            }
+
+            Spacer(Modifier.height(28.dp))
+
+            Text(
+                text = stringResource(R.string.empty_try_prompt).uppercase(),
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                color = AppTokens.TextFaint,
+            )
+            Spacer(Modifier.height(8.dp))
+            PromptRow(stringResource(R.string.empty_browse), "What can you tell me about this Ubuntu PC?", onSuggestionClick)
+            PromptRow(stringResource(R.string.empty_build_site), "Create a small website with HTML and CSS in a folder on the Desktop", onSuggestionClick)
+            PromptRow(stringResource(R.string.empty_logs), "Show the last 30 lines of the agent-bridge journal", onSuggestionClick)
+            PromptRow(stringResource(R.string.empty_explain_file), "Explain a file in ~/agent-bridge", onSuggestionClick)
+            if (canContinueTask) {
+                PromptRow(stringResource(R.string.empty_continue), "", onClick = { onContinueTask() })
+            }
         }
     }
 }
@@ -296,26 +199,21 @@ private fun EmptyActionTile(
 ) {
     Surface(
         onClick = onClick,
-        color = AppTokens.SurfaceRaised,
+        color = AppTokens.SurfaceBase,
         shape = RoundedCornerShape(10.dp),
         border = BorderStroke(1.dp, AppTokens.BorderSubtle),
         modifier = modifier,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = AppTokens.Accent,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(Modifier.width(8.dp))
+            Icon(icon, contentDescription = null, tint = AppTokens.TextMuted, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(10.dp))
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelMedium,
-                color = AppTokens.TextMuted,
+                style = MaterialTheme.typography.bodySmall,
+                color = AppTokens.TextBase,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -333,17 +231,11 @@ private fun PromptRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(9.dp))
+            .clip(RoundedCornerShape(8.dp))
             .clickable { onClick(prompt) }
-            .padding(horizontal = 10.dp, vertical = 9.dp),
+            .padding(horizontal = 4.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = "›",
-            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AppMono),
-            color = AppTokens.TextFaint,
-        )
-        Spacer(Modifier.width(9.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
@@ -353,7 +245,7 @@ private fun PromptRow(
             overflow = TextOverflow.Ellipsis,
         )
         Icon(
-            imageVector = Icons.Default.ArrowForward,
+            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
             contentDescription = null,
             tint = AppTokens.TextFaint,
             modifier = Modifier.size(14.dp),
