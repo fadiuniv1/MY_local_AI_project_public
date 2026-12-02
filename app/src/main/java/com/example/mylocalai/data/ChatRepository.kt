@@ -500,7 +500,7 @@ class ChatRepository(context: Context) {
     suspend fun fetchSystemStats(baseUrl: String): Result<SystemStats> = withContext(Dispatchers.IO) {
         val cleanUrl = baseUrl.trim().removeSuffix("/")
         val request = Request.Builder()
-            .url("$cleanUrl/api/stats")
+            .url("$cleanUrl/api/health")
             .get()
             .build()
 
@@ -513,20 +513,59 @@ class ChatRepository(context: Context) {
                     ?: return@withContext Result.failure(Exception("Empty stats response"))
 
                 val json = JSONObject(bodyString)
+                val memory = json.optJSONObject("memory")
+                val system = json.optJSONObject("system")
+                val totalBytes = memory?.optLong("total_bytes", 0L)?.takeIf { it > 0 }
+                val availableBytes = memory?.optLong("available_bytes", 0L)?.takeIf { it > 0 }
+                val usedBytes = if (totalBytes != null && availableBytes != null) (totalBytes - availableBytes).coerceAtLeast(0L) else null
+                val ramPercent = if (totalBytes != null && usedBytes != null && totalBytes > 0) {
+                    String.format("%.1f%%", usedBytes.toDouble() / totalBytes.toDouble() * 100.0)
+                } else "N/A"
+                val diskTotal = system?.optLong("disk_root_total_bytes", 0L)?.takeIf { it > 0 }
+                    ?: json.optLong("disk_total_bytes", 0L).takeIf { it > 0 }
+                val diskFree = system?.optLong("disk_root_free_bytes", 0L)?.takeIf { it > 0 }
+                    ?: json.optLong("disk_free_bytes", 0L).takeIf { it > 0 }
+                val diskUsed = if (diskTotal != null && diskFree != null) (diskTotal - diskFree).coerceAtLeast(0L) else null
+                val diskPercent = if (diskTotal != null && diskUsed != null && diskTotal > 0) {
+                    String.format("%.1f%%", diskUsed.toDouble() / diskTotal.toDouble() * 100.0)
+                } else "N/A"
+                val uptimeSeconds = json.optDouble("uptime_seconds", -1.0).takeIf { it >= 0 }
+                val loadAvg = system?.optJSONArray("load_average")?.optDouble(0, Double.NaN)
+                    ?.takeIf { !it.isNaN() }
+                val cpuCount = system?.optInt("cpu_count", 0)?.takeIf { it > 0 } ?: 1
+                val cpuUsage = if (loadAvg != null) String.format("%.0f%% (1m load)", (loadAvg / cpuCount) * 100.0) else "N/A"
                 val stats = SystemStats(
-                    cpuUsage = json.optString("cpu_usage", json.optString("cpu", "N/A")),
-                    uptime = json.optString("uptime", "N/A"),
-                    ramUsed = json.optString("ram_used", json.optString("ram", json.optString("memory", "N/A"))),
-                    ramTotal = json.optString("ram_total", "N/A"),
-                    ramPercent = json.optString("ram_percent", "N/A"),
-                    diskUsed = json.optString("disk_used", json.optString("disk", "N/A")),
-                    diskTotal = json.optString("disk_total", "N/A"),
-                    diskPercent = json.optString("disk_percent", "N/A")
+                    cpuUsage = cpuUsage,
+                    uptime = uptimeSeconds?.let { formatUptimeSeconds(it.toLong()) } ?: "N/A",
+                    ramUsed = usedBytes?.let(::formatBytesHuman) ?: "N/A",
+                    ramTotal = totalBytes?.let(::formatBytesHuman) ?: "N/A",
+                    ramPercent = ramPercent,
+                    diskUsed = diskUsed?.let(::formatBytesHuman) ?: "N/A",
+                    diskTotal = diskTotal?.let(::formatBytesHuman) ?: "N/A",
+                    diskPercent = diskPercent
                 )
                 Result.success(stats)
             }
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    private fun formatBytesHuman(bytes: Long): String = when {
+        bytes >= 1024L * 1024 * 1024 -> String.format("%.1f GB", bytes / (1024.0 * 1024 * 1024))
+        bytes >= 1024L * 1024 -> String.format("%.0f MB", bytes / (1024.0 * 1024))
+        bytes >= 1024L -> String.format("%.0f KB", bytes / 1024.0)
+        else -> "$bytes B"
+    }
+
+    private fun formatUptimeSeconds(seconds: Long): String {
+        val d = seconds / 86400
+        val h = (seconds % 86400) / 3600
+        val m = (seconds % 3600) / 60
+        return when {
+            d > 0 -> "${d}d ${h}h ${m}m"
+            h > 0 -> "${h}h ${m}m"
+            else -> "${m}m"
         }
     }
 
