@@ -166,6 +166,16 @@
     <string name="stats_cd_logs">عرض سجلات الخادم</string>
     <string name="stats_cd_refresh">تحديث الإحصاءات</string>
     <string name="stats_fetching">جارٍ جلب مقاييس الجهاز…</string>
+    <string name="stats_available_ram">ذاكرة RAM المتاحة</string>
+    <string name="stats_disk_free">مساحة القرص الحرة</string>
+    <string name="stats_chat_jobs_pending">مهام الدردشة المعلقة</string>
+    <string name="stats_software_tasks">مهام البرمجيات</string>
+    <string name="stats_job_elapsed">الوقت المنقضي للمهمة</string>
+    <string name="stats_system_uptime">مدة تشغيل النظام</string>
+    <string name="stats_cpu_usage">استخدام CPU: %1$s</string>
+    <string name="stats_ram_memory">ذاكرة RAM</string>
+    <string name="stats_disk_space">مساحة القرص</string>
+    <string name="stats_fetch_failed">فشل في جلب إحصائيات النظام من مضيف Ubuntu.</string>
     <string name="task_subtitle">عمل مشروع مستمر وقابل للمراجعة</string>
     <string name="task_workspace_label">المسار المطلق لمجلد العمل في Ubuntu</string>
     <string name="task_workspace_hint">&lt;مجلد العمل></string>

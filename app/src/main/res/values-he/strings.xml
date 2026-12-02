@@ -166,6 +166,16 @@
     <string name="stats_cd_logs">הצגת לוגים של השרת</string>
     <string name="stats_cd_refresh">רענון נתונים</string>
     <string name="stats_fetching">טוען נתוני מחשב…</string>
+    <string name="stats_available_ram">זיכרון RAM זמין</string>
+    <string name="stats_disk_free">שטח דיסק פנוי</string>
+    <string name="stats_chat_jobs_pending">משימות צ׳אט ממתינות</string>
+    <string name="stats_software_tasks">משימות תוכנה</string>
+    <string name="stats_job_elapsed">זמן משימה</string>
+    <string name="stats_system_uptime">זמן פעילות מערכת</string>
+    <string name="stats_cpu_usage">שימוש CPU: %1$s</string>
+    <string name="stats_ram_memory">זיכרון RAM</string>
+    <string name="stats_disk_space">שטח דיסק</string>
+    <string name="stats_fetch_failed">נכשל בטעינת סטטיסטיקות המערכת מהמארח Ubuntu.</string>
     <string name="task_subtitle">עבודת פרויקט מתמדת שניתן לבדוק</string>
     <string name="task_workspace_label">נתיב מוחלט לספריית עבודה ב-Ubuntu</string>
     <string name="task_workspace_hint">&lt;ספריית עבודה></string>

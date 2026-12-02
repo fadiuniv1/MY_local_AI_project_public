@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SdStorage
@@ -118,14 +118,14 @@ fun SystemStatsDialog(
                         metrics.availableMemoryBytes?.let {
                             StatItemCard(
                                 icon = Icons.Default.Memory,
-                                title = "Available RAM",
+                                title = stringResource(R.string.stats_available_ram),
                                 value = formatBytes(it)
                             )
                         }
                         metrics.diskFreeBytes?.let {
                             StatItemCard(
                                 icon = Icons.Default.SdStorage,
-                                title = "Disk free",
+                                title = stringResource(R.string.stats_disk_free),
                                 value = if (metrics.diskFreePercent != null) "${formatBytes(it)} (${metrics.diskFreePercent}%)" else formatBytes(it),
                                 percent = metrics.diskFreePercent?.let { percent -> percent / 100f }
                             )
@@ -133,7 +133,7 @@ fun SystemStatsDialog(
                         metrics.chatJobsPending?.let {
                             StatItemCard(
                                 icon = Icons.Default.History,
-                                title = "Chat jobs pending",
+                                title = stringResource(R.string.stats_chat_jobs_pending),
                                 value = "$it"
                             )
                         }
@@ -143,15 +143,15 @@ fun SystemStatsDialog(
                                 .sorted()
                                 .joinToString(", ")
                             StatItemCard(
-                                icon = Icons.Default.List,
-                                title = "Software tasks",
+                                icon = Icons.AutoMirrored.Filled.List,
+                                title = stringResource(R.string.stats_software_tasks),
                                 value = summary
                             )
                         }
                         activeChatJobElapsedSeconds?.let { elapsed ->
                             StatItemCard(
                                 icon = Icons.Default.Timer,
-                                title = "Job elapsed",
+                                title = stringResource(R.string.stats_job_elapsed),
                                 value = formatDuration(elapsed)
                             )
                         }
@@ -160,43 +160,40 @@ fun SystemStatsDialog(
                         CircularProgressIndicator(modifier = Modifier.padding(vertical = 8.dp))
                     }
                     serverMetricsError?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        Text(friendlyStatsError(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
-                    // System stats (stats endpoint).
+                    // System stats (from /api/health).
                     if (stats != null) {
-                        // The bridge guarantees uptime, memory and disk; CPU is optional.
                         StatItemCard(
                             icon = Icons.Default.Speed,
-                            title = "System uptime",
+                            title = stringResource(R.string.stats_system_uptime),
                             value = stats.uptime,
-                            subtitle = stats.cpuUsage.takeIf { it != "N/A" }?.let { "CPU usage: $it" }
+                            subtitle = stats.cpuUsage.takeIf { it != "N/A" }?.let { stringResource(R.string.stats_cpu_usage, it) }
                         )
 
-                        // RAM Usage
                         StatItemCard(
                             icon = Icons.Default.Memory,
-                            title = "RAM Memory",
+                            title = stringResource(R.string.stats_ram_memory),
                             value = formatMetric(stats.ramUsed, stats.ramTotal, stats.ramPercent),
                             percent = parsePercent(stats.ramPercent)
                         )
 
-                        // Disk Usage
                         StatItemCard(
                             icon = Icons.Default.SdStorage,
-                            title = "Disk Space",
+                            title = stringResource(R.string.stats_disk_space),
                             value = formatMetric(stats.diskUsed, stats.diskTotal, stats.diskPercent),
                             percent = parsePercent(stats.diskPercent)
                         )
                     } else if (serverMetrics == null) {
                         Text(
-                            text = "Failed to fetch system stats from Ubuntu host.",
+                            text = stringResource(R.string.stats_fetch_failed),
                             color = MaterialTheme.colorScheme.error
                         )
                     }
                 }
             } else {
                 Text(
-                    text = "Failed to fetch system stats from Ubuntu host.",
+                    text = stringResource(R.string.stats_fetch_failed),
                     color = MaterialTheme.colorScheme.error
                 )
             }
@@ -267,6 +264,17 @@ fun StatItemCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+@Composable
+private fun friendlyStatsError(raw: String): String {
+    val lower = raw.lowercase()
+    return when {
+        "unexpected end of stream" in lower || "eof" in lower -> stringResource(R.string.stats_fetch_failed)
+        "timeout" in lower || "timed out" in lower -> stringResource(R.string.stats_fetch_failed)
+        "failed to connect" in lower || "connection refused" in lower || "unreachable" in lower -> stringResource(R.string.stats_fetch_failed)
+        else -> raw
     }
 }
 
