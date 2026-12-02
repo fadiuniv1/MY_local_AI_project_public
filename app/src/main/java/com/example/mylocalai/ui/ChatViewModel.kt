@@ -551,11 +551,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(isCheckingConnection = true) }
         connectionProbeJob?.cancel()
         connectionProbeJob = viewModelScope.launch {
-            val url = _uiState.value.activeBaseUrl
-            val result = runCatching { chatRepository.fetchSystemStats(url) }
+            val state = _uiState.value
+            val result = if (state.connectionMode == ConnectionMode.AGENT) {
+                chatRepository.fetchSystemStats(state.agentBaseUrl).map { true }
+            } else {
+                chatRepository.fetchModels(state.pureChatBaseUrl, refresh = true).map { it.isNotEmpty() }
+            }
             if (generation == connectionProbeGeneration) {
                 _uiState.update { it.copy(isCheckingConnection = false) }
-                recordBridgeResult(result.isSuccess)
+                recordBridgeResult(result.getOrDefault(false))
             }
         }
     }
@@ -586,11 +590,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             while (isActive) {
                 delay(20000) // Periodic ping every 20 seconds
                 if (!_uiState.value.isStreaming && connectionProbeJob?.isActive != true) {
-                    val targetUrl = _uiState.value.activeBaseUrl
-                    val result = runCatching { chatRepository.fetchSystemStats(targetUrl) }
-                    recordBridgeResult(result.isSuccess)
+                    val state = _uiState.value
+                    val result = if (state.connectionMode == ConnectionMode.AGENT) {
+                        chatRepository.fetchSystemStats(state.agentBaseUrl).map { true }
+                    } else {
+                        chatRepository.fetchModels(state.pureChatBaseUrl, refresh = true).map { it.isNotEmpty() }
+                    }
+                    recordBridgeResult(result.getOrDefault(false))
                     // Refresh health too, so the low-RAM banner clears when memory recovers.
-                    fetchServerMetrics()
+                    if (state.connectionMode == ConnectionMode.AGENT) fetchServerMetrics()
                 }
             }
         }
@@ -771,7 +779,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val fileBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                     ?: throw Exception("Cannot read file content")
 
-                val baseUrl = _uiState.value.activeBaseUrl
+                val baseUrl = _uiState.value.agentBaseUrl
                 val target = destination?.takeIf(String::isNotBlank) ?: "workspace"
                 val result = chatRepository.uploadFile(baseUrl, fileName, fileBytes, mimeType, destination = target) { sent, total ->
                     _uiState.update { it.copy(uploadProgress = if (total > 0) sent.toFloat() / total else null) }
