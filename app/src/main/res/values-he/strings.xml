@@ -193,4 +193,23 @@
     <string name="notif_task_progress">התקדמות משימת תוכנה · %1$s</string>
     <string name="clear_queue_title">לנקות את כל העבודה בתור?</string>
     <string name="clear_queue_message">זה מבטל הודעות בתור, משימות צ\'אט פעילות ומשימות מחשב בגשר. עבודה פעילה תיעצר.</string>
+    <string name="about_title">About</string>
+    <string name="about_version_label">Version %1$s (build %2$d)</string>
+    <string name="about_tap_to_copy">Tap to copy</string>
+    <string name="about_copied">Copied</string>
+    <string name="about_tagline">OpenCode-style control of your local PC LLM</string>
+    <string name="about_description">A production-grade Android client for the local Agent Bridge. Pairs with a PC-hosted LLM, runs durable tasks, and keeps you in control. No cloud, no account, no tracking.</string>
+    <string name="about_check_updates">Check for updates</string>
+    <string name="about_view_on_github">View on GitHub</string>
+    <string name="about_server_section">Agent Bridge server</string>
+    <string name="about_server_checking">Checking…</string>
+    <string name="about_server_version">Server version: %1$s</string>
+    <string name="about_server_offline">Server offline or update check unavailable</string>
+    <string name="about_server_update_available">Update available: %1$s</string>
+    <string name="about_server_up_to_date">Server up to date</string>
+    <string name="about_license_title">License &amp; credits</string>
+    <string name="about_license_body">Open source. Built for local AI. Inspired by OpenCode\'s professional UI.</string>
+    <string name="about_view_license">View license</string>
+    <string name="about_made_by">Made by fadiuniv1</string>
+    <string name="about_copyright">MY local AI · %1$s</string>
 </resources>

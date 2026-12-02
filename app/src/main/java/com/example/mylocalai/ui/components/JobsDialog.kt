@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mylocalai.model.JobDto
+import com.example.mylocalai.update.WorkSort
 import com.example.mylocalai.ui.theme.SuccessGreen
 
 @Composable
@@ -71,6 +72,7 @@ fun JobsDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val sortedJobs = WorkSort.sortJobs(jobs, { it.status }, { it.display_id ?: it.job_id })
     val clipboardManager = LocalClipboardManager.current
 
     AlertDialog(
@@ -181,7 +183,7 @@ fun JobsDialog(
                             .weight(1f),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        items(jobs, key = { it.job_id }) { job ->
+                        items(sortedJobs, key = { it.job_id }) { job ->
                             JobItemCard(
                                 job = job,
                                 onCancel = onCancel,

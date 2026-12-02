@@ -172,6 +172,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    var showAboutDialog by remember { mutableStateOf<Boolean>(false) }
     val haptics = LocalHapticFeedback.current
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     var pendingCommand by remember { mutableStateOf<String?>(null) }
@@ -398,6 +399,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 onStatsClick = { viewModel.openSystemStats() },
                 onLogsClick = { viewModel.openServerLogs() },
                 onSettingsClick = { viewModel.openSettings() },
+                onAboutClick = { showAboutDialog = true },
                 onRetryConnection = { viewModel.refreshServerCapabilities() },
                 onRefreshModels = { viewModel.refreshServerCapabilities() },
                 onExportChat = {
@@ -675,6 +677,13 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     }
 
     // Settings Dialog
+    if (showAboutDialog) {
+        com.example.mylocalai.ui.components.AboutDialog(
+            onDismiss = { showAboutDialog = false },
+            agentBaseUrl = uiState.agentBaseUrl,
+        )
+    }
+
     if (uiState.showSettingsDialog) {
         SettingsDialog(
             currentMode = uiState.connectionMode,

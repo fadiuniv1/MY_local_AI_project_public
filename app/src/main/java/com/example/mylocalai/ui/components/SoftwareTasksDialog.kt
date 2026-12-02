@@ -36,6 +36,7 @@ import com.example.mylocalai.model.SoftwareTaskDiff
 import com.example.mylocalai.model.SoftwareTaskEvent
 import com.example.mylocalai.model.SoftwareTaskRequest
 import com.example.mylocalai.model.SoftwareTaskSummary
+import com.example.mylocalai.update.WorkSort
 import org.json.JSONObject
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -162,7 +163,7 @@ fun SoftwareTasksDialog(
                 Text("Tracked tasks", style = MaterialTheme.typography.titleMedium)
                 if (loading && tasks.isEmpty()) CircularProgressIndicator()
                 if (tasks.isEmpty() && !loading) Text("No tracked software tasks yet.", style = MaterialTheme.typography.bodySmall)
-                tasks.forEach { item ->
+                WorkSort.sortTasks(tasks, { it.status }, { it.displayId ?: it.taskId }).forEach { item ->
                     Card(onClick = { onSelectTask(item.taskId) }, colors = CardDefaults.cardColors(containerColor = if (item.taskId == selectedTaskId) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)) {
                         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("${item.status.uppercase()} · ${item.taskId}", style = MaterialTheme.typography.labelLarge)

@@ -76,6 +76,7 @@ fun TopAppBarComponent(
     onStatsClick: () -> Unit,
     onLogsClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    onAboutClick: () -> Unit = {},
     onClearConversationClick: () -> Unit = {},
     onClearAllChatsClick: () -> Unit = {},
     onRetryConnection: () -> Unit,
@@ -201,6 +202,13 @@ fun TopAppBarComponent(
                             onClick = {
                                 menuExpanded = false
                                 onRefreshModels()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.about_title)) },
+                            onClick = {
+                                menuExpanded = false
+                                onAboutClick()
                             }
                         )
                     }
