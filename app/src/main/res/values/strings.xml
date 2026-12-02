@@ -9,6 +9,7 @@
     <string name="plan_button">Plan</string>
     <string name="input_placeholder">Ask the agent to build something…</string>
     <string name="chip_copy">Copy</string>
+    <string name="chip_share">Share</string>
     <string name="chip_review">Review</string>
     <string name="chip_regenerate">Regenerate</string>
     <string name="chip_retry_strong">Retry on 4B</string>

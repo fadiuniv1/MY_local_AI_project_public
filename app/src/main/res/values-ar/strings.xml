@@ -9,6 +9,7 @@
     <string name="plan_button">خطة</string>
     <string name="input_placeholder">اطلب من الوكيل بناء شيء ما…</string>
     <string name="chip_copy">نسخ</string>
+    <string name="chip_share">مشاركة</string>
     <string name="chip_review">مراجعة</string>
     <string name="chip_regenerate">إعادة توليد</string>
     <string name="chip_retry_strong">إعادة المحاولة بـ 4B</string>

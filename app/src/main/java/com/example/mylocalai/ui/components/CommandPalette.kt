@@ -14,8 +14,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Article
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.AddComment
-import androidx.compose.material.icons.filled.Article
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -110,7 +112,7 @@ fun CommandPalette(
         CommandAction("stats", stringResource(R.string.drawer_system_stats), navigate, Icons.Default.BarChart) {
             onDismiss(); onOpenStats()
         },
-        CommandAction("logs", stringResource(R.string.drawer_server_logs), navigate, Icons.Default.Article) {
+        CommandAction("logs", stringResource(R.string.drawer_server_logs), navigate, Icons.AutoMirrored.Filled.Article) {
             onDismiss(); onOpenLogs()
         },
         CommandAction("settings", stringResource(R.string.nav_settings), navigate, Icons.Default.Settings) {
@@ -131,7 +133,7 @@ fun CommandPalette(
         CommandAction("audit", stringResource(R.string.drawer_action_history), workspace, Icons.Default.History) {
             onDismiss(); onOpenAudit()
         },
-        CommandAction("queue", stringResource(R.string.palette_queue), session, Icons.Default.List) {
+        CommandAction("queue", stringResource(R.string.palette_queue), session, Icons.AutoMirrored.Filled.List) {
             onDismiss(); onOpenQueue()
         },
         CommandAction("clear_queue", stringResource(R.string.action_clear), session, Icons.Default.DeleteSweep) {
@@ -184,6 +186,22 @@ fun CommandPalette(
             },
             leadingIcon = {
                 Icon(Icons.Default.Search, contentDescription = null, tint = AppTokens.TextFaint, modifier = Modifier.size(18.dp))
+            },
+            trailingIcon = {
+                if (query.isNotBlank()) {
+                    androidx.compose.material3.IconButton(onClick = {
+                        query = ""
+                        selectedIndex = 0
+                        runCatching { focusRequester.requestFocus() }
+                    }) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = stringResource(R.string.settings_clear_search),
+                            tint = AppTokens.TextFaint,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
             },
             singleLine = true,
             shape = RoundedCornerShape(10.dp),

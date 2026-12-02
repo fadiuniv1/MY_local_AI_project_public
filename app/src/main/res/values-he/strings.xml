@@ -9,6 +9,7 @@
     <string name="plan_button">תוכנית</string>
     <string name="input_placeholder">בקש מהסוכן לבנות משהו…</string>
     <string name="chip_copy">העתק</string>
+    <string name="chip_share">שיתוף</string>
     <string name="chip_review">בדיקה</string>
     <string name="chip_regenerate">צור שוב</string>
     <string name="chip_retry_strong">נסה שוב ב־4B</string>

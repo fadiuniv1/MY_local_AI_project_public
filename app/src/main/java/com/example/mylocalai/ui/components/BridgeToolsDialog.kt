@@ -6,25 +6,23 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,29 +77,23 @@ fun BridgeToolsDialog(
     var desktopX by remember { mutableStateOf("400") }
     var desktopY by remember { mutableStateOf("300") }
     var pendingAdminAction by remember { mutableStateOf<PendingAdminAction?>(null) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focusManager = LocalFocusManager.current
     fun dispatch(action: () -> Unit) {
         focusManager.clearFocus()
         action()
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    AppBottomSheet(onDismiss = onDismiss, fillHeight = true) {
+        SheetHeader(
+            title = stringResource(R.string.workstation_title),
+            subtitle = stringResource(R.string.workstation_sub),
+            icon = Icons.Default.Build,
+            onClose = onDismiss,
+        )
         Column(
-            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f).padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.workstation_title), style = MaterialTheme.typography.headlineSmall)
-                    Text(stringResource(R.string.workstation_sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) }
-            }
-            HorizontalDivider(modifier = Modifier.padding(top = 8.dp, bottom = 12.dp))
-            Column(
-                modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
                 ToolSection(stringResource(R.string.bt_cmd_title), stringResource(R.string.bt_cmd_sub)) {
                     OutlinedTextField(command, { command = it }, label = { Text(stringResource(R.string.bash_command)) }, modifier = Modifier.fillMaxWidth(), minLines = 1, maxLines = 3)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -210,7 +202,6 @@ fun BridgeToolsDialog(
                         Text(it, modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState()), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                     }
                 } }
-            }
         }
     }
 

@@ -6,12 +6,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
@@ -19,11 +20,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,7 +81,6 @@ fun SoftwareTasksDialog(
     var additionalSteps by remember { mutableStateOf("") }
     var additionalSeconds by remember { mutableStateOf("") }
     var showBudgetControls by remember { mutableStateOf(false) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val task = tasks.firstOrNull { it.taskId == selectedTaskId }
     val usesResearch = events.any { event ->
         event.eventType.contains("research", ignoreCase = true) ||
@@ -93,20 +91,17 @@ fun SoftwareTasksDialog(
         runCatching { JSONObject(event.rawJson).optString("query").takeIf(String::isNotBlank) }.getOrNull()
     }.distinct()
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.94f).padding(horizontal = 20.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.software_tasks), style = MaterialTheme.typography.headlineSmall)
-                    Text(stringResource(R.string.task_subtitle), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) }
-            }
-            HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
-            Column(
-                modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+    AppBottomSheet(onDismiss = onDismiss, fillHeight = true) {
+        SheetHeader(
+            title = stringResource(R.string.software_tasks),
+            subtitle = stringResource(R.string.task_subtitle),
+            icon = Icons.Default.Work,
+            onClose = onDismiss,
+        )
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 if (restoring) Text("Restoring saved task state before allowing a new task…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                 if (pendingCreate) {
@@ -224,7 +219,6 @@ fun SoftwareTasksDialog(
                         TaskTextCard("#${event.id} · ${event.eventType}", event.rawJson.ifBlank { event.message })
                     }
                 }
-            }
         }
     }
 

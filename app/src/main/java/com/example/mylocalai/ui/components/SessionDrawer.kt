@@ -105,30 +105,48 @@ fun SessionDrawer(
             }
         }
 
-        Button(
+        Surface(
             onClick = onNewChat,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
             shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = AppTokens.Accent,
-                contentColor = AppTokens.BgDeep,
-            ),
+            color = AppTokens.SurfaceBase,
+            border = androidx.compose.foundation.BorderStroke(1.dp, AppTokens.BorderSubtle),
         ) {
-            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.nav_new_chat), fontWeight = FontWeight.SemiBold)
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, tint = AppTokens.TextBase, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    stringResource(R.string.nav_new_chat),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = AppTokens.TextBase,
+                )
+            }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
 
-        OutlinedButton(
+        Surface(
             onClick = onOpenPc,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
             shape = RoundedCornerShape(10.dp),
+            color = Color.Transparent,
         ) {
-            Icon(Icons.Default.Computer, contentDescription = null, modifier = Modifier.size(17.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.session_pc_label), style = MaterialTheme.typography.labelLarge)
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Default.Computer, contentDescription = null, tint = AppTokens.TextMuted, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    stringResource(R.string.session_pc_label),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppTokens.TextMuted,
+                )
+            }
         }
 
         Spacer(Modifier.height(14.dp))
@@ -300,34 +318,23 @@ private fun SessionRow(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val initial = session.title.trim().firstOrNull()?.uppercase() ?: "•"
     Surface(
         onClick = onClick,
-        color = if (selected) AppTokens.Accent.copy(alpha = 0.10f) else Color.Transparent,
-        shape = RoundedCornerShape(10.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+        color = if (selected) AppTokens.Accent.copy(alpha = 0.08f) else Color.Transparent,
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
         ) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(
-                        if (selected) AppTokens.Accent.copy(alpha = 0.18f)
-                        else AppTokens.SurfaceRaised
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = initial,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (selected) AppTokens.Accent else AppTokens.TextMuted,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
+                    .padding(top = 5.dp)
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(if (selected) AppTokens.Accent else AppTokens.BorderStrong.copy(alpha = 0.6f)),
+            )
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -340,7 +347,7 @@ private fun SessionRow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text(
                         text = relativeTime(session.lastUpdated),
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
@@ -349,7 +356,7 @@ private fun SessionRow(
                 }
                 if (!info?.goal.isNullOrBlank()) {
                     Text(
-                        text = "↳ ${info?.goal} · ${info?.status.orEmpty()}",
+                        text = info?.goal.orEmpty(),
                         style = MaterialTheme.typography.labelSmall,
                         color = AppTokens.Accent.copy(alpha = 0.85f),
                         maxLines = 1,
@@ -360,7 +367,7 @@ private fun SessionRow(
                     text = if (session.preview.isBlank()) {
                         stringResource(R.string.no_messages)
                     } else {
-                        "${session.messageCount} · ${session.preview.replace('\n', ' ')}"
+                        session.preview.replace('\n', ' ')
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = AppTokens.TextFaint,

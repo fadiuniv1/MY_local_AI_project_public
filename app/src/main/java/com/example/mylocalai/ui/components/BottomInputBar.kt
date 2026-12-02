@@ -4,16 +4,19 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,13 +24,18 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,21 +48,28 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mylocalai.R
+import com.example.mylocalai.model.ConnectionMode
 import com.example.mylocalai.ui.theme.AppMono
 import com.example.mylocalai.ui.theme.AppTokens
 
 data class MacroShortcut(
     val icon: String,
     val label: String,
-    val prompt: String
+    val prompt: String,
 )
 
 val defaultMacroShortcuts = listOf(
@@ -62,7 +77,7 @@ val defaultMacroShortcuts = listOf(
     MacroShortcut("🐳", "Prune Docker", "Run command: docker system prune -f"),
     MacroShortcut("📊", "Check Disk", "Run command: df -h /"),
     MacroShortcut("🧹", "Clear Temp Files", "Run command: rm -rf ~/agent-bridge/tmp/*"),
-    MacroShortcut("⚡", "Restart Agent Bridge", "Run command: sudo systemctl restart agent-bridge.service")
+    MacroShortcut("⚡", "Restart Agent Bridge", "Run command: sudo systemctl restart agent-bridge.service"),
 )
 
 @Composable
@@ -71,6 +86,11 @@ fun BottomInputBar(
     isStreaming: Boolean,
     isUploading: Boolean = false,
     uploadProgress: Float? = null,
+    connectionMode: ConnectionMode = ConnectionMode.AGENT,
+    availableModels: List<String> = emptyList(),
+    selectedModel: String = "",
+    isFetchingModels: Boolean = false,
+    queuedCount: Int = 0,
     onInputTextChange: (String) -> Unit,
     onSendClick: () -> Unit,
     onStopClick: () -> Unit,
@@ -82,10 +102,15 @@ fun BottomInputBar(
     onVoiceClick: () -> Unit = {},
     onCommandPaletteClick: () -> Unit = {},
     onPlanClick: () -> Unit = {},
+    onModeToggle: (ConnectionMode) -> Unit = {},
+    onModelSelected: (String) -> Unit = {},
+    onQueueClick: () -> Unit = {},
     macros: List<MacroShortcut> = defaultMacroShortcuts,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
+    var modelMenuOpen by remember { mutableStateOf(false) }
+    val isAgent = connectionMode == ConnectionMode.AGENT
 
     Surface(
         color = AppTokens.BgDeep,
@@ -93,7 +118,7 @@ fun BottomInputBar(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .imePadding()
+            .imePadding(),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             HorizontalDivider(color = AppTokens.BorderSubtle)
@@ -105,135 +130,57 @@ fun BottomInputBar(
                     trackColor = AppTokens.SurfaceRaised,
                 )
             }
+
             if (pendingImageCount > 0) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         stringResource(R.string.images_attached, pendingImageCount),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = AppTokens.Accent
+                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = AppMono),
+                        color = AppTokens.Accent,
                     )
                     Spacer(Modifier.weight(1f))
                     Text(
                         stringResource(R.string.remove_image),
                         modifier = Modifier.clickable(onClick = onClearImages),
                         color = AppTokens.Danger,
-                        style = MaterialTheme.typography.labelMedium
+                        style = MaterialTheme.typography.labelMedium,
                     )
                 }
             }
-            // One-tap macros (confirmed before any command runs).
+
             if (!isStreaming && !isUploading && macros.isNotEmpty()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(scrollState)
-                        .padding(horizontal = 12.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onPlanClick, enabled = inputText.isNotBlank() && !isStreaming) {
-                        Text("📋 " + stringResource(R.string.plan_button))
-                    }
-                    Spacer(Modifier.width(6.dp))
                     Text(
                         stringResource(R.string.macro_label).uppercase(),
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
-                        color = AppTokens.TextFaint
+                        color = AppTokens.TextFaint,
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(8.dp))
                     macros.forEach { macro ->
-                        AssistChip(
-                            onClick = { onMacroClick(macro.prompt) },
-                            label = {
-                                Text(
-                                    "${macro.icon} ${macro.label}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        )
+                        MacroChip(macro = macro, onClick = { onMacroClick(macro.prompt) })
                         Spacer(Modifier.width(6.dp))
                     }
                 }
             }
 
-            // Raised composer pane.
             Surface(
                 color = AppTokens.SurfaceBase,
                 shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, AppTokens.BorderSubtle),
+                border = BorderStroke(1.dp, AppTokens.BorderStrong.copy(alpha = 0.55f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = onAttachFileClick,
-                        enabled = !isUploading && !isStreaming,
-                        modifier = Modifier.size(36.dp),
-                    ) {
-                        if (isUploading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = AppTokens.Accent
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.AttachFile,
-                                contentDescription = stringResource(R.string.cd_attach),
-                                tint = AppTokens.TextMuted,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-
-                    IconButton(
-                        onClick = onAttachImageClick,
-                        enabled = !isUploading && !isStreaming,
-                        modifier = Modifier.size(36.dp),
-                    ) {
-                        Icon(
-                            Icons.Default.Image,
-                            contentDescription = stringResource(R.string.attach_image),
-                            tint = AppTokens.TextMuted,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onVoiceClick,
-                        enabled = !isStreaming && !isUploading,
-                        modifier = Modifier.size(36.dp),
-                    ) {
-                        Icon(
-                            Icons.Default.Mic,
-                            contentDescription = stringResource(R.string.dictate),
-                            tint = AppTokens.TextMuted,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onCommandPaletteClick,
-                        modifier = Modifier.size(36.dp),
-                    ) {
-                        Icon(
-                            Icons.Default.Terminal,
-                            contentDescription = stringResource(R.string.palette_title),
-                            tint = AppTokens.TextMuted,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-
+                Column(modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(
                         value = inputText,
                         onValueChange = onInputTextChange,
@@ -241,12 +188,12 @@ fun BottomInputBar(
                             Text(
                                 text = stringResource(R.string.input_placeholder),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = AppTokens.TextFaint
+                                color = AppTokens.TextFaint,
                             )
                         },
-                        maxLines = 5,
+                        maxLines = 6,
                         minLines = 1,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = Color.Transparent,
                             unfocusedContainerColor = Color.Transparent,
@@ -256,42 +203,192 @@ fun BottomInputBar(
                         ),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(onSend = { onSendClick() }),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 44.dp)
+                            .padding(horizontal = 2.dp, vertical = 2.dp),
                     )
 
-                    Spacer(Modifier.width(4.dp))
+                    HorizontalDivider(color = AppTokens.BorderSubtle.copy(alpha = 0.7f))
 
-                    if (isStreaming) {
-                        IconButton(
-                            onClick = onStopClick,
-                            modifier = Modifier.size(38.dp),
-                            colors = IconButtonDefaults.iconButtonColors(
-                                containerColor = AppTokens.Danger
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Stop,
-                                contentDescription = stringResource(R.string.cd_stop),
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp),
-                            )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 4.dp, end = 6.dp, top = 2.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ComposerIcon(
+                            icon = Icons.Default.AttachFile,
+                            contentDescription = stringResource(R.string.cd_attach),
+                            enabled = !isUploading && !isStreaming,
+                            onClick = onAttachFileClick,
+                            loading = isUploading,
+                        )
+                        ComposerIcon(
+                            icon = Icons.Default.Image,
+                            contentDescription = stringResource(R.string.attach_image),
+                            enabled = !isUploading && !isStreaming,
+                            onClick = onAttachImageClick,
+                        )
+                        ComposerIcon(
+                            icon = Icons.Default.Mic,
+                            contentDescription = stringResource(R.string.dictate),
+                            enabled = !isStreaming && !isUploading,
+                            onClick = onVoiceClick,
+                        )
+                        ComposerIcon(
+                            icon = Icons.Default.Tune,
+                            contentDescription = stringResource(R.string.plan_button),
+                            enabled = inputText.isNotBlank() && !isStreaming,
+                            onClick = onPlanClick,
+                        )
+                        ComposerIcon(
+                            icon = Icons.Default.Terminal,
+                            contentDescription = stringResource(R.string.palette_title),
+                            onClick = onCommandPaletteClick,
+                        )
+
+                        Spacer(Modifier.weight(1f))
+
+                        if (queuedCount > 0) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = AppTokens.Warning.copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, AppTokens.Warning.copy(alpha = 0.25f)),
+                                modifier = Modifier.clickable { onQueueClick() },
+                            ) {
+                                Text(
+                                    text = "$queuedCount",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                                    color = AppTokens.Warning,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(4.dp))
                         }
-                    } else {
-                        IconButton(
-                            onClick = onSendClick,
-                            enabled = inputText.isNotBlank(),
-                            modifier = Modifier.size(38.dp),
-                            colors = IconButtonDefaults.iconButtonColors(
-                                containerColor = AppTokens.Accent,
-                                disabledContainerColor = AppTokens.SurfaceRaised
-                            )
+
+                        Box {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = Color.Transparent,
+                                modifier = Modifier.clickable { modelMenuOpen = true },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = selectedModel.ifBlank { stringResource(R.string.cd_model) },
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                                        color = AppTokens.TextMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.widthIn(max = 110.dp),
+                                    )
+                                    if (isFetchingModels) {
+                                        Spacer(Modifier.width(4.dp))
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(10.dp),
+                                            strokeWidth = 1.2.dp,
+                                            color = AppTokens.Accent,
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.ArrowDropDown,
+                                            contentDescription = null,
+                                            tint = AppTokens.TextFaint,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            DropdownMenu(
+                                expanded = modelMenuOpen,
+                                onDismissRequest = { modelMenuOpen = false },
+                            ) {
+                                for (model in availableModels) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = model,
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AppMono),
+                                                fontWeight = if (model == selectedModel) FontWeight.SemiBold else FontWeight.Normal,
+                                            )
+                                        },
+                                        onClick = {
+                                            onModelSelected(model)
+                                            modelMenuOpen = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.width(2.dp))
+
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = if (isAgent) AppTokens.Accent.copy(alpha = 0.14f) else AppTokens.SurfaceRaised,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isAgent) AppTokens.Accent.copy(alpha = 0.25f) else AppTokens.BorderSubtle,
+                            ),
+                            modifier = Modifier.clickable {
+                                onModeToggle(if (isAgent) ConnectionMode.PURE_CHAT else ConnectionMode.AGENT)
+                            },
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Send,
-                                contentDescription = stringResource(R.string.cd_send),
-                                tint = if (inputText.isNotBlank()) AppTokens.BgDeep else AppTokens.TextFaint,
-                                modifier = Modifier.size(18.dp),
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = if (isAgent) Icons.Default.Bolt else Icons.AutoMirrored.Filled.Chat,
+                                    contentDescription = null,
+                                    tint = if (isAgent) AppTokens.Accent else AppTokens.TextMuted,
+                                    modifier = Modifier.size(12.dp),
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = (if (isAgent) stringResource(R.string.agent_mode) else stringResource(R.string.pure_chat)).uppercase(),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                                    color = if (isAgent) AppTokens.Accent else AppTokens.TextMuted,
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.width(6.dp))
+
+                        if (isStreaming) {
+                            IconButton(
+                                onClick = onStopClick,
+                                modifier = Modifier.size(34.dp),
+                                colors = IconButtonDefaults.iconButtonColors(containerColor = AppTokens.Danger),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Stop,
+                                    contentDescription = stringResource(R.string.cd_stop),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        } else {
+                            IconButton(
+                                onClick = onSendClick,
+                                enabled = inputText.isNotBlank(),
+                                modifier = Modifier.size(34.dp),
+                                colors = IconButtonDefaults.iconButtonColors(
+                                    containerColor = AppTokens.Accent,
+                                    disabledContainerColor = AppTokens.SurfaceRaised,
+                                    disabledContentColor = AppTokens.TextFaint,
+                                ),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Send,
+                                    contentDescription = stringResource(R.string.cd_send),
+                                    tint = if (inputText.isNotBlank()) AppTokens.BgDeep else AppTokens.TextFaint,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -300,7 +397,7 @@ fun BottomInputBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 18.dp, end = 18.dp, bottom = 6.dp),
+                    .padding(start = 14.dp, end = 14.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -321,6 +418,55 @@ fun BottomInputBar(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MacroChip(macro: MacroShortcut, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(6.dp),
+        color = AppTokens.SurfaceRaised,
+        border = BorderStroke(1.dp, AppTokens.BorderSubtle),
+    ) {
+        Text(
+            text = "${macro.icon} ${macro.label}",
+            style = MaterialTheme.typography.labelSmall,
+            color = AppTokens.TextMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+        )
+    }
+}
+
+@Composable
+private fun ComposerIcon(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled && !loading,
+        modifier = Modifier.size(32.dp),
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(14.dp),
+                strokeWidth = 1.5.dp,
+                color = AppTokens.Accent,
+            )
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = if (enabled) AppTokens.TextMuted else AppTokens.TextDisabled,
+                modifier = Modifier.size(17.dp),
+            )
         }
     }
 }

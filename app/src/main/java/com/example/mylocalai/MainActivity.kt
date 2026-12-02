@@ -276,19 +276,24 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
         Toast.makeText(context, context.getString(R.string.toast_copied), Toast.LENGTH_SHORT).show()
     }
 
-    fun exportChat() {
-        val text = uiState.messages.joinToString("\n\n") { msg ->
-            "${msg.role.uppercase()}: ${msg.content}"
-        }.ifBlank { "Empty chat" }
+    fun shareText(text: String) {
+        if (text.isBlank()) return
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
         }
         runCatching {
-            context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.export_chat)))
+            context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.chip_share)))
         }.onFailure {
             Toast.makeText(context, context.getString(R.string.toast_no_share_app), Toast.LENGTH_SHORT).show()
         }
+    }
+
+    fun exportChat() {
+        val text = uiState.messages.joinToString("\n\n") { msg ->
+            "${msg.role.uppercase()}: ${msg.content}"
+        }.ifBlank { "Empty chat" }
+        shareText(text)
     }
 
     // Follow streaming output only while the reader is already near the bottom.
@@ -356,31 +361,21 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
         topBar = {
             TopAppBarComponent(
                 isConnected = uiState.isConnected,
-                connectionMode = uiState.connectionMode,
-                availableModels = uiState.availableModels,
-                selectedModel = uiState.selectedModel,
                 isFetchingModels = uiState.isFetchingModels,
-                queuedCount = uiState.queuedCount,
-                onQueueClick = { viewModel.openQueueDialog() },
                 currentTaskGoal = uiState.sessionTaskInfo[uiState.sessionId]?.goal,
                 sessionTitle = uiState.sessions.firstOrNull { it.sessionId == uiState.sessionId }?.title,
-                onModeToggle = { viewModel.setConnectionMode(it) },
-                onModelSelected = { viewModel.selectModel(it) },
-                onNewChatClick = {
-                    viewModel.createNewSession()
-                },
+                onNewChatClick = { viewModel.createNewSession() },
                 onStatsClick = { viewModel.openSystemStats() },
                 onLogsClick = { viewModel.openServerLogs() },
                 onSettingsClick = { viewModel.openSettings() },
                 onAboutClick = { showAboutDialog = true },
-
                 onCommandPaletteClick = { showCommandPalette = true },
                 onRetryConnection = { viewModel.refreshServerCapabilities() },
                 onRefreshModels = { viewModel.refreshServerCapabilities() },
                 onExportChat = { exportChat() },
                 onNavigationClick = { coroutineScope.launch { drawerState.open() } },
                 onClearConversationClick = { viewModel.requestClearCurrentConversation() },
-                onClearAllChatsClick = { viewModel.requestClearAllChats() }
+                onClearAllChatsClick = { viewModel.requestClearAllChats() },
             )
         },
         bottomBar = {
@@ -389,6 +384,11 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 isStreaming = uiState.isStreaming,
                 isUploading = uiState.isUploading,
                 uploadProgress = uiState.uploadProgress,
+                connectionMode = uiState.connectionMode,
+                availableModels = uiState.availableModels,
+                selectedModel = uiState.selectedModel,
+                isFetchingModels = uiState.isFetchingModels,
+                queuedCount = uiState.queuedCount,
                 onInputTextChange = { viewModel.updateInputText(it) },
                 onSendClick = {
                     focusManager.clearFocus()
@@ -424,9 +424,10 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                     runCatching { speechLauncher.launch(intent) }
                         .onFailure { Toast.makeText(context, context.getString(R.string.toast_speech_unavailable), Toast.LENGTH_SHORT).show() }
                 },
-                modifier = Modifier
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .imePadding()
+                onModeToggle = { viewModel.setConnectionMode(it) },
+                onModelSelected = { viewModel.selectModel(it) },
+                onQueueClick = { viewModel.openQueueDialog() },
+                modifier = Modifier,
             )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
@@ -605,6 +606,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                             },
                             onDiagnoseClick = viewModel::askAgentToDiagnose,
                             onCopyClick = { handleCopyCode(it) },
+                            onShareMessage = { shareText(it) },
                             onRegenerateClick = { viewModel.regenerateLastAssistant() },
                             onEditClick = { viewModel.updateInputText(it) },
                             onOpenTask = { taskId ->

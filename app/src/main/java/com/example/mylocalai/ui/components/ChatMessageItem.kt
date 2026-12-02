@@ -94,6 +94,7 @@ fun ChatMessageItem(
     onUndoWrite: (String, String) -> Unit = { _, _ -> },
     onDiagnoseClick: (String) -> Unit = {},
     onCopyClick: (String) -> Unit = {},
+    onShareMessage: (String) -> Unit = {},
     onRegenerateClick: () -> Unit = {},
     onEditClick: (String) -> Unit = {},
     onOpenTask: (String) -> Unit = {},
@@ -121,23 +122,28 @@ fun ChatMessageItem(
         modifier = modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .padding(vertical = 6.dp, horizontal = 12.dp),
+            .padding(
+                start = if (isUser) 48.dp else 12.dp,
+                end = if (isUser) 12.dp else 12.dp,
+                top = 6.dp,
+                bottom = 6.dp,
+            ),
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.Top,
     ) {
         if (!isUser) {
             AssistantRail(message, Modifier.fillMaxHeight())
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(10.dp))
         }
         Surface(
             shape = if (isUser) {
                 RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = 14.dp, bottomEnd = 4.dp)
             } else {
-                RoundedCornerShape(topStart = 4.dp, topEnd = 12.dp, bottomStart = 12.dp, bottomEnd = 12.dp)
+                RoundedCornerShape(0.dp)
             },
-            color = if (isUser) AppTokens.UserBubble else AppTokens.AssistantPane,
-            tonalElevation = if (isUser) 2.dp else 0.dp,
-            border = if (isUser) null else androidx.compose.foundation.BorderStroke(1.dp, AppTokens.BorderSubtle),
+            color = if (isUser) AppTokens.UserBubble else Color.Transparent,
+            tonalElevation = 0.dp,
+            border = null,
             modifier = if (isUser) {
                 Modifier
                     .widthIn(max = 340.dp)
@@ -146,9 +152,9 @@ fun ChatMessageItem(
                     }
             } else {
                 Modifier.weight(1f)
-            }
+            },
         ) {
-            Column(modifier = Modifier.padding(12.dp)) {
+            Column(modifier = Modifier.padding(if (isUser) 12.dp else 0.dp)) {
                 if (!isUser) {
                     AssistantMeta(message)
                     Spacer(Modifier.size(6.dp))
@@ -183,7 +189,11 @@ fun ChatMessageItem(
                             color = Color.White
                         )
                     }
-                    Row {
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TextButton(
+                            onClick = { onCopyClick(message.content) },
+                            modifier = Modifier.padding(top = 2.dp)
+                        ) { Text(stringResource(R.string.chip_copy), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f)) }
                         TextButton(
                             onClick = { onEditClick(message.content) },
                             modifier = Modifier.padding(top = 2.dp)
@@ -204,10 +214,11 @@ fun ChatMessageItem(
 
                         if (!message.isStreaming && !hasError) {
                             Spacer(modifier = Modifier.size(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AssistChip(onClick = { onCopyClick(message.content) }, label = { Text("⧉ " + stringResource(R.string.chip_copy)) })
-                                AssistChip(onClick = { onReviewClick(message.id) }, label = { Text("🔍 " + stringResource(R.string.chip_review)) })
-                                AssistChip(onClick = onRegenerateClick, label = { Text("↻ " + stringResource(R.string.chip_regenerate)) })
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                AssistChip(onClick = { onCopyClick(message.content) }, label = { Text(stringResource(R.string.chip_copy)) })
+                                AssistChip(onClick = { onShareMessage(message.content) }, label = { Text(stringResource(R.string.chip_share)) })
+                                AssistChip(onClick = { onReviewClick(message.id) }, label = { Text(stringResource(R.string.chip_review)) })
+                                AssistChip(onClick = onRegenerateClick, label = { Text(stringResource(R.string.chip_regenerate)) })
                             }
                         }
 
@@ -245,15 +256,15 @@ fun ChatMessageItem(
                             CircularProgressIndicator(
                                 modifier = Modifier.size(16.dp),
                                 strokeWidth = 2.dp,
-                                color = Color(0xFF39C5BB)
+                                color = AppTokens.Info,
                             )
                             Text(
                                 text = "Agent is executing tools on PC...",
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontStyle = FontStyle.Italic,
-                                    fontWeight = FontWeight.Medium
+                                    fontWeight = FontWeight.Medium,
                                 ),
-                                color = Color(0xFF89DCEB)
+                                color = AppTokens.Info,
                             )
                         }
                     } else if (message.content.isBlank() && !message.isStreaming) {
@@ -275,9 +286,9 @@ fun ChatMessageItem(
                     // Queued prompts wait their turn; the placeholder shows its position.
                     if (!message.isStreaming && message.queuePosition != null) {
                         Text(
-                            text = "⏳ " + stringResource(R.string.chip_queued, message.queuePosition ?: 0),
+                            text = "⏳ " + stringResource(R.string.chip_queued, message.queuePosition),
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFF9E2AF),
+                            color = AppTokens.Warning,
                             modifier = Modifier.padding(vertical = 6.dp)
                         )
                     }
@@ -293,7 +304,7 @@ fun ChatMessageItem(
                                 }
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF89DCEB),
+                            color = AppTokens.Info,
                             modifier = Modifier.padding(vertical = 6.dp)
                         )
                     }
