@@ -1,13 +1,11 @@
 package com.example.mylocalai.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,9 +15,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddComment
+import androidx.compose.material.icons.filled.Article
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -32,6 +36,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,7 +44,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,8 +71,8 @@ private data class CommandAction(
 
 /**
  * OpenCode-style command palette, surfaced as a bottom sheet on touch devices.
- * Actions are grouped, searchable and rendered with the same dense row rhythm
- * as the rest of the workspace.
+ * Actions are grouped, searchable, keyboard-navigable and rendered with the same
+ * dense row rhythm as the rest of the workspace.
  */
 @Composable
 fun CommandPalette(
@@ -72,9 +85,18 @@ fun CommandPalette(
     onOpenTasks: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenFiles: () -> Unit = {},
+    onOpenStats: () -> Unit = {},
+    onOpenLogs: () -> Unit = {},
+    onOpenQueue: () -> Unit = {},
+    onOpenBridgeTools: () -> Unit = {},
+    onOpenAudit: () -> Unit = {},
 ) {
     var query by remember { mutableStateOf("") }
+    var selectedIndex by remember { mutableStateOf(0) }
+    val focusRequester = remember { FocusRequester() }
     val navigate = stringResource(R.string.palette_group_navigate)
+    val workspace = stringResource(R.string.palette_group_workspace)
     val session = stringResource(R.string.palette_group_session)
     val system = stringResource(R.string.palette_group_system)
 
@@ -82,17 +104,35 @@ fun CommandPalette(
         CommandAction("new_chat", stringResource(R.string.cd_new_chat), navigate, Icons.Default.AddComment) {
             onDismiss(); onNewChat()
         },
-        CommandAction("jobs", stringResource(R.string.drawer_background_jobs), navigate, Icons.Default.Terminal) {
-            onDismiss(); onOpenJobs()
+        CommandAction("files", stringResource(R.string.empty_browse), navigate, Icons.Default.FolderOpen) {
+            onDismiss(); onOpenFiles()
         },
-        CommandAction("tasks", "Software tasks", navigate, Icons.Default.Work) {
-            onDismiss(); onOpenTasks()
+        CommandAction("stats", stringResource(R.string.drawer_system_stats), navigate, Icons.Default.BarChart) {
+            onDismiss(); onOpenStats()
+        },
+        CommandAction("logs", stringResource(R.string.drawer_server_logs), navigate, Icons.Default.Article) {
+            onDismiss(); onOpenLogs()
         },
         CommandAction("settings", stringResource(R.string.nav_settings), navigate, Icons.Default.Settings) {
             onDismiss(); onOpenSettings()
         },
         CommandAction("about", stringResource(R.string.about_title), navigate, Icons.Default.Info) {
             onDismiss(); onOpenAbout()
+        },
+        CommandAction("jobs", stringResource(R.string.drawer_background_jobs), workspace, Icons.Default.Terminal) {
+            onDismiss(); onOpenJobs()
+        },
+        CommandAction("tasks", "Software tasks", workspace, Icons.Default.Work) {
+            onDismiss(); onOpenTasks()
+        },
+        CommandAction("tools", stringResource(R.string.drawer_bridge_tools), workspace, Icons.Default.Build) {
+            onDismiss(); onOpenBridgeTools()
+        },
+        CommandAction("audit", stringResource(R.string.drawer_action_history), workspace, Icons.Default.History) {
+            onDismiss(); onOpenAudit()
+        },
+        CommandAction("queue", stringResource(R.string.palette_queue), session, Icons.Default.List) {
+            onDismiss(); onOpenQueue()
         },
         CommandAction("clear_queue", stringResource(R.string.action_clear), session, Icons.Default.DeleteSweep) {
             onDismiss(); onClearQueue()
@@ -113,7 +153,16 @@ fun CommandPalette(
         }
     }
 
-    AppBottomSheet(onDismiss = onDismiss) {
+    LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
+    LaunchedEffect(filtered.size) {
+        selectedIndex = selectedIndex.coerceIn(0, (filtered.size - 1).coerceAtLeast(0))
+    }
+
+    fun runSelected() {
+        filtered.getOrNull(selectedIndex)?.onSelect()
+    }
+
+    AppBottomSheet(onDismiss = onDismiss, fillHeight = true) {
         SheetHeader(
             title = stringResource(R.string.palette_title),
             subtitle = stringResource(R.string.palette_hint),
@@ -122,7 +171,10 @@ fun CommandPalette(
         )
         OutlinedTextField(
             value = query,
-            onValueChange = { query = it },
+            onValueChange = {
+                query = it
+                selectedIndex = 0
+            },
             placeholder = {
                 Text(
                     text = stringResource(R.string.palette_search),
@@ -142,15 +194,67 @@ fun CommandPalette(
                 unfocusedBorderColor = AppTokens.BorderSubtle,
                 cursorColor = AppTokens.Accent,
             ),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .focusRequester(focusRequester)
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (event.key) {
+                        Key.DirectionDown -> {
+                            if (filtered.isNotEmpty()) {
+                                selectedIndex = (selectedIndex + 1).coerceAtMost(filtered.lastIndex)
+                            }
+                            true
+                        }
+                        Key.DirectionUp -> {
+                            if (filtered.isNotEmpty()) {
+                                selectedIndex = (selectedIndex - 1).coerceAtLeast(0)
+                            }
+                            true
+                        }
+                        Key.Enter -> {
+                            runSelected()
+                            true
+                        }
+                        Key.Escape -> {
+                            onDismiss()
+                            true
+                        }
+                        else -> false
+                    }
+                },
         )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.palette_keyboard_hint),
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                color = AppTokens.TextFaint,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.palette_results, filtered.size),
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                color = AppTokens.TextFaint,
+                maxLines = 1,
+            )
+        }
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.68f)
+                .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 2.dp),
         ) {
             if (filtered.isEmpty()) {
                 Box(
@@ -165,15 +269,20 @@ fun CommandPalette(
                 }
             } else {
                 var lastGroup = ""
+                var flatIndex = 0
                 filtered.forEach { action ->
                     if (action.group != lastGroup) {
                         lastGroup = action.group
                         SectionLabel(action.group)
                     }
+                    val selected = flatIndex == selectedIndex
                     Surface(
                         onClick = action.onSelect,
-                        color = androidx.compose.ui.graphics.Color.Transparent,
+                        color = if (selected) AppTokens.Accent.copy(alpha = 0.10f) else Color.Transparent,
                         shape = RoundedCornerShape(9.dp),
+                        border = if (selected) {
+                            androidx.compose.foundation.BorderStroke(1.dp, AppTokens.Accent.copy(alpha = 0.28f))
+                        } else null,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -184,7 +293,7 @@ fun CommandPalette(
                                 modifier = Modifier
                                     .size(28.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(AppTokens.SurfaceRaised),
+                                    .background(if (selected) AppTokens.Accent.copy(alpha = 0.12f) else AppTokens.SurfaceRaised),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
@@ -208,12 +317,13 @@ fun CommandPalette(
                             Text(
                                 text = action.id,
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
-                                color = AppTokens.TextFaint,
+                                color = if (selected) AppTokens.Accent.copy(alpha = 0.8f) else AppTokens.TextFaint,
                                 maxLines = 1,
                             )
                         }
                     }
                     Spacer(Modifier.size(2.dp))
+                    flatIndex += 1
                 }
             }
         }

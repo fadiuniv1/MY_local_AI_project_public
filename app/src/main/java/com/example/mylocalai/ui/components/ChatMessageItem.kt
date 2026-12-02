@@ -12,9 +12,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -117,12 +120,13 @@ fun ChatMessageItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .height(IntrinsicSize.Min)
             .padding(vertical = 6.dp, horizontal = 12.dp),
         horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
         verticalAlignment = Alignment.Top,
     ) {
         if (!isUser) {
-            AssistantRail(message)
+            AssistantRail(message, Modifier.fillMaxHeight())
             Spacer(Modifier.width(8.dp))
         }
         Surface(
@@ -379,21 +383,33 @@ fun ChatMessageItem(
 }
 
 @Composable
-private fun AssistantRail(message: ChatMessage) {
+private fun AssistantRail(message: ChatMessage, modifier: Modifier = Modifier) {
     val accent = when {
         message.isJobFailure -> AppTokens.Danger
         message.isStreaming -> AppTokens.Info
         else -> AppTokens.Accent
     }
-    Box(
-        modifier = Modifier
-            .padding(top = 2.dp)
-            .size(18.dp)
-            .clip(CircleShape)
-            .background(accent.copy(alpha = 0.14f)),
-        contentAlignment = Alignment.Center,
+    Column(
+        modifier = modifier.width(18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("◆", color = accent, fontSize = 8.sp)
+        Box(
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .size(18.dp)
+                .clip(CircleShape)
+                .background(accent.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("◆", color = accent, fontSize = 8.sp)
+        }
+        Box(
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .width(1.dp)
+                .weight(1f)
+                .background(AppTokens.BorderSubtle),
+        )
     }
 }
 

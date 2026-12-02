@@ -250,4 +250,18 @@
     <string name="time_minutes">%1$dm</string>
     <string name="time_hours">%1$dh</string>
     <string name="time_days">%1$dd</string>
+    <string name="empty_workspace_ready">Workspace ready</string>
+    <string name="empty_workspace_hint">Ask the agent to inspect, build, or run something on your PC.</string>
+    <string name="empty_command_palette">Command palette</string>
+    <string name="empty_prompt_placeholder">Describe a task for your PC…</string>
+    <string name="palette_group_workspace">Workspace</string>
+    <string name="palette_results">%1$d commands</string>
+    <string name="palette_keyboard_hint">↑↓ navigate · Enter run · Esc close</string>
+    <string name="palette_queue">Chat queue</string>
+    <string name="sessions_today">Today</string>
+    <string name="sessions_yesterday">Yesterday</string>
+    <string name="sessions_earlier">Earlier</string>
+    <string name="composer_chars">%1$d chars</string>
+    <string name="jump_to_latest">Jump to latest</string>
+    <string name="settings_clear_search">Clear search</string>
 </resources>

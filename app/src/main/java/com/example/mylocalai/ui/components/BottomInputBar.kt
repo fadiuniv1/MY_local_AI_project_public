@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -79,6 +80,7 @@ fun BottomInputBar(
     pendingImageCount: Int = 0,
     onClearImages: () -> Unit = {},
     onVoiceClick: () -> Unit = {},
+    onCommandPaletteClick: () -> Unit = {},
     onPlanClick: () -> Unit = {},
     macros: List<MacroShortcut> = defaultMacroShortcuts,
     modifier: Modifier = Modifier
@@ -220,6 +222,18 @@ fun BottomInputBar(
                         )
                     }
 
+                    IconButton(
+                        onClick = onCommandPaletteClick,
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            Icons.Default.Terminal,
+                            contentDescription = stringResource(R.string.palette_title),
+                            tint = AppTokens.TextMuted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+
                     OutlinedTextField(
                         value = inputText,
                         onValueChange = onInputTextChange,
@@ -283,14 +297,30 @@ fun BottomInputBar(
                 }
             }
 
-            Text(
-                text = stringResource(R.string.composer_hint),
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
-                color = AppTokens.TextFaint,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 6.dp),
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 18.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.composer_hint),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                    color = AppTokens.TextFaint,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (inputText.isNotEmpty()) {
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = stringResource(R.string.composer_chars, inputText.length),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                        color = AppTokens.TextFaint,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

@@ -250,4 +250,18 @@
     <string name="time_minutes">%1$dד</string>
     <string name="time_hours">%1$dש</string>
     <string name="time_days">%1$dי</string>
+    <string name="empty_workspace_ready">סביבת העבודה מוכנה</string>
+    <string name="empty_workspace_hint">בקש מהסוכן לבדוק, לבנות או להריץ משהו במחשב.</string>
+    <string name="empty_command_palette">לוח פקודות</string>
+    <string name="empty_prompt_placeholder">תאר משימה למחשב שלך…</string>
+    <string name="palette_group_workspace">סביבת עבודה</string>
+    <string name="palette_results">%1$d פקודות</string>
+    <string name="palette_keyboard_hint">↑↓ ניווט · Enter הפעלה · Esc סגירה</string>
+    <string name="palette_queue">תור שיחות</string>
+    <string name="sessions_today">היום</string>
+    <string name="sessions_yesterday">אתמול</string>
+    <string name="sessions_earlier">מוקדם יותר</string>
+    <string name="composer_chars">%1$d תווים</string>
+    <string name="jump_to_latest">קפוץ לאחרון</string>
+    <string name="settings_clear_search">נקה חיפוש</string>
 </resources>
