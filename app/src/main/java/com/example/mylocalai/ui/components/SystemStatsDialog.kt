@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.example.mylocalai.model.ServerHealthMetrics
 import com.example.mylocalai.model.SoftwareTaskSummary
 import com.example.mylocalai.model.SystemStats
+import java.util.Locale
 
 @Composable
 fun SystemStatsDialog(
@@ -290,8 +291,8 @@ private fun parsePercent(str: String): Float? {
 private fun formatBytes(bytes: Long?): String {
     if (bytes == null) return "N/A"
     return when {
-        bytes >= 1024L * 1024 * 1024 -> "%.2f GB".format(bytes / (1024.0 * 1024 * 1024))
-        bytes >= 1024L * 1024 -> "%.1f MB".format(bytes / (1024.0 * 1024))
+        bytes >= 1024L * 1024 * 1024 -> String.format(Locale.US, "%.2f GB", bytes / (1024.0 * 1024 * 1024))
+        bytes >= 1024L * 1024 -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024))
         bytes >= 1024L -> "${bytes / 1024} KB"
         else -> "$bytes B"
     }
