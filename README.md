@@ -102,18 +102,17 @@ See `PUBLIC_RELEASE.md` for the published `v1.0.0` signed APK and bridge install
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/chat.png" width="230" alt="Chat thread with inline results">
-  <img src="docs/screenshots/chat-details.png" width="230" alt="Tool details and review actions">
-  <img src="docs/screenshots/empty-state.png" width="230" alt="Empty state and quick actions">
+  <img src="docs/screenshots/empty-state.png" width="230" alt="Workspace home and quick actions">
+  <img src="docs/screenshots/chat.png" width="230" alt="Agent chat with message actions">
+  <img src="docs/screenshots/chat-details.png" width="230" alt="Assistant response with actions">
 </p>
 <p align="center">
+  <img src="docs/screenshots/sessions.png" width="230" alt="Session drawer">
   <img src="docs/screenshots/settings.png" width="230" alt="Connection and model settings">
-  <img src="docs/screenshots/sessions.png" width="230" alt="Per-tab session memory drawer">
-  <img src="docs/screenshots/ubuntu-menu.png" width="230" alt="Ubuntu PC menu">
+  <img src="docs/screenshots/ubuntu-menu.png" width="230" alt="Command palette">
 </p>
 
-Internal Tailscale addresses and home-directory paths in the original screenshots were
-replaced with placeholders before publishing.
+Sensitive values in screenshots (Tailscale IPs and local paths) were redacted before publishing.
 
 ## Troubleshooting
 
