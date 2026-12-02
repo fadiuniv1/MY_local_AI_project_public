@@ -213,7 +213,7 @@ fun TopAppBarComponent(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_search)) },
+                            text = { Text(stringResource(R.string.search_hint)) },
                             onClick = { menuExpanded = false; onCommandPaletteClick() }
                         )
                     }
