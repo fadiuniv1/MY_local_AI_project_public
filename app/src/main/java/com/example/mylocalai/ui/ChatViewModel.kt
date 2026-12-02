@@ -1811,7 +1811,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun fetchSystemStats() {
         viewModelScope.launch {
             _uiState.update { it.copy(isFetchingStats = true) }
-            val baseUrl = _uiState.value.activeBaseUrl
+            val baseUrl = _uiState.value.agentBaseUrl
             val result = chatRepository.fetchSystemStats(baseUrl)
 
             result.onSuccess { stats ->
@@ -1844,7 +1844,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     serverLogsSaveError = null
                 )
             }
-            val baseUrl = _uiState.value.activeBaseUrl
+            val baseUrl = _uiState.value.agentBaseUrl
             val result = chatRepository.fetchServerLogs(baseUrl, lines)
 
             result.onSuccess { logs ->
