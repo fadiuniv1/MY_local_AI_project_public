@@ -16,16 +16,18 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,14 +41,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.example.mylocalai.model.ConnectionMode
 import com.example.mylocalai.notification.NotificationTarget
 import kotlinx.coroutines.flow.collect
 import androidx.compose.foundation.lazy.LazyColumn
@@ -60,7 +61,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -101,6 +101,7 @@ import com.example.mylocalai.ui.components.ServerLogsDialog
 import com.example.mylocalai.ui.components.SettingsDialog
 import com.example.mylocalai.ui.components.SystemStatsDialog
 import com.example.mylocalai.ui.components.TopAppBarComponent
+import com.example.mylocalai.ui.components.WorkspaceEmptyState
 import com.example.mylocalai.ui.components.RemoteFileExplorerDialog
 import com.example.mylocalai.ui.components.BridgeToolsDialog
 import com.example.mylocalai.ui.components.JobsDialog
@@ -290,7 +291,8 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
         }
     }
 
-    // Auto-scroll to bottom as tokens/logs stream or new messages arrive
+    // Follow streaming output only while the reader is already near the bottom.
+    // If they scroll up to inspect logs, new tokens must not yank them away.
     LaunchedEffect(
         uiState.messages.size,
         uiState.messages.lastOrNull()?.content?.length,
@@ -298,7 +300,10 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
         uiState.messages.lastOrNull()?.actionSummary?.length
     ) {
         if (uiState.messages.isNotEmpty()) {
-            coroutineScope.launch {
+            val visible = listState.layoutInfo.visibleItemsInfo
+            val lastVisible = visible.lastOrNull()?.index ?: -1
+            val nearBottom = lastVisible < 0 || lastVisible >= listState.layoutInfo.totalItemsCount - 2
+            if (nearBottom) {
                 listState.animateScrollToItem(uiState.messages.size - 1)
             }
         }
@@ -358,6 +363,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 queuedCount = uiState.queuedCount,
                 onQueueClick = { viewModel.openQueueDialog() },
                 currentTaskGoal = uiState.sessionTaskInfo[uiState.sessionId]?.goal,
+                sessionTitle = uiState.sessions.firstOrNull { it.sessionId == uiState.sessionId }?.title,
                 onModeToggle = { viewModel.setConnectionMode(it) },
                 onModelSelected = { viewModel.selectModel(it) },
                 onNewChatClick = {
@@ -402,6 +408,10 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 onAttachImageClick = { imagePickerLauncher.launch("image/*") },
                 pendingImageCount = uiState.pendingChatImages.size,
                 onClearImages = viewModel::clearChatImages,
+                onCommandPaletteClick = {
+                    focusManager.clearFocus()
+                    showCommandPalette = true
+                },
                 onPlanClick = {
                     focusManager.clearFocus()
                     viewModel.requestPlan(uiState.inputText)
@@ -506,7 +516,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             }
             Box(modifier = Modifier.fillMaxSize().weight(1f)) {
             if (uiState.messages.isEmpty()) {
-                ChatEmptyState(
+                WorkspaceEmptyState(
                     connectionMode = uiState.connectionMode,
                     isConnected = uiState.isConnected,
                     onSuggestionClick = { prompt ->
@@ -514,6 +524,8 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                     },
                     onOpenFilesClick = { viewModel.openRemoteFiles() },
                     onOpenStatsClick = { viewModel.openSystemStats() },
+                    onOpenPaletteClick = { showCommandPalette = true },
+                    onOpenSettingsClick = { viewModel.openSettings() },
                     onContinueTask = { viewModel.continueLastTask() },
                     canContinueTask = uiState.sessionTaskInfo[uiState.sessionId]?.goal?.isNotBlank() == true
                 )
@@ -603,6 +615,17 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                     }
                 }
             }
+            JumpToLatestFab(
+                visible = uiState.messages.isNotEmpty() && listState.canScrollForward,
+                onClick = {
+                    coroutineScope.launch {
+                        listState.animateScrollToItem((listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(14.dp),
+            )
         }
         }
     }
@@ -652,6 +675,18 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             onOpenSettings = { viewModel.openSettings() },
 
             onOpenAbout = { showAboutDialog = true },
+
+            onOpenFiles = { viewModel.openRemoteFiles() },
+
+            onOpenStats = { viewModel.openSystemStats() },
+
+            onOpenLogs = { viewModel.openServerLogs() },
+
+            onOpenQueue = { viewModel.openQueueDialog() },
+
+            onOpenBridgeTools = { viewModel.openBridgeTools() },
+
+            onOpenAudit = { viewModel.openAuditHistory() },
 
         )
 
@@ -1062,168 +1097,32 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     }
 }
 
+/**
+ * Floating affordance shown when the reader has scrolled away from the newest
+ * output. Kept in its own composable so the animation overload is resolved at
+ * top level instead of picking up the enclosing ColumnScope receiver.
+ */
 @Composable
-private fun ChatEmptyState(
-    connectionMode: ConnectionMode,
-    isConnected: Boolean,
-    onSuggestionClick: (String) -> Unit,
-    onOpenFilesClick: () -> Unit,
-    onOpenStatsClick: () -> Unit,
-    onContinueTask: () -> Unit = {},
-    canContinueTask: Boolean = false,
-    modifier: Modifier = Modifier
+private fun JumpToLatestFab(
+    visible: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp)
-            .verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn() + slideInVertically { it / 2 },
+        exit = fadeOut() + slideOutVertically { it / 2 },
+        modifier = modifier,
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-            shape = CircleShape,
-            modifier = Modifier.size(56.dp)
+        SmallFloatingActionButton(
+            onClick = onClick,
+            containerColor = com.example.mylocalai.ui.theme.AppTokens.SurfaceOverlay,
+            contentColor = com.example.mylocalai.ui.theme.AppTokens.Accent,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Default.Terminal,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(28.dp)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Text(
-            text = "MY local AI",
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Surface(
-            color = if (isConnected) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
-            shape = CircleShape
-        ) {
-            Text(
-                text = if (isConnected) {
-                    if (connectionMode == ConnectionMode.AGENT) stringResource(R.string.status_agent_active) else stringResource(R.string.status_chat_active)
-                } else {
-                    stringResource(R.string.status_offline_detail)
-                },
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = if (isConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+            Icon(
+                imageVector = Icons.Default.ArrowDownward,
+                contentDescription = stringResource(R.string.jump_to_latest),
             )
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        Text(
-            text = stringResource(R.string.quick_actions),
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            EmptyStateActionCard(
-                icon = "📁",
-                title = stringResource(R.string.empty_browse),
-                subtitle = stringResource(R.string.browse_pc_sub),
-                onClick = onOpenFilesClick
-            )
-            EmptyStateActionCard(
-                icon = "📊",
-                title = stringResource(R.string.empty_health),
-                subtitle = stringResource(R.string.health_sub),
-                onClick = onOpenStatsClick
-            )
-        }
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        Text(
-            text = stringResource(R.string.empty_try_prompt),
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            AssistChip(
-                onClick = { onSuggestionClick("What can you tell me about this Ubuntu PC?") },
-                label = { Text("🖥️ " + stringResource(R.string.empty_browse)) }
-            )
-            AssistChip(
-                onClick = { onSuggestionClick("Create a small website with HTML and CSS in a folder on the Desktop") },
-                label = { Text("🌐 " + stringResource(R.string.empty_build_site)) }
-            )
-            AssistChip(
-                onClick = { onSuggestionClick("Show the last 30 lines of the agent-bridge journal") },
-                label = { Text("📜 " + stringResource(R.string.empty_logs)) }
-            )
-            AssistChip(
-                onClick = { onSuggestionClick("Explain a file in ~/agent-bridge") },
-                label = { Text("📄 " + stringResource(R.string.empty_explain_file)) }
-            )
-            if (canContinueTask) {
-                AssistChip(
-                    onClick = onContinueTask,
-                    label = { Text("↻ " + stringResource(R.string.empty_continue)) }
-                )
-            }
         }
     }
 }
-
-@Composable
-private fun EmptyStateActionCard(
-    icon: String,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit
-) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(icon, fontSize = 20.sp)
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-

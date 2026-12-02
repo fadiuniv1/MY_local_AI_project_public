@@ -250,4 +250,18 @@
     <string name="time_minutes">%1$dد</string>
     <string name="time_hours">%1$dس</string>
     <string name="time_days">%1$dي</string>
+    <string name="empty_workspace_ready">مساحة العمل جاهزة</string>
+    <string name="empty_workspace_hint">اطلب من الوكيل فحص أو بناء أو تشغيل شيء على حاسوبك.</string>
+    <string name="empty_command_palette">لوحة الأوامر</string>
+    <string name="empty_prompt_placeholder">صف مهمة لحاسوبك…</string>
+    <string name="palette_group_workspace">مساحة العمل</string>
+    <string name="palette_results">%1$d أوامر</string>
+    <string name="palette_keyboard_hint">↑↓ تنقل · Enter تشغيل · Esc إغلاق</string>
+    <string name="palette_queue">قائمة انتظار الدردشة</string>
+    <string name="sessions_today">اليوم</string>
+    <string name="sessions_yesterday">أمس</string>
+    <string name="sessions_earlier">أقدم</string>
+    <string name="composer_chars">%1$d حرفًا</string>
+    <string name="jump_to_latest">الانتقال إلى الأحدث</string>
+    <string name="settings_clear_search">مسح البحث</string>
 </resources>

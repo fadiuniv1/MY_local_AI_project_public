@@ -20,12 +20,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -130,6 +132,23 @@ fun SettingsDialog(
             keywords.any { it.contains(search, ignoreCase = true) }
         }
 
+    val searchIndex = listOf(
+        stringResource(R.string.settings_section_mode),
+        stringResource(R.string.settings_section_connection),
+        stringResource(R.string.settings_section_prompt),
+        stringResource(R.string.settings_section_model),
+        stringResource(R.string.settings_section_language),
+        stringResource(R.string.settings_notifications),
+        stringResource(R.string.settings_tab_advanced),
+        stringResource(R.string.settings_section_tools),
+        stringResource(R.string.settings_section_diagnostics),
+        stringResource(R.string.settings_section_about),
+        "agent", "chat", "mode", "url", "endpoint", "prompt", "model",
+        "terminal", "language", "notification", "delegate", "tool",
+        "debug", "legacy", "about", "version", "update",
+    )
+    val hasSearchResults = search.isBlank() || searchIndex.any { it.contains(search, ignoreCase = true) }
+
     AppBottomSheet(onDismiss = onDismiss, fillHeight = true) {
         SheetHeader(
             title = stringResource(R.string.connection_model_settings),
@@ -147,6 +166,21 @@ fun SettingsDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = AppTokens.TextFaint,
                 )
+            },
+            leadingIcon = {
+                Icon(Icons.Default.Search, contentDescription = null, tint = AppTokens.TextFaint, modifier = Modifier.size(18.dp))
+            },
+            trailingIcon = {
+                if (query.isNotBlank()) {
+                    IconButton(onClick = { query = "" }) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = stringResource(R.string.settings_clear_search),
+                            tint = AppTokens.TextFaint,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
             },
             singleLine = true,
             shape = RoundedCornerShape(10.dp),
@@ -207,7 +241,7 @@ fun SettingsDialog(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp),
         ) {
-            if (search.isNotBlank() && activeTab != SettingsTab.ABOUT) {
+            if (search.isNotBlank() && !hasSearchResults) {
                 Text(
                     text = stringResource(R.string.settings_no_results, query),
                     style = MaterialTheme.typography.bodySmall,

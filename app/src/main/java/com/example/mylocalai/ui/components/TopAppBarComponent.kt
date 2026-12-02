@@ -73,6 +73,7 @@ fun TopAppBarComponent(
     queuedCount: Int = 0,
     onQueueClick: () -> Unit = {},
     currentTaskGoal: String? = null,
+    sessionTitle: String? = null,
     onModeToggle: (ConnectionMode) -> Unit,
     onModelSelected: (String) -> Unit,
     onNewChatClick: () -> Unit,
@@ -145,6 +146,14 @@ fun TopAppBarComponent(
                         text = stringResource(R.string.continuing, currentTaskGoal.orEmpty()),
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
                         color = AppTokens.Accent.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else if (!sessionTitle.isNullOrBlank()) {
+                    Text(
+                        text = sessionTitle,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                        color = AppTokens.TextFaint,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

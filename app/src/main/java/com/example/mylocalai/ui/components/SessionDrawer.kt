@@ -184,58 +184,84 @@ fun SessionDrawer(
                 )
             }
         } else {
+            val groupedSessions = SessionDayGroup.entries.map { group ->
+                group to sessions.filter { sessionDayGroup(it.lastUpdated) == group }
+            }.filter { it.second.isNotEmpty() }
+
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                items(items = sessions, key = { it.sessionId }) { session ->
-                    val dismissState = rememberSwipeToDismissBoxState(
-                        confirmValueChange = { value ->
-                            if (value == SwipeToDismissBoxValue.EndToStart) {
-                                onDeleteSession(session.sessionId)
-                                true
-                            } else {
-                                false
-                            }
+                groupedSessions.forEach { (group, groupSessions) ->
+                    item(key = "session-group-${group.name}") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(group.labelRes).uppercase(),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                                color = AppTokens.TextFaint,
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = groupSessions.size.toString(),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                                color = AppTokens.TextFaint,
+                            )
                         }
-                    )
-                    SwipeToDismissBox(
-                        state = dismissState,
-                        enableDismissFromStartToEnd = false,
-                        backgroundContent = {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 6.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(AppTokens.Danger.copy(alpha = 0.16f))
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                contentAlignment = Alignment.CenterEnd,
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = stringResource(R.string.chip_delete),
-                                        color = AppTokens.Danger,
-                                        style = MaterialTheme.typography.labelMedium,
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Icon(
-                                        Icons.Default.DeleteOutline,
-                                        contentDescription = null,
-                                        tint = AppTokens.Danger,
-                                        modifier = Modifier.size(18.dp),
-                                    )
+                    }
+                    items(items = groupSessions, key = { it.sessionId }) { session ->
+                        val dismissState = rememberSwipeToDismissBoxState(
+                            confirmValueChange = { value ->
+                                if (value == SwipeToDismissBoxValue.EndToStart) {
+                                    onDeleteSession(session.sessionId)
+                                    true
+                                } else {
+                                    false
                                 }
                             }
-                        },
-                    ) {
-                        SessionRow(
-                            session = session,
-                            info = sessionTaskInfo[session.sessionId],
-                            selected = session.sessionId == selectedSessionId,
-                            onClick = { onSelectSession(session.sessionId) },
                         )
+                        SwipeToDismissBox(
+                            state = dismissState,
+                            enableDismissFromStartToEnd = false,
+                            backgroundContent = {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 6.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(AppTokens.Danger.copy(alpha = 0.16f))
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    contentAlignment = Alignment.CenterEnd,
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = stringResource(R.string.chip_delete),
+                                            color = AppTokens.Danger,
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Icon(
+                                            Icons.Default.DeleteOutline,
+                                            contentDescription = null,
+                                            tint = AppTokens.Danger,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                            },
+                        ) {
+                            SessionRow(
+                                session = session,
+                                info = sessionTaskInfo[session.sessionId],
+                                selected = session.sessionId == selectedSessionId,
+                                onClick = { onSelectSession(session.sessionId) },
+                            )
+                        }
                     }
                 }
             }
