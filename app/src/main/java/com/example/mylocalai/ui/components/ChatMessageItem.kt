@@ -94,6 +94,7 @@ fun ChatMessageItem(
     onUndoWrite: (String, String) -> Unit = { _, _ -> },
     onDiagnoseClick: (String) -> Unit = {},
     onCopyClick: (String) -> Unit = {},
+    onShareMessage: (String) -> Unit = {},
     onRegenerateClick: () -> Unit = {},
     onEditClick: (String) -> Unit = {},
     onOpenTask: (String) -> Unit = {},
@@ -188,7 +189,11 @@ fun ChatMessageItem(
                             color = Color.White
                         )
                     }
-                    Row {
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TextButton(
+                            onClick = { onCopyClick(message.content) },
+                            modifier = Modifier.padding(top = 2.dp)
+                        ) { Text(stringResource(R.string.chip_copy), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f)) }
                         TextButton(
                             onClick = { onEditClick(message.content) },
                             modifier = Modifier.padding(top = 2.dp)
@@ -209,10 +214,11 @@ fun ChatMessageItem(
 
                         if (!message.isStreaming && !hasError) {
                             Spacer(modifier = Modifier.size(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AssistChip(onClick = { onCopyClick(message.content) }, label = { Text("⧉ " + stringResource(R.string.chip_copy)) })
-                                AssistChip(onClick = { onReviewClick(message.id) }, label = { Text("🔍 " + stringResource(R.string.chip_review)) })
-                                AssistChip(onClick = onRegenerateClick, label = { Text("↻ " + stringResource(R.string.chip_regenerate)) })
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                AssistChip(onClick = { onCopyClick(message.content) }, label = { Text(stringResource(R.string.chip_copy)) })
+                                AssistChip(onClick = { onShareMessage(message.content) }, label = { Text(stringResource(R.string.chip_share)) })
+                                AssistChip(onClick = { onReviewClick(message.id) }, label = { Text(stringResource(R.string.chip_review)) })
+                                AssistChip(onClick = onRegenerateClick, label = { Text(stringResource(R.string.chip_regenerate)) })
                             }
                         }
 

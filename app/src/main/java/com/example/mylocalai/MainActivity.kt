@@ -276,19 +276,24 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
         Toast.makeText(context, context.getString(R.string.toast_copied), Toast.LENGTH_SHORT).show()
     }
 
-    fun exportChat() {
-        val text = uiState.messages.joinToString("\n\n") { msg ->
-            "${msg.role.uppercase()}: ${msg.content}"
-        }.ifBlank { "Empty chat" }
+    fun shareText(text: String) {
+        if (text.isBlank()) return
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
         }
         runCatching {
-            context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.export_chat)))
+            context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.chip_share)))
         }.onFailure {
             Toast.makeText(context, context.getString(R.string.toast_no_share_app), Toast.LENGTH_SHORT).show()
         }
+    }
+
+    fun exportChat() {
+        val text = uiState.messages.joinToString("\n\n") { msg ->
+            "${msg.role.uppercase()}: ${msg.content}"
+        }.ifBlank { "Empty chat" }
+        shareText(text)
     }
 
     // Follow streaming output only while the reader is already near the bottom.
@@ -601,6 +606,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                             },
                             onDiagnoseClick = viewModel::askAgentToDiagnose,
                             onCopyClick = { handleCopyCode(it) },
+                            onShareMessage = { shareText(it) },
                             onRegenerateClick = { viewModel.regenerateLastAssistant() },
                             onEditClick = { viewModel.updateInputText(it) },
                             onOpenTask = { taskId ->
