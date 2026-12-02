@@ -1,14 +1,19 @@
 package com.example.mylocalai.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddComment
@@ -16,15 +21,16 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Work
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,19 +38,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mylocalai.R
+import com.example.mylocalai.ui.theme.AppMono
+import com.example.mylocalai.ui.theme.AppTokens
 
-data class CommandAction(
+private data class CommandAction(
     val id: String,
     val title: String,
+    val group: String,
     val icon: ImageVector,
     val onSelect: () -> Unit,
 )
 
+/**
+ * OpenCode-style command palette, surfaced as a bottom sheet on touch devices.
+ * Actions are grouped, searchable and rendered with the same dense row rhythm
+ * as the rest of the workspace.
+ */
 @Composable
 fun CommandPalette(
     onDismiss: () -> Unit,
@@ -58,41 +74,148 @@ fun CommandPalette(
     onOpenAbout: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
+    val navigate = stringResource(R.string.palette_group_navigate)
+    val session = stringResource(R.string.palette_group_session)
+    val system = stringResource(R.string.palette_group_system)
+
     val actions = listOf(
-        CommandAction("new_chat", stringResource(R.string.cd_new_chat), Icons.Default.AddComment, { onDismiss(); onNewChat() }),
-        CommandAction("clear_queue", stringResource(R.string.action_clear), Icons.Default.DeleteSweep, { onDismiss(); onClearQueue() }),
-        CommandAction("refresh_models", stringResource(R.string.refresh_models), Icons.Default.Refresh, { onDismiss(); onRefreshModels() }),
-        CommandAction("export_chat", stringResource(R.string.export_chat), Icons.Default.FileDownload, { onDismiss(); onExportChat() }),
-        CommandAction("jobs", "Background jobs", Icons.Default.Terminal, { onDismiss(); onOpenJobs() }),
-        CommandAction("tasks", "Software tasks", Icons.Default.Work, { onDismiss(); onOpenTasks() }),
-        CommandAction("settings", stringResource(R.string.nav_settings), Icons.Default.Settings, { onDismiss(); onOpenSettings() }),
-        CommandAction("about", stringResource(R.string.about_title), Icons.Default.Info, { onDismiss(); onOpenAbout() }),
+        CommandAction("new_chat", stringResource(R.string.cd_new_chat), navigate, Icons.Default.AddComment) {
+            onDismiss(); onNewChat()
+        },
+        CommandAction("jobs", stringResource(R.string.drawer_background_jobs), navigate, Icons.Default.Terminal) {
+            onDismiss(); onOpenJobs()
+        },
+        CommandAction("tasks", "Software tasks", navigate, Icons.Default.Work) {
+            onDismiss(); onOpenTasks()
+        },
+        CommandAction("settings", stringResource(R.string.nav_settings), navigate, Icons.Default.Settings) {
+            onDismiss(); onOpenSettings()
+        },
+        CommandAction("about", stringResource(R.string.about_title), navigate, Icons.Default.Info) {
+            onDismiss(); onOpenAbout()
+        },
+        CommandAction("clear_queue", stringResource(R.string.action_clear), session, Icons.Default.DeleteSweep) {
+            onDismiss(); onClearQueue()
+        },
+        CommandAction("export_chat", stringResource(R.string.export_chat), session, Icons.Default.FileDownload) {
+            onDismiss(); onExportChat()
+        },
+        CommandAction("refresh_models", stringResource(R.string.refresh_models), system, Icons.Default.Refresh) {
+            onDismiss(); onRefreshModels()
+        },
     )
+
     val filtered = remember(query, actions) {
         val q = query.trim().lowercase()
-        if (q.isEmpty()) actions else actions.filter { it.title.lowercase().contains(q) || it.id.contains(q) }
+        if (q.isEmpty()) actions
+        else actions.filter {
+            it.title.lowercase().contains(q) || it.id.contains(q) || it.group.lowercase().contains(q)
+        }
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.search_hint), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedTextField(
-                    value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                    singleLine = true, placeholder = { Text(stringResource(R.string.search_hint)) },
+
+    AppBottomSheet(onDismiss = onDismiss) {
+        SheetHeader(
+            title = stringResource(R.string.palette_title),
+            subtitle = stringResource(R.string.palette_hint),
+            icon = Icons.Default.Search,
+            onClose = onDismiss,
+        )
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = {
+                Text(
+                    text = stringResource(R.string.palette_search),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppTokens.TextFaint,
                 )
+            },
+            leadingIcon = {
+                Icon(Icons.Default.Search, contentDescription = null, tint = AppTokens.TextFaint, modifier = Modifier.size(18.dp))
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(10.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = AppTokens.SurfaceRaised,
+                unfocusedContainerColor = AppTokens.SurfaceRaised,
+                focusedBorderColor = AppTokens.Accent.copy(alpha = 0.6f),
+                unfocusedBorderColor = AppTokens.BorderSubtle,
+                cursorColor = AppTokens.Accent,
+            ),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.68f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        ) {
+            if (filtered.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.palette_no_results),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AppTokens.TextFaint,
+                    )
+                }
+            } else {
+                var lastGroup = ""
                 filtered.forEach { action ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { action.onSelect() }.padding(vertical = 10.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(action.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                        Spacer(Modifier.size(10.dp))
-                        Text(action.title, style = MaterialTheme.typography.bodyLarge)
+                    if (action.group != lastGroup) {
+                        lastGroup = action.group
+                        SectionLabel(action.group)
                     }
+                    Surface(
+                        onClick = action.onSelect,
+                        color = androidx.compose.ui.graphics.Color.Transparent,
+                        shape = RoundedCornerShape(9.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(AppTokens.SurfaceRaised),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = action.icon,
+                                    contentDescription = null,
+                                    tint = AppTokens.Accent,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = action.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = AppTokens.TextBase,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = action.id,
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                                color = AppTokens.TextFaint,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.size(2.dp))
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) } },
-    )
+        }
+    }
 }

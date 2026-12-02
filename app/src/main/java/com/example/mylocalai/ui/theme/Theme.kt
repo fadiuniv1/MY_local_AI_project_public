@@ -34,7 +34,13 @@ private val DarkColorScheme = darkColorScheme(
     surface = SurfaceDark,
     onSurface = OnSurfaceDark,
     surfaceVariant = SurfaceVariantDark,
-    onSurfaceVariant = OnSurfaceVariantDark
+    onSurfaceVariant = OnSurfaceVariantDark,
+    outline = AppTokens.Border,
+    outlineVariant = AppTokens.BorderSubtle,
+    surfaceContainer = AppTokens.SurfaceBase,
+    surfaceContainerHigh = AppTokens.SurfaceRaised,
+    surfaceContainerHighest = AppTokens.SurfaceOverlay,
+    scrim = AppTokens.Scrim,
 )
 
 @Composable
@@ -44,6 +50,8 @@ fun MYLocalAITheme(
 ) {
     MaterialTheme(
         colorScheme = DarkColorScheme,
+        typography = AppTypography,
+        shapes = AppShapes,
         content = content
     )
 }

@@ -275,6 +275,21 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
         Toast.makeText(context, context.getString(R.string.toast_copied), Toast.LENGTH_SHORT).show()
     }
 
+    fun exportChat() {
+        val text = uiState.messages.joinToString("\n\n") { msg ->
+            "${msg.role.uppercase()}: ${msg.content}"
+        }.ifBlank { "Empty chat" }
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        runCatching {
+            context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.export_chat)))
+        }.onFailure {
+            Toast.makeText(context, context.getString(R.string.toast_no_share_app), Toast.LENGTH_SHORT).show()
+        }
+    }
+
     // Auto-scroll to bottom as tokens/logs stream or new messages arrive
     LaunchedEffect(
         uiState.messages.size,
@@ -302,82 +317,32 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet {
-                Column(modifier = Modifier.fillMaxHeight()) {
-                    TextButton(
-                        onClick = {
-                            viewModel.createNewSession()
-                            coroutineScope.launch { drawerState.close() }
-                        },
-                        modifier = Modifier.fillMaxWidth().padding(12.dp)
-                    ) { Text("＋ " + stringResource(R.string.nav_new_chat)) }
-                    TextButton(
-                        onClick = {
-                            showUbuntuMenu = true
-                            coroutineScope.launch { drawerState.close() }
-                        },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-                    ) { Text("🖥️ " + stringResource(R.string.ubuntu_pc_subtitle)) }
-                    OutlinedTextField(
-                        value = uiState.sessionSearchQuery,
-                        onValueChange = viewModel::updateSessionSearch,
-                        label = { Text(stringResource(R.string.search_hint)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-                    )
-                    LazyColumn(modifier = Modifier.weight(1f)) {
-                        items(items = uiState.sessions, key = { it.sessionId }) { session ->
-                            val dismissState = rememberSwipeToDismissBoxState(
-                                confirmValueChange = { value ->
-                                    if (value == SwipeToDismissBoxValue.EndToStart) {
-                                        viewModel.deleteSession(session.sessionId)
-                                        true
-                                    } else false
-                                }
-                            )
-                            SwipeToDismissBox(
-                                state = dismissState,
-                                enableDismissFromStartToEnd = false,
-                                backgroundContent = {
-                                    Box(
-                                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                        contentAlignment = androidx.compose.ui.Alignment.CenterEnd
-                                    ) { Text("Delete", color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
-                                }
-                            ) {
-                                NavigationDrawerItem(
-                                    label = {
-                                        Column {
-                                            Text(session.title, maxLines = 1)
-                                            uiState.sessionTaskInfo[session.sessionId]?.let { info ->
-                                                if (info.goal.isNotBlank()) {
-                                                    Text(
-                                                        text = "↳ ${info.goal} · ${info.status}",
-                                                        maxLines = 1,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.primary,
-                                                    )
-                                                }
-                                            }
-                                            Text(
-                                                text = if (session.preview.isBlank()) stringResource(R.string.no_messages) else "${session.messageCount} messages · ${session.preview.replace('\n', ' ')}",
-                                                maxLines = 2,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    },
-                                    selected = session.sessionId == uiState.sessionId,
-                                    onClick = {
-                                        viewModel.switchSession(session.sessionId)
-                                        coroutineScope.launch { drawerState.close() }
-                                    },
-                                    modifier = Modifier.padding(horizontal = 12.dp)
-                                )
-                            }
-                        }
-                    }
-                }
+            ModalDrawerSheet(
+                drawerContainerColor = com.example.mylocalai.ui.theme.AppTokens.BgDeep,
+                drawerContentColor = com.example.mylocalai.ui.theme.AppTokens.TextBase,
+                drawerShape = androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp),
+            ) {
+                com.example.mylocalai.ui.components.SessionDrawer(
+                    sessions = uiState.sessions,
+                    selectedSessionId = uiState.sessionId,
+                    sessionTaskInfo = uiState.sessionTaskInfo,
+                    searchQuery = uiState.sessionSearchQuery,
+                    isConnected = uiState.isConnected,
+                    onSearchChange = viewModel::updateSessionSearch,
+                    onNewChat = {
+                        viewModel.createNewSession()
+                        coroutineScope.launch { drawerState.close() }
+                    },
+                    onOpenPc = {
+                        showUbuntuMenu = true
+                        coroutineScope.launch { drawerState.close() }
+                    },
+                    onSelectSession = { sessionId ->
+                        viewModel.switchSession(sessionId)
+                        coroutineScope.launch { drawerState.close() }
+                    },
+                    onDeleteSession = { sessionId -> viewModel.deleteSession(sessionId) },
+                )
             }
         }
     ) {
@@ -406,20 +371,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 onCommandPaletteClick = { showCommandPalette = true },
                 onRetryConnection = { viewModel.refreshServerCapabilities() },
                 onRefreshModels = { viewModel.refreshServerCapabilities() },
-                onExportChat = {
-                    val text = uiState.messages.joinToString("\n\n") { msg ->
-                        "${msg.role.uppercase()}: ${msg.content}"
-                    }.ifBlank { "Empty chat" }
-                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, text)
-                    }
-                    runCatching {
-                        context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.export_chat)))
-                    }.onFailure {
-                        Toast.makeText(context, context.getString(R.string.toast_no_share_app), Toast.LENGTH_SHORT).show()
-                    }
-                },
+                onExportChat = { exportChat() },
                 onNavigationClick = { coroutineScope.launch { drawerState.open() } },
                 onClearConversationClick = { viewModel.requestClearCurrentConversation() },
                 onClearAllChatsClick = { viewModel.requestClearAllChats() }
@@ -693,9 +645,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
 
             onRefreshModels = { viewModel.refreshServerCapabilities() },
 
-            onExportChat = { },
-
-            onOpenJobs = { viewModel.openJobs() },
+            onExportChat = { exportChat() },            onOpenJobs = { viewModel.openJobs() },
 
             onOpenTasks = { viewModel.openSoftwareTasks() },
 
@@ -744,6 +694,10 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             },
             onRefreshModels = { viewModel.refreshServerCapabilities() },
             onDismiss = { viewModel.closeSettings() },
+            onOpenAbout = {
+                viewModel.closeSettings()
+                showAboutDialog = true
+            },
             onSave = { mode, agentUrl, pureChatUrl, systemPrompt, model, terminalTheme ->
                 viewModel.saveSettings(mode, agentUrl, pureChatUrl, systemPrompt, model, terminalTheme)
             }

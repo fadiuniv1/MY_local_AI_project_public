@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mylocalai.model.JobDto
 import com.example.mylocalai.update.WorkSort
+import com.example.mylocalai.ui.theme.AppTokens
 import com.example.mylocalai.ui.theme.SuccessGreen
 
 @Composable
@@ -75,41 +76,20 @@ fun JobsDialog(
     val sortedJobs = WorkSort.sortJobs(jobs, { it.status }, { it.display_id ?: it.job_id })
     val clipboardManager = LocalClipboardManager.current
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Terminal,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Column {
-                    Text(
-                        text = "Background Jobs",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Monitored over HTTP · Survives disconnects",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.78f),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+    AppBottomSheet(onDismiss = onDismiss, fillHeight = true) {
+        SheetHeader(
+            title = "Background Jobs",
+            subtitle = "Monitored over HTTP · Survives disconnects",
+            icon = Icons.Default.Terminal,
+            onClose = onDismiss,
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
                 if (loading && jobs.isEmpty()) {
                     Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(strokeWidth = 2.5.dp)
@@ -196,13 +176,16 @@ fun JobsDialog(
                     }
                 }
             }
-        },
-        confirmButton = {
+        HorizontalDivider(color = AppTokens.BorderSubtle)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.End,
+        ) {
             TextButton(onClick = onDismiss) {
                 Text("Close", fontWeight = FontWeight.SemiBold)
             }
         }
-    )
+    }
 }
 
 @Composable

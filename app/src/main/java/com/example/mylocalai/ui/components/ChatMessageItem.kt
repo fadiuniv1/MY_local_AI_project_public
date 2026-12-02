@@ -60,8 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mylocalai.model.ChatMessage
 import com.example.mylocalai.model.ToolResultDto
-import com.example.mylocalai.ui.theme.AssistantBubbleColor
-import com.example.mylocalai.ui.theme.UserBubbleColor
+import com.example.mylocalai.ui.theme.AppMono
+import com.example.mylocalai.ui.theme.AppTokens
 
 /** Extract distinct absolute PC file paths from agent prose, for inline preview chips. */
 internal fun extractMentionedFilePaths(text: String): List<String> {
@@ -114,27 +114,41 @@ fun ChatMessageItem(
     }
     val chipFiles = (mentionedFiles + toolFiles).distinct().take(8)
 
-    Box(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp, horizontal = 12.dp),
-        contentAlignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart
+            .padding(vertical = 6.dp, horizontal = 12.dp),
+        horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
+        verticalAlignment = Alignment.Top,
     ) {
+        if (!isUser) {
+            AssistantRail(message)
+            Spacer(Modifier.width(8.dp))
+        }
         Surface(
             shape = if (isUser) {
-                RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 4.dp)
+                RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = 14.dp, bottomEnd = 4.dp)
             } else {
-                RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 4.dp, bottomEnd = 16.dp)
+                RoundedCornerShape(topStart = 4.dp, topEnd = 12.dp, bottomStart = 12.dp, bottomEnd = 12.dp)
             },
-            color = if (isUser) UserBubbleColor else AssistantBubbleColor,
-            tonalElevation = 2.dp,
-            modifier = Modifier
-                .widthIn(max = 340.dp)
-                .pointerInput(isUser, message.content) {
-                    if (isUser) detectTapGestures(onDoubleTap = { onResendPrompt(message.content) })
-                }
+            color = if (isUser) AppTokens.UserBubble else AppTokens.AssistantPane,
+            tonalElevation = if (isUser) 2.dp else 0.dp,
+            border = if (isUser) null else androidx.compose.foundation.BorderStroke(1.dp, AppTokens.BorderSubtle),
+            modifier = if (isUser) {
+                Modifier
+                    .widthIn(max = 340.dp)
+                    .pointerInput(isUser, message.content) {
+                        detectTapGestures(onDoubleTap = { onResendPrompt(message.content) })
+                    }
+            } else {
+                Modifier.weight(1f)
+            }
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
+                if (!isUser) {
+                    AssistantMeta(message)
+                    Spacer(Modifier.size(6.dp))
+                }
 
                 // 1. Dedicated Agent Terminal & Execution Logs View (Above text reply)
                 if (!isUser && message.actionSummary.isNotBlank()) {
@@ -360,6 +374,71 @@ fun ChatMessageItem(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AssistantRail(message: ChatMessage) {
+    val accent = when {
+        message.isJobFailure -> AppTokens.Danger
+        message.isStreaming -> AppTokens.Info
+        else -> AppTokens.Accent
+    }
+    Box(
+        modifier = Modifier
+            .padding(top = 2.dp)
+            .size(18.dp)
+            .clip(CircleShape)
+            .background(accent.copy(alpha = 0.14f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("◆", color = accent, fontSize = 8.sp)
+    }
+}
+
+@Composable
+private fun AssistantMeta(message: ChatMessage) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.assistant_label).uppercase(),
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+            color = AppTokens.TextFaint,
+        )
+        if (message.isStreaming) {
+            Spacer(Modifier.width(6.dp))
+            CircularProgressIndicator(
+                modifier = Modifier.size(9.dp),
+                strokeWidth = 1.2.dp,
+                color = AppTokens.Info,
+            )
+        }
+        message.elapsedSeconds?.let { seconds ->
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "${seconds}s",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                color = AppTokens.TextFaint,
+            )
+        }
+        message.jobStatus?.takeIf { it.isNotBlank() }?.let { status ->
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = status.uppercase(),
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                color = AppTokens.Warning.copy(alpha = 0.9f),
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        if (message.queuePosition != null) {
+            Text(
+                text = "#${message.queuePosition}",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                color = AppTokens.Warning,
+            )
         }
     }
 }
