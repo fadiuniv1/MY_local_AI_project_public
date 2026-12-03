@@ -3,6 +3,11 @@
 All notable changes to the Android client. Server changes are in the
 `agent-bridge` repository.
 
+## Unreleased (2026-12-03, session management)
+- Session drawer: long-press a session to rename or pin/unpin it. Pinned sessions sort first.
+- Room schema v4 migration adds `chat_sessions.isPinned`; session search/order includes pin state.
+- Localized rename/pin labels in English, Hebrew, and Arabic.
+
 ## Unreleased (2026-11-30, notification intent)
 - Notification taps now also work when the app is already open: `MainActivity.onNewIntent()` forwards the target session/task through a state flow that the Compose UI observes.
 

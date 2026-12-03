@@ -230,6 +230,12 @@
     <string name="session_pc_label">كمبيوتر Ubuntu</string>
     <string name="drawer_workspace_subtitle">مساحة عمل الوكيل المحلي</string>
     <string name="drawer_recent_empty">لا توجد جلسات بعد</string>
+    <string name="session_rename_save">حفظ</string>
+    <string name="session_rename_label">اسم الجلسة</string>
+    <string name="session_rename_title">إعادة تسمية الجلسة</string>
+    <string name="session_unpin_action">إلغاء التثبيت</string>
+    <string name="session_pin_action">تثبيت</string>
+    <string name="session_rename_action">إعادة تسمية</string>
     <string name="composer_hint">Enter للإرسال · الملفات والصور مدعومة</string>
     <string name="assistant_label">المساعد</string>
     <string name="palette_title">لوحة الأوامر</string>

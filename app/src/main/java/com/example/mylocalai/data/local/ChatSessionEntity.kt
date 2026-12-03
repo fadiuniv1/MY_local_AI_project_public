@@ -8,4 +8,5 @@ data class ChatSessionEntity(
     @PrimaryKey val sessionId: String,
     val title: String,
     val lastUpdated: Long,
+    val isPinned: Boolean = false,
 )

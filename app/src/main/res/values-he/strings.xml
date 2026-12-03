@@ -230,6 +230,12 @@
     <string name="session_pc_label">מחשב Ubuntu</string>
     <string name="drawer_workspace_subtitle">סביבת סוכן מקומית</string>
     <string name="drawer_recent_empty">אין שיחות עדיין</string>
+    <string name="session_rename_save">שמור</string>
+    <string name="session_rename_label">שם השיחה</string>
+    <string name="session_rename_title">שינוי שם שיחה</string>
+    <string name="session_unpin_action">בטל נעיצה</string>
+    <string name="session_pin_action">נעץ</string>
+    <string name="session_rename_action">שנה שם</string>
     <string name="composer_hint">Enter לשליחה · קבצים ותמונות נתמכים</string>
     <string name="assistant_label">עוזר</string>
     <string name="palette_title">לוח פקודות</string>

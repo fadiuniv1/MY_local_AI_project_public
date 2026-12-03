@@ -352,6 +352,8 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                         coroutineScope.launch { drawerState.close() }
                     },
                     onDeleteSession = { sessionId -> viewModel.deleteSession(sessionId) },
+                    onRenameSession = { sessionId, title -> viewModel.renameSession(sessionId, title) },
+                    onTogglePinSession = { sessionId -> viewModel.togglePinSession(sessionId) },
                 )
             }
         }

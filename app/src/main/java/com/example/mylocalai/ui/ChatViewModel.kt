@@ -3398,6 +3398,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun renameSession(sessionId: String, title: String) {
+        if (sessionId.isBlank()) return
+        viewModelScope.launch { chatRepository.renameSession(sessionId, title) }
+    }
+
+    fun togglePinSession(sessionId: String) {
+        if (sessionId.isBlank()) return
+        viewModelScope.launch {
+            val current = _uiState.value.sessions.firstOrNull { it.sessionId == sessionId }?.isPinned == true
+            chatRepository.pinSession(sessionId, !current)
+        }
+    }
+
     fun switchSession(sessionId: String) {
         if (sessionId.isBlank()) return
         stopStreaming()

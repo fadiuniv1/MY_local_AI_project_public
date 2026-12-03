@@ -44,7 +44,12 @@ class LocalChatRepository(context: Context) {
     }
 
     suspend fun renameSession(sessionId: String, title: String) {
-        dao.updateSessionTitleAndTimestamp(sessionId, title, System.currentTimeMillis())
+        val clean = title.trim().ifBlank { "New chat" }
+        dao.renameSession(sessionId, clean)
+    }
+
+    suspend fun pinSession(sessionId: String, pinned: Boolean) {
+        dao.setPinned(sessionId, pinned)
     }
 
     suspend fun saveMessage(sessionId: String, message: ChatMessage) {

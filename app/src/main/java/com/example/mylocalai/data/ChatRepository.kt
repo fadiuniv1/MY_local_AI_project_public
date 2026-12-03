@@ -84,6 +84,7 @@ class ChatRepository(context: Context) {
     fun getMessagesFlow(sessionId: String) = localHistory.getMessagesFlow(sessionId)
     suspend fun createSession(sessionId: String, title: String = "New chat") = localHistory.createSession(sessionId, title)
     suspend fun renameSession(sessionId: String, title: String) = localHistory.renameSession(sessionId, title)
+    suspend fun pinSession(sessionId: String, pinned: Boolean) = localHistory.pinSession(sessionId, pinned)
     suspend fun saveMessage(sessionId: String, message: ChatMessage) = localHistory.saveMessage(sessionId, message)
     suspend fun deleteSession(sessionId: String) = localHistory.deleteSession(sessionId)
     suspend fun deleteMessage(messageId: String) = localHistory.deleteMessage(messageId)

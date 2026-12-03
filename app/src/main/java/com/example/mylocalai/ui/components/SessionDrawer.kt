@@ -1,6 +1,8 @@
 package com.example.mylocalai.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,20 +23,26 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,7 +62,7 @@ import com.example.mylocalai.ui.theme.AppTokens
  * OpenCode-inspired sidebar: brand header, primary new-chat action, a quiet
  * PC entry point, search, then a dense recent-session list with avatar rail.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun SessionDrawer(
     sessions: List<ChatSessionSummary>,
@@ -67,7 +75,11 @@ fun SessionDrawer(
     onOpenPc: () -> Unit,
     onSelectSession: (String) -> Unit,
     onDeleteSession: (String) -> Unit,
+    onRenameSession: (String, String) -> Unit = { _, _ -> },
+    onTogglePinSession: (String) -> Unit = {},
 ) {
+    var renamingSession by remember { mutableStateOf<ChatSessionSummary?>(null) }
+    var renameDraft by remember { mutableStateOf("") }
     Column(
         modifier = Modifier
             .fillMaxHeight()
@@ -278,6 +290,8 @@ fun SessionDrawer(
                                 info = sessionTaskInfo[session.sessionId],
                                 selected = session.sessionId == selectedSessionId,
                                 onClick = { onSelectSession(session.sessionId) },
+                                onRename = { renamingSession = session; renameDraft = session.title },
+                                onTogglePin = { onTogglePinSession(session.sessionId) },
                             )
                         }
                     }
@@ -309,72 +323,120 @@ fun SessionDrawer(
             )
         }
     }
+
+    renamingSession?.let { session ->
+        AlertDialog(
+            onDismissRequest = { renamingSession = null },
+            title = { Text(stringResource(R.string.session_rename_title)) },
+            text = {
+                OutlinedTextField(
+                    value = renameDraft,
+                    onValueChange = { renameDraft = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.session_rename_label)) },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onRenameSession(session.sessionId, renameDraft)
+                    renamingSession = null
+                }) { Text(stringResource(R.string.session_rename_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { renamingSession = null }) { Text(stringResource(R.string.dialog_cancel)) }
+            },
+        )
+    }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SessionRow(
     session: ChatSessionSummary,
     info: SessionTaskInfo?,
     selected: Boolean,
     onClick: () -> Unit,
+    onRename: () -> Unit,
+    onTogglePin: () -> Unit,
 ) {
-    Surface(
-        onClick = onClick,
-        color = if (selected) AppTokens.Accent.copy(alpha = 0.08f) else Color.Transparent,
-        shape = RoundedCornerShape(8.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.Top,
+    var menuOpen by remember { mutableStateOf(false) }
+    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+        Surface(
+            color = if (selected) AppTokens.Accent.copy(alpha = 0.08f) else Color.Transparent,
+            shape = RoundedCornerShape(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(onClick = onClick, onLongClick = { menuOpen = true }),
         ) {
-            Box(
-                modifier = Modifier
-                    .padding(top = 5.dp)
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(if (selected) AppTokens.Accent else AppTokens.BorderStrong.copy(alpha = 0.6f)),
-            )
-            Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = session.title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (selected) AppTokens.TextBase else AppTokens.TextMuted,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = relativeTime(session.lastUpdated),
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
-                        color = AppTokens.TextFaint,
-                    )
-                }
-                if (!info?.goal.isNullOrBlank()) {
-                    Text(
-                        text = info?.goal.orEmpty(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AppTokens.Accent.copy(alpha = 0.85f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Text(
-                    text = if (session.preview.isBlank()) {
-                        stringResource(R.string.no_messages)
-                    } else {
-                        session.preview.replace('\n', ' ')
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = AppTokens.TextFaint,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 5.dp)
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(if (selected) AppTokens.Accent else AppTokens.BorderStrong.copy(alpha = 0.6f)),
                 )
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (session.isPinned) {
+                            Text(
+                                text = "PIN ",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono, fontSize = 9.sp),
+                                color = AppTokens.Accent,
+                            )
+                        }
+                        Text(
+                            text = session.title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (selected) AppTokens.TextBase else AppTokens.TextMuted,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = relativeTime(session.lastUpdated),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                            color = AppTokens.TextFaint,
+                        )
+                    }
+                    if (!info?.goal.isNullOrBlank()) {
+                        Text(
+                            text = info?.goal.orEmpty(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AppTokens.Accent.copy(alpha = 0.85f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(
+                        text = if (session.preview.isBlank()) {
+                            stringResource(R.string.no_messages)
+                        } else {
+                            session.preview.replace('\n', ' ')
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AppTokens.TextFaint,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+        }
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.session_rename_action)) },
+                onClick = { menuOpen = false; onRename() },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(if (session.isPinned) R.string.session_unpin_action else R.string.session_pin_action)) },
+                onClick = { menuOpen = false; onTogglePin() },
+            )
         }
     }
 }
