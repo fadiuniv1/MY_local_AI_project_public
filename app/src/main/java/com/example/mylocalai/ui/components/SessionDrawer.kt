@@ -80,6 +80,7 @@ fun SessionDrawer(
 ) {
     var renamingSession by remember { mutableStateOf<ChatSessionSummary?>(null) }
     var renameDraft by remember { mutableStateOf("") }
+    var pendingDeleteSession by remember { mutableStateOf<ChatSessionSummary?>(null) }
     Column(
         modifier = Modifier
             .fillMaxHeight()
@@ -248,8 +249,8 @@ fun SessionDrawer(
                         val dismissState = rememberSwipeToDismissBoxState(
                             confirmValueChange = { value ->
                                 if (value == SwipeToDismissBoxValue.EndToStart) {
-                                    onDeleteSession(session.sessionId)
-                                    true
+                                    pendingDeleteSession = session
+                                    false
                                 } else {
                                     false
                                 }
@@ -322,6 +323,23 @@ fun SessionDrawer(
                 color = AppTokens.TextFaint,
             )
         }
+    }
+
+    pendingDeleteSession?.let { session ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteSession = null },
+            title = { Text(stringResource(R.string.session_delete_title)) },
+            text = { Text(stringResource(R.string.session_delete_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeleteSession(session.sessionId)
+                    pendingDeleteSession = null
+                }) { Text(stringResource(R.string.session_delete_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteSession = null }) { Text(stringResource(R.string.dialog_cancel)) }
+            },
+        )
     }
 
     renamingSession?.let { session ->

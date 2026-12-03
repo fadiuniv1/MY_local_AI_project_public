@@ -374,7 +374,7 @@ fun BottomInputBar(
                         } else {
                             IconButton(
                                 onClick = onSendClick,
-                                enabled = inputText.isNotBlank(),
+                                enabled = inputText.isNotBlank() || pendingImageCount > 0,
                                 modifier = Modifier.size(34.dp),
                                 colors = IconButtonDefaults.iconButtonColors(
                                     containerColor = AppTokens.Accent,
@@ -385,7 +385,7 @@ fun BottomInputBar(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.Send,
                                     contentDescription = stringResource(R.string.cd_send),
-                                    tint = if (inputText.isNotBlank()) AppTokens.BgDeep else AppTokens.TextFaint,
+                                    tint = if (inputText.isNotBlank() || pendingImageCount > 0) AppTokens.BgDeep else AppTokens.TextFaint,
                                     modifier = Modifier.size(18.dp),
                                 )
                             }

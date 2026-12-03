@@ -231,6 +231,9 @@
     <string name="session_pc_label">كمبيوتر Ubuntu</string>
     <string name="drawer_workspace_subtitle">مساحة عمل الوكيل المحلي</string>
     <string name="drawer_recent_empty">لا توجد جلسات بعد</string>
+    <string name="session_delete_title">حذف الجلسة؟</string>
+    <string name="session_delete_body">سيؤدي هذا إلى إزالة الجلسة ورسائلها المحلية.</string>
+    <string name="session_delete_confirm">حذف</string>
     <string name="session_rename_save">حفظ</string>
     <string name="session_rename_label">اسم الجلسة</string>
     <string name="session_rename_title">إعادة تسمية الجلسة</string>

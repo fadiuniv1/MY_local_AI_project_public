@@ -2238,6 +2238,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 messages.getOrNull(index - 1)?.takeIf { it.role == "user" }?.let { ids.add(it.id) }
             }
+            val deletingActive = messages.any { it.id in ids && (it.isStreaming || it.jobStatus == "running" || it.jobStatus == "queued") }
+            if (deletingActive) stopStreaming()
             _uiState.update { state -> state.copy(messages = state.messages.filterNot { it.id in ids }) }
             ids.forEach { runCatching { chatRepository.deleteMessage(it) } }
         }
@@ -2269,10 +2271,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val lastUserIndex = messages.indexOfLast { it.role == "user" }
         if (lastUserIndex < 0 || lastUserIndex == messages.lastIndex) return
         val lastUserMsg = messages[lastUserIndex]
+        val removed = messages.drop(lastUserIndex)
         viewModelScope.launch {
             val pending = preferencesRepository.getPendingAgentChatRequests()
                 .lastOrNull { it.request.session_id == _uiState.value.sessionId && it.request.prompt == lastUserMsg.content }
             pending?.let { preferencesRepository.clearPendingAgentChatRequest(it.idempotencyKey) }
+            removed.forEach { msg -> runCatching { chatRepository.deleteMessage(msg.id) } }
             _uiState.update { state ->
                 state.copy(
                     messages = state.messages.take(lastUserIndex),
@@ -2342,8 +2346,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun sendMessage() {
         val text = _uiState.value.inputText.trim()
-        if (text.isBlank()) return
         val selectedImages = _uiState.value.pendingChatImages
+        if (text.isBlank() && selectedImages.isEmpty()) return
         val state = _uiState.value
         if (selectedImages.isNotEmpty() && state.connectionMode != ConnectionMode.AGENT) {
             _uiState.update { it.copy(errorMessage = "Image prompts require Agent mode.") }
@@ -2478,12 +2482,30 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         queuedAssistantId: String? = null,
     ) {
         val currentState = _uiState.value
+        fun failQueuedValidation(message: String) {
+            val assistantId = queuedAssistantId ?: return
+            _uiState.update { state ->
+                state.copy(
+                    errorMessage = message,
+                    isStreaming = false,
+                    messages = state.messages.map { msg ->
+                        if (msg.id == assistantId) msg.copy(content = "[Error] $message", isStreaming = false, isJobFailure = true) else msg
+                    },
+                )
+            }
+            syncQueueUi()
+            if (promptQueue.isNotEmpty()) startNextQueuedPrompt() else syncQueueUi()
+        }
         if (selectedImages.isNotEmpty() && currentState.connectionMode != ConnectionMode.AGENT) {
-            _uiState.update { it.copy(errorMessage = "Image prompts require Agent mode.") }
+            val msg = "Image prompts require Agent mode."
+            if (queuedUser != null) { failQueuedValidation(msg); return }
+            _uiState.update { it.copy(errorMessage = msg) }
             return
         }
         if (selectedImages.isNotEmpty() && currentState.visionCapableModels.isNotEmpty() && currentState.selectedModel !in currentState.visionCapableModels) {
-            _uiState.update { it.copy(errorMessage = "Choose a vision-capable model before sending attached images.") }
+            val msg = "Choose a vision-capable model before sending attached images."
+            if (queuedUser != null) { failQueuedValidation(msg); return }
+            _uiState.update { it.copy(errorMessage = msg) }
             return
         }
 
@@ -3334,8 +3356,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         activeRequestGeneration += 1
         streamingJob?.cancel()
         streamingJob = null
+        activeAgentChatJobId = null
         promptQueue.clear()
-        viewModelScope.launch { runCatching { preferencesRepository.clearQueuedPrompts() } }
+        viewModelScope.launch {
+            runCatching { preferencesRepository.clearQueuedPrompts() }
+            runCatching { preferencesRepository.clearActiveChatJob() }
+        }
         _uiState.update { currentState ->
             val updatedMessages = currentState.messages.map { msg ->
                 when {
