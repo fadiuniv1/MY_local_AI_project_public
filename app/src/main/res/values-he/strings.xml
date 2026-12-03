@@ -154,6 +154,7 @@
     <string name="remove_worktree_message">להסיר את שינויי המשימה שלא בוצעו commits עבור %1$s?</string>
     <string name="review_title">סקירת קבצי השיחה הזאת</string>
     <string name="health_title">בריאות גשר הסוכן</string>
+    <string name="health_last_request_id">מזהה בקשה אחרון</string>
     <string name="health_no_response">עדיין אין תשובת בריאות.</string>
     <string name="notes_title">הערות סוכן בשרת</string>
     <string name="notes_notice">הערות הן טקסט לדיון משותף. האפליקציה לעולם אינה מבצעת את תוכן ההערות.</string>
