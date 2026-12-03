@@ -1,18 +1,30 @@
-# MY local AI — terminal client
+# Terminal client
 
-An original, MIT-licensed terminal front end for the Agent Bridge API. It is
-inspired by Claude Code / OpenCode / Codex CLI workflows but contains **no code
-from those projects**; it only uses their public interface ideas.
+Small Python CLI for the Agent Bridge API. It uses the same HTTP endpoints as the Android app.
+
+## Setup
 
 ```bash
 python cli/agent_cli.py
 ```
 
-Configuration comes from the gitignored `.env`:
-- `REMOTE_API_BASE_URL` — bridge base URL (default `http://localhost:8081`)
-- `CLI_SESSION_ID` — optional fixed session id (default: new per run)
-- `CLI_MODEL` — model name (default `qwen3.5:4b`; `cloud:fast` if configured on server)
+Reads from the gitignored `.env` if present:
 
-Commands: `/help`, `/model <name>`, `/session <id>`, `/models`, `/plan <text>`,
-`/review`, `/files [path]`, `/read <path>`, `/run <command>`, `/quit`.
-Plain text is sent as a chat prompt and token events stream back live.
+- `REMOTE_API_BASE_URL` - bridge URL, default `http://localhost:8081`
+- `CLI_SESSION_ID` - optional fixed session id
+- `CLI_MODEL` - model name, default `qwen3.5:4b`
+
+## Commands
+
+- `/help` - show commands
+- `/model <name>` - set model
+- `/session <id>` - set session
+- `/models` - list models
+- `/plan <text>` - request a plan
+- `/review` - review current session changes
+- `/files [path]` - list files
+- `/read <path>` - read a file
+- `/run <command>` - run a command
+- `/quit` - exit
+
+Plain text is sent as a chat prompt. Token events stream to the terminal when available.

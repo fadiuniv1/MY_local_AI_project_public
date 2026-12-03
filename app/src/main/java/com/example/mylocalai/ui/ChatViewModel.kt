@@ -2911,7 +2911,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             preferencesRepository.clearPendingAgentChatRequest(pendingRequest.idempotencyKey)
                             monitorActiveJobs()
                             val response = status.response ?: ChatResponse()
-                            Log.d("MyLocalAI", "chat job $requestId completed: ${response.execution_status}")
                             val responseRequestId = status.request_id.ifBlank { response.request_id.orEmpty() }
                             applyAgentChatResponseToMessage(
                                 response, assistantMsgId, baseUrl,

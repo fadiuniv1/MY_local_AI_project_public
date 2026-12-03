@@ -1,103 +1,59 @@
-# MY local AI — Android Agent Client
+# MY local AI
+
+Android app for talking to an [Agent Bridge](https://github.com/fadiuniv1/agent-bridge-public) running on your own Ubuntu machine over Tailscale. You type what you want done, the bridge runs it on the PC, and the app shows the answer and tool activity in the same chat.
 
 ![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?style=flat-square&logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)
 ![Android](https://img.shields.io/badge/Android-3DDC84?style=flat-square&logo=android&logoColor=black)
-![Tailscale](https://img.shields.io/badge/Tailscale-242424?style=flat-square&logo=tailscale&logoColor=white)
 ![Tests](https://github.com/fadiuniv1/MY_local_AI_project_public/actions/workflows/test.yml/badge.svg)
 
-A Jetpack Compose Android app that talks to an **Agent Bridge** over Tailscale. The
-conversation is the task surface: you type a request, the agent works on the Ubuntu PC,
-and tool activity appears inline — no separate "create task" form in the main flow.
+## What it does
 
-```text
-Android Client (Jetpack Compose) ──(Tailscale)──▶ Agent Bridge (:8081) ──▶ Ollama (:11434)
-        │                                          │
-        ├─▶ Room DB (schema v3) & DataStore         ├─▶ SQLite (jobs, sessions, memory)
-        └─▶ WorkManager (completion & notifications)
-```
+- **Chat over Tailscale** - the app talks to the FastAPI bridge on your PC. The bridge talks to Ollama or an optional cloud model you configured on the host.
+- **Async jobs** - chat requests go through `/api/chat/jobs` with an idempotency key. SSE events stream tokens and tool progress back into the message.
+- **Sessions** - chats are stored locally in Room. You can search, rename, pin, delete, and switch sessions from the drawer.
+- **Tool visibility** - tool start/result events show up inline. File writes can show diffs, and some results can be opened/downloaded from the phone.
+- **Queue and recovery** - you can queue prompts while one is running. Jobs reconnect after app restart/network drops when the bridge still has them.
+- **Ubuntu tools** - stats/health, logs, file browser, packages/services/schedules, downloads, plan/review, and other bridge actions are available from the UI.
 
-## Features
+## Project layout
 
-### Execution & streaming
-- Async chat jobs (`POST /api/chat/jobs`) with a stable `Idempotency-Key`; no duplicate jobs on retry.
-- Live SSE progress with reconnect and event backfill; `token` events stream into the answer.
-- Inline tool activity (`tool_started` / `tool_result`), 15 s heartbeats, one "Working… · Xs" header.
-- Direct mode by default (inline file/command/research work); durable task delegation is opt-in.
+| Path | Purpose |
+| --- | --- |
+| `app/src/main/java/.../ui/` | Compose screens, ViewModel, UI components |
+| `app/src/main/java/.../data/` | Repository, Retrofit API, Room, DataStore |
+| `app/src/main/java/.../model/` | API and UI models |
+| `app/src/main/java/.../worker/` | WorkManager/background tasks |
+| `app/src/main/java/.../notification/` | Notifications and actions |
+| `cli/agent_cli.py` | Small terminal client for the same bridge API |
 
-### Session continuity
-- Server-backed session memory: goal, workspace, touched files, decisions, last successful turn.
-- Referential follow-ups ("enhance it", "the website") continue the same task in the same workspace.
-- Per-chat task shown in the header and drawer; **Continue last task** button.
-- Prompt queue: send several prompts while one runs; `⏳ N` in the top bar, reorder/cancel panel; queue persists.
-
-### Control & safety
-- Plan preview before work; small-model review sub-agent; Undo for file writes.
-- Per-tool allow-list, notification preferences, command approval dialog.
-- Optional `X-Bridge-Token` auth configured from `.env`.
-- Clean final answers: no raw tool dumps, no fake success claims.
-
-### Files, diffs & downloads
-- Whole-PC file browser with root toggle, read/write/copy/move/delete/upload/download.
-- Download notifications + in-chat status banner.
-- Clickable file chips (preview, copy path, browser), inline unified diff cards.
-- Python/JS/HTML verification results inline.
-- Chat export via share sheet; message deletion.
-
-### Resilience
-- Offline hold/reconnect with the same key; jobs restore on app start, reconnect and tab switch.
-- Cancelling the phone's tracker no longer kills the PC job.
-
-## Architecture
-
-| Layer | Files |
-| :--- | :--- |
-| **UI** | `MainActivity.kt`, `ui/ChatViewModel.kt`, `ui/components/*` |
-| **Data** | `data/ChatRepository.kt`, `data/remote/ApiService.kt`, `data/local/*`, `data/PreferencesRepository.kt` |
-| **Models** | `model/ApiModels.kt`, `ChatMessage.kt`, `SessionStateDto.kt`, `QueuedPromptData.kt`, `AgentExtras.kt` |
-| **Background** | `worker/*`, `notification/*` |
-| **CLI** | `cli/agent_cli.py` — original MIT terminal client |
-| **Connectivity** | `network/NetworkMonitor.kt`, `MyLocalAIApplication.kt` |
-
-## Build & test
+## Build
 
 ```powershell
-Get-Process java,javaw -ErrorAction SilentlyContinue | Stop-Process -Force
 .\gradlew.bat :app:compileDebugKotlin :app:testDebugUnitTest :app:assembleDebug --no-daemon --max-workers=1
 ```
 
-- Debug APK: `app/build/outputs/apk/debug/app-debug.apk`
-- Unit tests: **43 tests**, 0 failures. CI runs them on push/PR.
+Debug APK output: `app/build/outputs/apk/debug/app-debug.apk`
+
+If Gradle runs out of memory on a small machine, stop stale Java processes and keep `--no-daemon --max-workers=1`.
 
 ## Configuration
 
-Copy `.env.example` to `.env` and set `REMOTE_API_BASE_URL` (your Tailscale bridge URL),
-optionally `BRIDGE_TOKEN`. The Android app reads only these two values; `CLI_MODEL` belongs
-to `cli/agent_cli.py` and cloud keys belong on the bridge host (see the bridge `RELEASE.md`).
-`.env` is gitignored; nothing sensitive is committed.
+Copy `.env.example` to `.env` and set:
+
+```env
+REMOTE_API_BASE_URL=http://<tailscale-ip>:8081
+BRIDGE_TOKEN=
+```
+
+`.env` is gitignored. The Android app reads the bridge URL/token from app config; cloud API keys stay on the bridge host, not in the app repo.
+
+Useful checks:
 
 ```bash
 curl -s http://<tailscale-ip>:8081/api/health
 curl -s http://<tailscale-ip>:8081/api/version
 ```
-
-## Publishing
-
-See `PUBLIC_RELEASE.md` for the published `v1.0.0` signed APK and bridge installer,
-`SECURITY_AUDIT.md` for the verified final state, `SECURITY.md`, `LICENSE` and `CHANGELOG.md`.
-
-## Languages / RTL
-- Settings → Language: System default, English, **עברית**, **العربية**.
-- Full Hebrew and Arabic translations of all UI strings; RTL layout is enabled.
-- The selected language is sent to the bridge so final answers are localized.
-- For fluent **local** Hebrew/Arabic, install `ollama pull gemma3:4b` on the bridge host;
-  the bridge routes `he`/`ar` chat to it automatically and falls back to the usual local
-  models when it is not installed. No cloud key is required.
-
-## Verified status (2026-11-27)
-- Android: 43/43 unit tests pass, release APK builds, CI green.
-- Bridge: 123/123 unit tests and `smoke_test.py` 11/11 checks in a fresh public clone.
-- Both public repos on `main` at `v1.0.0`; no secrets in tracked files.
 
 ## Screenshots
 
@@ -112,10 +68,14 @@ See `PUBLIC_RELEASE.md` for the published `v1.0.0` signed APK and bridge install
   <img src="docs/screenshots/ubuntu-menu.png" width="230" alt="Command palette">
 </p>
 
-Sensitive values in screenshots (Tailscale IPs and local paths) were redacted before publishing.
+Tailscale IPs and local paths in screenshots are redacted.
 
-## Troubleshooting
+## Notes
 
-- **JVM OOM:** stop stale `java` processes and use `--no-daemon --max-workers=1`; retry once.
-- **No task memory:** ensure the bridge exposes `GET /api/session-state` and the APK is current.
-- **On-device logs:** `adb logcat -s MyLocalAI:D` — IDs/statuses only, never prompt content.
+- The app is designed for a trusted Tailscale network. Bridge auth token support exists; use it if you expose the bridge beyond your own tailnet.
+- Local Hebrew/Arabic answers depend on the bridge/model setup. The app can send the selected language to the bridge, but model quality varies.
+- Signed release details, security notes, and changelog are in `PUBLIC_RELEASE.md`, `SECURITY.md`, `SECURITY_AUDIT.md`, and `CHANGELOG.md`.
+
+## License
+
+MIT. See `LICENSE`.
