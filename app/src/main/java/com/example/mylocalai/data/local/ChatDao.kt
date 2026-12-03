@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ChatDao {
-    @Query("SELECT * FROM chat_sessions ORDER BY lastUpdated DESC, sessionId DESC")
+    @Query("SELECT * FROM chat_sessions ORDER BY isPinned DESC, lastUpdated DESC, sessionId DESC")
     fun getAllSessionsFlow(): Flow<List<ChatSessionEntity>>
 
     @Query("""
@@ -18,12 +18,13 @@ interface ChatDao {
                COALESCE((SELECT substr(m.content, 1, 120) FROM chat_messages m
                          WHERE m.sessionId = s.sessionId AND trim(m.content) != ''
                          ORDER BY m.createdAt DESC LIMIT 1), '') AS preview,
-               (SELECT COUNT(*) FROM chat_messages m WHERE m.sessionId = s.sessionId) AS messageCount
+               (SELECT COUNT(*) FROM chat_messages m WHERE m.sessionId = s.sessionId) AS messageCount,
+               s.isPinned AS isPinned
         FROM chat_sessions s
         WHERE :query = ''
            OR s.title LIKE '%' || :query || '%'
            OR EXISTS (SELECT 1 FROM chat_messages m WHERE m.sessionId = s.sessionId AND m.content LIKE '%' || :query || '%')
-        ORDER BY s.lastUpdated DESC, s.sessionId DESC
+        ORDER BY s.isPinned DESC, s.lastUpdated DESC, s.sessionId DESC
     """)
     fun searchSessionsFlow(query: String): Flow<List<ChatSessionSummary>>
 
@@ -47,6 +48,12 @@ interface ChatDao {
 
     @Query("UPDATE chat_sessions SET title = :title, lastUpdated = MAX(lastUpdated + 1, :updatedAt) WHERE sessionId = :sessionId")
     suspend fun updateSessionTitleAndTimestamp(sessionId: String, title: String, updatedAt: Long)
+
+    @Query("UPDATE chat_sessions SET title = :title WHERE sessionId = :sessionId")
+    suspend fun renameSession(sessionId: String, title: String)
+
+    @Query("UPDATE chat_sessions SET isPinned = :pinned WHERE sessionId = :sessionId")
+    suspend fun setPinned(sessionId: String, pinned: Boolean)
 
     @Query("UPDATE chat_sessions SET lastUpdated = MAX(lastUpdated + 1, :updatedAt) WHERE sessionId = :sessionId")
     suspend fun touchSession(sessionId: String, updatedAt: Long)

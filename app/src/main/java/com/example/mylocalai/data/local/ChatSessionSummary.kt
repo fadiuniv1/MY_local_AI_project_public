@@ -8,4 +8,5 @@ data class ChatSessionSummary(
     @ColumnInfo(name = "lastUpdated") val lastUpdated: Long,
     @ColumnInfo(name = "preview") val preview: String,
     @ColumnInfo(name = "messageCount") val messageCount: Int,
+    @ColumnInfo(name = "isPinned") val isPinned: Boolean = false,
 )
