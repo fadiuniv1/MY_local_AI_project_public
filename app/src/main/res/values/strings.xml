@@ -231,6 +231,9 @@
     <string name="session_pc_label">Ubuntu PC</string>
     <string name="drawer_workspace_subtitle">LOCAL AGENT WORKSPACE</string>
     <string name="drawer_recent_empty">No chats yet</string>
+    <string name="session_delete_title">Delete session?</string>
+    <string name="session_delete_body">This will remove the session and its local messages.</string>
+    <string name="session_delete_confirm">Delete</string>
     <string name="session_rename_save">Save</string>
     <string name="session_rename_label">Session name</string>
     <string name="session_rename_title">Rename session</string>
