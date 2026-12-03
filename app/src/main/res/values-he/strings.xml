@@ -231,6 +231,9 @@
     <string name="session_pc_label">מחשב Ubuntu</string>
     <string name="drawer_workspace_subtitle">סביבת סוכן מקומית</string>
     <string name="drawer_recent_empty">אין שיחות עדיין</string>
+    <string name="session_delete_title">למחוק שיחה?</string>
+    <string name="session_delete_body">פעולה זו תסיר את השיחה ואת ההודעות המקומיות שלה.</string>
+    <string name="session_delete_confirm">מחק</string>
     <string name="session_rename_save">שמור</string>
     <string name="session_rename_label">שם השיחה</string>
     <string name="session_rename_title">שינוי שם שיחה</string>
