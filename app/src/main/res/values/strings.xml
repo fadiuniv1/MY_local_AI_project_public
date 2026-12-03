@@ -154,6 +154,7 @@
     <string name="remove_worktree_message">Remove the uncommitted task changes for %1$s?</string>
     <string name="review_title">Review of this chat\'s files</string>
     <string name="health_title">Agent Bridge health</string>
+    <string name="health_last_request_id">Last request ID</string>
     <string name="health_no_response">No health response yet.</string>
     <string name="notes_title">Server agent notes</string>
     <string name="notes_notice">Notes are shared discussion text. The app never executes note contents.</string>

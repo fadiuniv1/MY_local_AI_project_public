@@ -154,6 +154,7 @@
     <string name="remove_worktree_message">إزالة تغييرات المهمة غير المُثبَّتة لـ %1$s؟</string>
     <string name="review_title">مراجعة ملفات هذه المحادثة</string>
     <string name="health_title">صحة جسر الوكيل</string>
+    <string name="health_last_request_id">معرّف الطلب الأخير</string>
     <string name="health_no_response">لا توجد استجابة صحية بعد.</string>
     <string name="notes_title">ملاحظات وكيل الخادم</string>
     <string name="notes_notice">الملاحظات نص للنقاش المشترك. لا ينفّذ التطبيق محتواها أبدًا.</string>

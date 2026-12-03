@@ -29,6 +29,7 @@ fun HealthDiagnosticsDialog(
     selectedModel: String,
     agentBaseUrl: String,
     availableModels: List<String>,
+    lastRequestId: String? = null,
     onRefresh: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -57,6 +58,10 @@ fun HealthDiagnosticsDialog(
                     "Installed models: ${availableModels.takeIf { it.isNotEmpty() }?.joinToString() ?: "Not discovered"}",
                     style = MaterialTheme.typography.bodySmall
                 )
+                lastRequestId?.takeIf { it.isNotBlank() }?.let {
+                    Text(stringResource(R.string.health_last_request_id), style = MaterialTheme.typography.titleSmall)
+                    Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
+                }
                 Text("Bridge health", style = MaterialTheme.typography.titleSmall)
                 result?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), maxLines = 80, overflow = TextOverflow.Clip)
