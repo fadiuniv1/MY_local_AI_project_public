@@ -73,6 +73,7 @@ Tailscale IPs and local paths in screenshots are redacted.
 ## Notes
 
 - The app is designed for a trusted Tailscale network. Bridge auth token support exists; use it if you expose the bridge beyond your own tailnet.
+- Chat history and preferences are not backed up (`allowBackup=false`). Cleartext HTTP stays enabled because the bridge address is a local/Tailscale IP chosen at runtime; system CAs are the only trust anchors.
 - Local Hebrew/Arabic answers depend on the bridge/model setup. The app can send the selected language to the bridge, but model quality varies.
 - Signed release details, security notes, and changelog are in `PUBLIC_RELEASE.md`, `SECURITY.md`, `SECURITY_AUDIT.md`, and `CHANGELOG.md`.
 

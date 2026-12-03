@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
+    <!-- The bridge address is a user-chosen Tailscale IP or localhost, so it
+         cannot be pinned to a fixed domain here. Trust system CAs only. -->
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
