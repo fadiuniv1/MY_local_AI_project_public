@@ -46,6 +46,10 @@ BRIDGE_TOKEN=
 - `app/src/main/java/.../worker/` - background work
 - `cli/agent_cli.py` - small terminal client
 
+## Notes
+
+- Chat history and preferences are not backed up (`allowBackup=false`). Cleartext HTTP stays enabled because the bridge address is a local/Tailscale IP chosen at runtime; system CAs are the only trust anchors.
+
 ## License
 
 MIT. See `LICENSE`.
