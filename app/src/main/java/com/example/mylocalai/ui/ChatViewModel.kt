@@ -1921,16 +1921,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                 }.onSuccess {
+                    val destinationLabel = if (targetUri != null) "selected location" else "Downloads"
                     _uiState.update {
                         it.copy(
                             isDownloadingRemoteFile = false,
                             downloadingFileName = null,
-                            fileDownloadMessage = "Saved '$fileName' to Downloads."
+                            fileDownloadMessage = "Saved '$fileName' to $destinationLabel."
                         )
                     }
                     if (_uiState.value.notifyDownloads) AgentNotifications.notifyDownload(
                         getApplication(), fileName, success = true,
-                        detail = "Saved to Downloads",
+                        detail = "Saved to $destinationLabel",
                     )
                 }.onFailure { saveError ->
                     _uiState.update {
