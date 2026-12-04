@@ -61,6 +61,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
+import java.io.OutputStream
 import java.io.InputStreamReader
 import java.net.URLEncoder
 import java.util.Locale
@@ -664,16 +665,19 @@ class ChatRepository(context: Context) {
         }
     }
 
-    suspend fun downloadFileBytes(
+    suspend fun downloadFileToOutput(
         baseUrl: String,
         filePath: String,
         asRoot: Boolean = false,
-        onProgress: (receivedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> }
-    ): Result<ByteArray> = withContext(Dispatchers.IO) {
+        maxBytes: Long = MAX_DOWNLOAD_BYTES,
+        onProgress: (receivedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
+        output: OutputStream,
+    ): Result<Long> = withContext(Dispatchers.IO) {
         val cleanUrl = baseUrl.trim().removeSuffix("/")
         val encodedPath = URLEncoder.encode(filePath, "UTF-8")
+        val confirm = if (asRoot) "true" else "false"
         val request = Request.Builder()
-            .url("$cleanUrl/api/download?path=$encodedPath&as_root=$asRoot")
+            .url("$cleanUrl/api/download?path=$encodedPath&as_root=$asRoot&confirm=$confirm")
             .get()
             .build()
 
@@ -685,20 +689,25 @@ class ChatRepository(context: Context) {
                 }
                 val body = response.body ?: return@withContext Result.failure(Exception("The download response was empty."))
                 val contentLength = body.contentLength()
-                val bytes = body.byteStream().use { input ->
-                    val output = ByteArrayOutputStream()
+                if (contentLength > maxBytes) {
+                    return@withContext Result.failure(IllegalArgumentException("This file is too large to save (${contentLength} bytes). Limit is $maxBytes bytes."))
+                }
+                body.byteStream().use { input ->
                     val chunk = ByteArray(16 * 1024)
                     var totalBytes = 0L
                     while (true) {
                         val read = input.read(chunk)
                         if (read < 0) break
                         totalBytes += read
+                        if (totalBytes > maxBytes) {
+                            throw IllegalArgumentException("This file is too large to save ($totalBytes+ bytes). Limit is $maxBytes bytes.")
+                        }
                         output.write(chunk, 0, read)
                         onProgress(totalBytes, contentLength)
                     }
-                    output.toByteArray()
+                    output.flush()
+                    Result.success(totalBytes)
                 }
-                Result.success(bytes)
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -720,6 +729,7 @@ class ChatRepository(context: Context) {
 
     private companion object {
         const val MAX_PREVIEW_BYTES = 8 * 1024 * 1024L
+        const val MAX_DOWNLOAD_BYTES = 256L * 1024L * 1024L
         val TEXT_MIME_TYPES = setOf("application/json", "application/xml", "image/svg+xml")
     }
 

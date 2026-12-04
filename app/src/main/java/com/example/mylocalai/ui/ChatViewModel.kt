@@ -1906,63 +1906,55 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             val baseUrl = _uiState.value.agentBaseUrl
-            val result = chatRepository.downloadFileBytes(baseUrl, filePath, asRoot = asRoot)
-
-            result.onSuccess { bytes ->
-                runCatching {
-                    withContext(Dispatchers.IO) {
-                        val context = getApplication<Application>()
-                        if (targetUri != null) {
-                            context.contentResolver.openOutputStream(targetUri)?.use { out ->
-                                out.write(bytes)
-                            } ?: error("Could not write to destination URI.")
-                        } else {
-                            saveBytesToDownloads(context, fileName, bytes)
-                        }
+            val destinationLabel = if (targetUri != null) "selected location" else "Downloads"
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    val context = getApplication<Application>()
+                    if (targetUri != null) {
+                        context.contentResolver.openOutputStream(targetUri)?.use { out ->
+                            chatRepository.downloadFileToOutput(baseUrl, filePath, asRoot = asRoot, output = out).getOrThrow()
+                        } ?: error("Could not write to destination URI.")
+                    } else {
+                        saveRemoteFileToDownloads(context, baseUrl, filePath, fileName, asRoot)
                     }
-                }.onSuccess {
-                    val destinationLabel = if (targetUri != null) "selected location" else "Downloads"
-                    _uiState.update {
-                        it.copy(
-                            isDownloadingRemoteFile = false,
-                            downloadingFileName = null,
-                            fileDownloadMessage = "Saved '$fileName' to $destinationLabel."
-                        )
-                    }
-                    if (_uiState.value.notifyDownloads) AgentNotifications.notifyDownload(
-                        getApplication(), fileName, success = true,
-                        detail = "Saved to $destinationLabel",
-                    )
-                }.onFailure { saveError ->
-                    _uiState.update {
-                        it.copy(
-                            isDownloadingRemoteFile = false,
-                            downloadingFileName = null,
-                            fileDownloadError = "Failed to save '$fileName': ${saveError.displayMessage("unknown error")}"
-                        )
-                    }
-                    if (_uiState.value.notifyDownloads) AgentNotifications.notifyDownload(
-                        getApplication(), fileName, success = false,
-                        detail = saveError.localizedMessage ?: "Could not save file",
-                    )
                 }
-            }.onFailure { networkError ->
+            }
+
+            result.onSuccess {
                 _uiState.update {
                     it.copy(
                         isDownloadingRemoteFile = false,
                         downloadingFileName = null,
-                        fileDownloadError = "Download error: ${networkError.displayMessage("unknown error")}"
+                        fileDownloadMessage = "Saved '$fileName' to $destinationLabel."
+                    )
+                }
+                if (_uiState.value.notifyDownloads) AgentNotifications.notifyDownload(
+                    getApplication(), fileName, success = true,
+                    detail = "Saved to $destinationLabel",
+                )
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isDownloadingRemoteFile = false,
+                        downloadingFileName = null,
+                        fileDownloadError = "Download error: ${error.displayMessage("unknown error")}"
                     )
                 }
                 if (_uiState.value.notifyDownloads) AgentNotifications.notifyDownload(
                     getApplication(), fileName, success = false,
-                    detail = networkError.localizedMessage ?: "Download failed",
+                    detail = error.localizedMessage ?: "Download failed",
                 )
             }
         }
     }
 
-    private fun saveBytesToDownloads(context: Context, fileName: String, bytes: ByteArray): String {
+    private suspend fun saveRemoteFileToDownloads(
+        context: Context,
+        baseUrl: String,
+        filePath: String,
+        fileName: String,
+        asRoot: Boolean,
+    ): String {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val contentValues = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, fileName)
@@ -1972,7 +1964,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 ?: error("Could not create entry in Downloads")
             try {
                 context.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(bytes)
+                    chatRepository.downloadFileToOutput(baseUrl, filePath, asRoot = asRoot, output = out).getOrThrow()
                 } ?: error("Could not open Downloads output stream")
                 contentValues.clear()
                 contentValues.put(MediaStore.Downloads.IS_PENDING, 0)
@@ -1986,8 +1978,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
             if (!downloadsDir.exists()) downloadsDir.mkdirs()
             val file = File(downloadsDir, fileName)
-            file.outputStream().use { it.write(bytes) }
-            return file.absolutePath
+            try {
+                file.outputStream().use { out ->
+                    chatRepository.downloadFileToOutput(baseUrl, filePath, asRoot = asRoot, output = out).getOrThrow()
+                }
+                return file.absolutePath
+            } catch (e: Exception) {
+                file.delete()
+                throw e
+            }
         }
     }
 
