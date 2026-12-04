@@ -82,7 +82,7 @@ object AgentNotifications {
             val notification = NotificationCompat.Builder(context, DOWNLOAD_CHANNEL_ID)
                 .setSmallIcon(if (success) android.R.drawable.stat_sys_download_done else android.R.drawable.stat_notify_error)
                 .setContentTitle(if (success) "Download complete" else "Download failed")
-                .setContentText(if (success) "$fileName saved to Downloads" else "$fileName: ${detail.take(120)}")
+                .setContentText(if (success) detail.take(120).ifBlank { "$fileName saved" } else "$fileName: ${detail.take(120)}")
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .build()
