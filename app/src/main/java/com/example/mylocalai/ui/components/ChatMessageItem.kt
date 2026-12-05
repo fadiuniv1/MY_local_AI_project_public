@@ -161,6 +161,7 @@ fun ChatMessageItem(
 
                 // 1. Dedicated Agent Terminal & Execution Logs View (Above text reply)
                 if (!isUser && message.actionSummary.isNotBlank()) {
+                    ChatDebugChips(actionSummaryText = message.actionSummary)
                     AgentTerminalBlock(
                         actionSummaryText = message.actionSummary,
                         isExpanded = message.isActionExpanded,
@@ -774,6 +775,30 @@ fun ThinkingBlock(
                     color = Color(0xFFA6ADC8),
                     modifier = Modifier.padding(top = 8.dp)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatDebugChips(actionSummaryText: String) {
+    val lines = actionSummaryText.lineSequence().map { it.trim() }
+    val model = lines.firstOrNull { it.startsWith("Model used:") }?.removePrefix("Model used:")?.trim()
+    val route = lines.firstOrNull { it.startsWith("Route:") }?.removePrefix("Route:")?.trim()
+    val grounded = lines.firstOrNull { it.startsWith("Grounded by tool:") }?.removePrefix("Grounded by tool:")?.trim()?.toBooleanStrictOrNull()
+    if (model == null && route == null && grounded == null) return
+    Row(modifier = Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        grounded?.let {
+            val label = if (it) "grounded" else "ungrounded"
+            val color = if (it) AppTokens.Success else AppTokens.Warning
+            Surface(shape = RoundedCornerShape(999.dp), color = color.copy(alpha = 0.14f)) {
+                Text(label, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono), color = color)
+            }
+        }
+        val meta = listOfNotNull(route, model).joinToString(" · ").takeIf { it.isNotBlank() }
+        meta?.let {
+            Surface(shape = RoundedCornerShape(999.dp), color = AppTokens.SurfaceOverlay) {
+                Text(it, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono), color = AppTokens.TextMuted)
             }
         }
     }
