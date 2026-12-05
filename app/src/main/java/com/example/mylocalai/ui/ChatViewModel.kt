@@ -2783,6 +2783,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             response.model_route?.takeIf { it.isNotBlank() }?.let { add("Route: $it") }
             response.route_reason?.takeIf { it.isNotBlank() }?.let { add("Route reason: $it") }
             response.grounded_by_tool?.let { add("Grounded by tool: $it") }
+            response.cloud_fallback_used?.let { add("Cloud fallback: $it") }
             if (failedTools.isNotEmpty()) add("Tool failures:\n$toolFailureSummary")
             taskOffers.forEach { task ->
                 add("Software task: ${task.task_id} · ${task.status} · phase ${task.phase.ifBlank { "—" }}${if (task.reused) " · reused" else ""}")
@@ -2797,6 +2798,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             response.model_route?.takeIf { it.isNotBlank() }?.let { "route=$it" },
             response.route_reason?.takeIf { it.isNotBlank() }?.let { "reason=$it" },
             response.grounded_by_tool?.let { "grounded=$it" },
+            response.cloud_fallback_used?.let { "fallback=$it" },
         ).joinToString(" ").ifBlank { null }
         _uiState.update { currentState ->
             currentState.copy(

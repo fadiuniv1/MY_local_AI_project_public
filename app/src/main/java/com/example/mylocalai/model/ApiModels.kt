@@ -42,6 +42,7 @@ data class ChatResponse(
     val requested_model: String? = null,
     val route_reason: String? = null,
     val grounded_by_tool: Boolean? = null,
+    val cloud_fallback_used: Boolean? = null,
     val display_id: String? = null,
     val prompt_class: String? = null,
     val outcome: String? = null,
