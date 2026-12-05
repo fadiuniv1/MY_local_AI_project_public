@@ -443,14 +443,15 @@ private fun RemoteFileRowItem(
                     }
                 }
                 Spacer(modifier = Modifier.width(4.dp))
+                val itemLabel = if (entry.isDirectory) "folder" else "file"
                 IconButton(onClick = onCopyClick, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.ContentCopy, contentDescription = "Copy file", modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.ContentCopy, contentDescription = "Copy $itemLabel", modifier = Modifier.size(16.dp))
                 }
                 IconButton(onClick = onMoveClick, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Folder, contentDescription = "Move file", modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Folder, contentDescription = "Move $itemLabel", modifier = Modifier.size(16.dp))
                 }
                 IconButton(onClick = onDeleteClick, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Delete, contentDescription = "Delete file", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Delete, contentDescription = "Delete $itemLabel", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
                 }
                 if (!entry.isDirectory) {
                     IconButton(
