@@ -22,7 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
+import com.example.mylocalai.ui.theme.AppMono
 import androidx.compose.ui.unit.dp
 import com.example.mylocalai.model.BridgeAuditEntry
 import java.text.DateFormat
@@ -53,7 +53,7 @@ fun BridgeAuditHistoryDialog(
                                 Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(entry.timestamp)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (entry.detail.isNotBlank()) {
                                     SelectionContainer {
-                                        Text(entry.detail, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, maxLines = 10)
+                                        Text(entry.detail, fontFamily = AppMono, style = MaterialTheme.typography.bodySmall, maxLines = 10)
                                     }
                                 }
                             }

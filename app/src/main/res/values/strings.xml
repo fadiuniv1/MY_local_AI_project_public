@@ -66,7 +66,7 @@
     <string name="status_agent_active">⚡ Ubuntu Agent Bridge Active</string>
     <string name="status_chat_active">💬 Pure Chat Mode Active</string>
     <string name="status_offline_detail">🔴 Offline · Tap top indicator to retry</string>
-    <string name="clear_conversation">Clear conversation</string>
+    <string name="clear_conversation">Clear conversation history</string>
     <string name="clear_all_chats">Clear all chats</string>
     <string name="clear_failed">Clear failed</string>
     <string name="clear_all">Clear all</string>
@@ -106,7 +106,7 @@
     <string name="toast_copied">Copied to clipboard</string>
     <string name="toast_no_share_app">No app available to share chat</string>
     <string name="toast_speech_unavailable">Speech recognition is unavailable</string>
-    <string name="clear_conv_message">Clear server-side history for this conversation and remove local messages? The session will be kept for future use.</string>
+    <string name="clear_conv_message">Clear server-side history for this conversation and remove local messages from this device? The session stays in the list for reuse.</string>
     <string name="clear_all_message">Clear server-side history and local messages for all conversations? Session IDs are retained. Tasks, jobs, and notes are not affected.</string>
     <string name="action_clear">Clear</string>
     <string name="browse_whole_pc">Browse files (whole PC)</string>
@@ -231,8 +231,8 @@
     <string name="session_pc_label">Ubuntu PC</string>
     <string name="drawer_workspace_subtitle">LOCAL AGENT WORKSPACE</string>
     <string name="drawer_recent_empty">No chats yet</string>
-    <string name="session_delete_title">Delete session?</string>
-    <string name="session_delete_body">This will remove the session and its local messages.</string>
+    <string name="session_delete_title">Delete chat session?</string>
+    <string name="session_delete_body">This removes the session from the list and deletes its local messages on this device.</string>
     <string name="session_delete_confirm">Delete</string>
     <string name="session_rename_save">Save</string>
     <string name="session_rename_label">Session name</string>

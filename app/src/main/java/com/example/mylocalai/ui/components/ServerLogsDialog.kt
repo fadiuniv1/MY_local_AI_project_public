@@ -47,7 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
+import com.example.mylocalai.ui.theme.AppMono
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -260,7 +260,7 @@ fun ServerLogsDialog(
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontSize = 10.sp,
                                         color = Color(0xFF8B949E),
-                                        fontFamily = FontFamily.Monospace
+                                        fontFamily = AppMono
                                     )
                                 )
                                 Text(
@@ -268,7 +268,7 @@ fun ServerLogsDialog(
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontSize = 10.sp,
                                         color = Color(0xFF58A6FF),
-                                        fontFamily = FontFamily.Monospace
+                                        fontFamily = AppMono
                                     )
                                 )
                             }
@@ -296,7 +296,7 @@ fun ServerLogsDialog(
                                             Text(
                                                 text = line,
                                                 style = MaterialTheme.typography.bodySmall.copy(
-                                                    fontFamily = FontFamily.Monospace,
+                                                    fontFamily = AppMono,
                                                     fontSize = 10.sp,
                                                     lineHeight = 14.sp
                                                 ),

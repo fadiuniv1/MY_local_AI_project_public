@@ -15,7 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
+import com.example.mylocalai.ui.theme.AppMono
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mylocalai.model.SystemStats
@@ -61,15 +61,15 @@ fun HealthDiagnosticsDialog(
                 )
                 lastRequestId?.takeIf { it.isNotBlank() }?.let {
                     Text(stringResource(R.string.health_last_request_id), style = MaterialTheme.typography.titleSmall)
-                    Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
+                    Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMono))
                 }
                 lastChatDebug?.takeIf { it.isNotBlank() }?.let {
                     Text("Last chat debug", style = MaterialTheme.typography.titleSmall)
-                    Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
+                    Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMono))
                 }
                 Text("Bridge health", style = MaterialTheme.typography.titleSmall)
                 result?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), maxLines = 80, overflow = TextOverflow.Clip)
+                    Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMono), maxLines = 80, overflow = TextOverflow.Clip)
                 }
                 if (!loading && result == null && error == null) Text(stringResource(R.string.health_no_response))
             }

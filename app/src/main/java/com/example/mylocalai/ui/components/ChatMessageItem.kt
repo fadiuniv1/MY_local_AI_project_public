@@ -53,7 +53,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.stringResource
@@ -326,7 +325,7 @@ fun ChatMessageItem(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         text = "📄 ${path.substringAfterLast('/')}",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                                         modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp)
                                     )
@@ -528,7 +527,7 @@ private fun ToolResultCard(
                             Text(
                                 text = line,
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = FontFamily.Monospace, fontSize = 11.sp
+                                    fontFamily = AppMono, fontSize = 11.sp
                                 ),
                                 color = lineColor
                             )
@@ -545,7 +544,7 @@ private fun ToolResultCard(
                 SelectionContainer {
                     Text(
                         resultText,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMono),
                         modifier = Modifier.padding(top = 6.dp)
                     )
                 }
@@ -633,7 +632,7 @@ fun AgentTerminalBlock(
                 Text(
                     text = "$ ubuntu-agent ~",
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = AppMono,
                         fontWeight = FontWeight.Bold
                     ),
                     color = Color(0xFF7EE787)
@@ -678,7 +677,7 @@ fun AgentTerminalBlock(
                         Text(
                             text = actionSummaryText.trim(),
                             style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = AppMono,
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp
                             ),
@@ -702,7 +701,7 @@ fun AgentTerminalBlock(
                             ) {
                                 Text(
                                     text = "📄 ${file.substringAfterLast('/')}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
                                     color = Color(0xFF58A6FF),
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
@@ -767,7 +766,7 @@ fun ThinkingBlock(
                 Text(
                     text = thinkingText.trim(),
                     style = MaterialTheme.typography.bodySmall.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = AppMono,
                         fontStyle = FontStyle.Italic,
                         fontSize = 12.sp,
                         lineHeight = 16.sp

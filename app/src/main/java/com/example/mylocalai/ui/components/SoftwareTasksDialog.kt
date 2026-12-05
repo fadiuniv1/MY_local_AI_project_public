@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
+import com.example.mylocalai.ui.theme.AppMono
 import androidx.compose.ui.unit.dp
 import com.example.mylocalai.model.SoftwareTaskDiff
 import com.example.mylocalai.model.SoftwareTaskEvent
@@ -185,8 +186,8 @@ fun SoftwareTasksDialog(
                         )
                     }
                     selected.activeJobId?.let { Text("Active job: $it", style = MaterialTheme.typography.bodySmall) }
-                    selected.workspacePath?.let { Text("Workspace: $it", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
-                    selected.worktreePath?.let { Text("Worktree: $it", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
+                    selected.workspacePath?.let { Text("Workspace: $it", style = MaterialTheme.typography.bodySmall, fontFamily = AppMono) }
+                    selected.worktreePath?.let { Text("Worktree: $it", style = MaterialTheme.typography.bodySmall, fontFamily = AppMono) }
                     selected.plan?.let { TaskTextCard("Saved plan", it) }
                     selected.error?.let { TaskTextCard("Task error", it, true) }
                     selected.finalReport?.let { TaskTextCard("Final report · server status ${selected.status}", it) }
@@ -230,10 +231,10 @@ fun SoftwareTasksDialog(
             text = {
                 Column(modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Base commit: ${value.baseCommit}", style = MaterialTheme.typography.bodySmall)
-                    Text("Worktree: ${value.worktreePath}", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                    Text("Worktree: ${value.worktreePath}", style = MaterialTheme.typography.bodySmall, fontFamily = AppMono)
                     if (value.truncated) Text("Warning: the server truncated this diff. Some changes may be omitted.", color = MaterialTheme.colorScheme.error)
                     if (value.untrackedFiles.isNotEmpty()) Text("Some untracked files may be omitted from the patch; review these files separately:\n${value.untrackedFiles.joinToString("\n")}", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodySmall)
-                    Text(value.diff.ifBlank { "No tracked diff content was returned." }, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                    Text(value.diff.ifBlank { "No tracked diff content was returned." }, fontFamily = AppMono, style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = {
@@ -262,7 +263,7 @@ private fun TaskTextCard(title: String, body: String, isError: Boolean = false) 
     Card(colors = CardDefaults.cardColors(containerColor = if (isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.labelLarge)
-            Text(body, style = MaterialTheme.typography.bodySmall, fontFamily = if (body.length > 120) FontFamily.Monospace else FontFamily.Default)
+            Text(body, style = MaterialTheme.typography.bodySmall, fontFamily = if (body.length > 120) AppMono else FontFamily.Default)
         }
     }
 }
