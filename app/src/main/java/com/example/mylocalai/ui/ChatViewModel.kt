@@ -156,6 +156,7 @@ data class ChatUiState(
     val serverMetricsError: String? = null,
     val activeChatJobElapsedSeconds: Long? = null,
     val lastChatJobId: String? = null,
+    val lastChatDebug: String? = null,
     val forceLegacyChat: Boolean = false,
     val delegateLongWork: Boolean = false,
     val isOnline: Boolean = true,
@@ -2778,6 +2779,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             outcome?.takeIf { it.isNotBlank() }?.let { add("Outcome: $it") }
             if (response.actions.isNotEmpty()) add("Actions: ${response.actions.joinToString()}")
             if (response.execution_status?.isNotBlank() == true) add("Execution status: ${response.execution_status}")
+            response.model_used?.takeIf { it.isNotBlank() }?.let { add("Model used: $it") }
+            response.model_route?.takeIf { it.isNotBlank() }?.let { add("Route: $it") }
+            response.route_reason?.takeIf { it.isNotBlank() }?.let { add("Route reason: $it") }
+            response.grounded_by_tool?.let { add("Grounded by tool: $it") }
             if (failedTools.isNotEmpty()) add("Tool failures:\n$toolFailureSummary")
             taskOffers.forEach { task ->
                 add("Software task: ${task.task_id} · ${task.status} · phase ${task.phase.ifBlank { "—" }}${if (task.reused) " · reused" else ""}")
@@ -2787,8 +2792,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             queueWait?.let { add("Ollama queue wait: ${it.asString} ms") }
             response.ollama?.takeIf { it.size() > 0 }?.let { add("Ollama metrics: $it") }
         }.joinToString("\n")
+        val chatDebug = listOfNotNull(
+            response.model_used?.takeIf { it.isNotBlank() }?.let { "model=$it" },
+            response.model_route?.takeIf { it.isNotBlank() }?.let { "route=$it" },
+            response.route_reason?.takeIf { it.isNotBlank() }?.let { "reason=$it" },
+            response.grounded_by_tool?.let { "grounded=$it" },
+        ).joinToString(" ").ifBlank { null }
         _uiState.update { currentState ->
             currentState.copy(
+                lastChatDebug = chatDebug ?: currentState.lastChatDebug,
                 messages = currentState.messages.map { message ->
                     if (message.id == assistantMsgId) message.copy(
                         content = AgentAnswerSanitizer.sanitize(finalText),

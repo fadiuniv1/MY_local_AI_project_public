@@ -30,6 +30,7 @@ fun HealthDiagnosticsDialog(
     agentBaseUrl: String,
     availableModels: List<String>,
     lastRequestId: String? = null,
+    lastChatDebug: String? = null,
     onRefresh: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -60,6 +61,10 @@ fun HealthDiagnosticsDialog(
                 )
                 lastRequestId?.takeIf { it.isNotBlank() }?.let {
                     Text(stringResource(R.string.health_last_request_id), style = MaterialTheme.typography.titleSmall)
+                    Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
+                }
+                lastChatDebug?.takeIf { it.isNotBlank() }?.let {
+                    Text("Last chat debug", style = MaterialTheme.typography.titleSmall)
                     Text(it, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
                 }
                 Text("Bridge health", style = MaterialTheme.typography.titleSmall)

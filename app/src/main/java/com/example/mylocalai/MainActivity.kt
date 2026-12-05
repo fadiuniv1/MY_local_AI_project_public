@@ -977,6 +977,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             agentBaseUrl = uiState.agentBaseUrl,
             availableModels = uiState.availableModels,
             lastRequestId = uiState.lastChatJobId,
+            lastChatDebug = uiState.lastChatDebug,
             onRefresh = {
                 viewModel.fetchHealth()
                 viewModel.fetchSystemStats()
