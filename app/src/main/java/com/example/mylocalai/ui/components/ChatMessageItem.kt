@@ -12,6 +12,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -780,6 +782,7 @@ fun ThinkingBlock(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChatDebugChips(actionSummaryText: String) {
     val lines = actionSummaryText.lineSequence().map { it.trim() }
@@ -787,7 +790,11 @@ private fun ChatDebugChips(actionSummaryText: String) {
     val route = lines.firstOrNull { it.startsWith("Route:") }?.removePrefix("Route:")?.trim()
     val grounded = lines.firstOrNull { it.startsWith("Grounded by tool:") }?.removePrefix("Grounded by tool:")?.trim()?.toBooleanStrictOrNull()
     if (model == null && route == null && grounded == null) return
-    Row(modifier = Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(
+        modifier = Modifier.padding(bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
         grounded?.let {
             val label = if (it) "grounded" else "ungrounded"
             val color = if (it) AppTokens.Success else AppTokens.Warning
