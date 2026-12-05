@@ -30,7 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.font.FontFamily
+import com.example.mylocalai.ui.theme.AppMono
 import androidx.compose.ui.unit.dp
 import com.example.mylocalai.model.DesktopRequest
 
@@ -199,7 +199,7 @@ fun BridgeToolsDialog(
                 }
                 result?.let { ToolSection(stringResource(R.string.bt_latest_title), stringResource(R.string.bt_latest_sub)) {
                     SelectionContainer {
-                        Text(it, modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState()), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                        Text(it, modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState()), fontFamily = AppMono, style = MaterialTheme.typography.bodySmall)
                     }
                 } }
         }

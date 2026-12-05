@@ -59,7 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontFamily
+import com.example.mylocalai.ui.theme.AppMono
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -177,7 +177,7 @@ fun RemoteFileExplorerDialog(
                                 label = {
                                     Text(
                                         "/",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace)
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono)
                                     )
                                 }
                             )
@@ -201,7 +201,7 @@ fun RemoteFileExplorerDialog(
                                     label = {
                                         Text(
                                             segment,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace)
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono)
                                         )
                                     }
                                 )

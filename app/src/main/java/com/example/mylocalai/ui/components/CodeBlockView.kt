@@ -30,7 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
+import com.example.mylocalai.ui.theme.AppMono
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -133,7 +133,7 @@ fun CodeBlockCard(
                 Text(
                     text = language.ifBlank { "code" }.lowercase(),
                     style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = AppMono,
                         fontWeight = FontWeight.Bold
                     ),
                     color = terminalForeground
@@ -162,7 +162,7 @@ fun CodeBlockCard(
                     Text(
                         text = code.trimEnd(),
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = AppMono,
                             fontSize = 13.sp,
                             lineHeight = 18.sp
                         ),
@@ -216,7 +216,7 @@ fun TableBlockCard(
                     Text(
                         text = " table",
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = AppMono,
                             fontWeight = FontWeight.Bold
                         ),
                         color = MaterialTheme.colorScheme.primary
@@ -246,7 +246,7 @@ fun TableBlockCard(
                     Text(
                         text = tableText.trim(),
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = AppMono,
                             fontSize = 12.sp,
                             lineHeight = 16.sp
                         ),

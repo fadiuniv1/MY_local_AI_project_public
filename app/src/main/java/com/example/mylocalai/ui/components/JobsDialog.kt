@@ -49,7 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
+import com.example.mylocalai.ui.theme.AppMono
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -128,7 +128,7 @@ fun JobsDialog(
                             ) {
                                 Text(
                                     text = retryableCommand,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
                                     modifier = Modifier.padding(6.dp),
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
@@ -257,7 +257,7 @@ private fun JobItemCard(
 
                     Text(
                         text = "#${job.job_id.take(8)}",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -301,14 +301,14 @@ private fun JobItemCard(
                     Text(
                         text = "$ ",
                         style = MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = AppMono,
                             fontWeight = FontWeight.Bold
                         ),
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
                         text = job.command,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMono),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -351,7 +351,7 @@ private fun JobItemCard(
                                     text = "exit: ${job.exit_code}",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontSize = 10.sp,
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = AppMono,
                                         color = if (job.exit_code == 0) SuccessGreen else MaterialTheme.colorScheme.error
                                     )
                                 )
@@ -371,7 +371,7 @@ private fun JobItemCard(
                             Text(
                                 text = outputText.takeLast(3_000),
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = AppMono,
                                     fontSize = 11.sp,
                                     lineHeight = 15.sp,
                                     color = Color(0xFFCDD6F4)
