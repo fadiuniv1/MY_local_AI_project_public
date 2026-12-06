@@ -33,6 +33,7 @@ import com.example.mylocalai.model.SoftwareTaskResumeRequest
 import com.example.mylocalai.model.SessionResetResponse
 import com.example.mylocalai.data.remote.RetrofitClient
 import com.example.mylocalai.data.remote.JobResponseParser
+import com.example.mylocalai.data.remote.ServerLogsParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -203,7 +204,7 @@ class ChatRepository(context: Context) {
     suspend fun desktopAction(baseUrl: String, request: DesktopRequest): String = service(baseUrl).desktopAction(request).use { it.string() }
     suspend fun desktopDiagnostics(baseUrl: String): String = service(baseUrl).desktopDiagnostics().use { it.string() }
     suspend fun getHealth(baseUrl: String): String = service(baseUrl).getHealth().use { it.string() }
-    suspend fun getLogs(baseUrl: String, lines: Int = 200): String = service(baseUrl).getLogs(lines.coerceIn(1, 200)).use { it.string() }
+    suspend fun getLogs(baseUrl: String, lines: Int = 200): String = service(baseUrl).getLogs(lines.coerceIn(1, 200)).use { ServerLogsParser.extractLogText(it.string()) }
     suspend fun getTags(baseUrl: String, refresh: Boolean = false): String = service(baseUrl).getTags(refresh).use { it.string() }
     suspend fun getBridgeHelp(baseUrl: String): String = service(baseUrl).getBridgeHelp().use { it.string() }
     suspend fun getAgentNotes(baseUrl: String, afterId: Long): AgentNotesResponse = service(baseUrl).getAgentNotes(limit = 50, afterId = afterId)
@@ -603,8 +604,8 @@ class ChatRepository(context: Context) {
                     val errBody = response.body?.string() ?: ""
                     return@withContext Result.failure(Exception("Logs Error ${response.code}: $errBody"))
                 }
-                val logs = response.body?.string() ?: "No server logs available."
-                Result.success(logs)
+                val logs = response.body?.string()
+                Result.success(ServerLogsParser.extractLogText(logs))
             }
         } catch (e: Exception) {
             Result.failure(e)
