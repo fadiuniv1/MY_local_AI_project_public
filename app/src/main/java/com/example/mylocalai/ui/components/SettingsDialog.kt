@@ -65,6 +65,7 @@ import com.example.mylocalai.R
 import com.example.mylocalai.model.ConnectionMode
 import com.example.mylocalai.ui.theme.AppMono
 import com.example.mylocalai.ui.theme.AppTokens
+import com.example.mylocalai.util.BaseUrl
 
 private enum class SettingsTab(val labelRes: Int, val icon: ImageVector) {
     GENERAL(R.string.settings_tab_general, Icons.Default.Settings),
@@ -115,6 +116,7 @@ fun SettingsDialog(
     var terminalTheme by remember { mutableStateOf(currentTerminalTheme) }
     var activeTab by remember { mutableStateOf(SettingsTab.GENERAL) }
     var query by remember { mutableStateOf("") }
+    var urlError by remember { mutableStateOf<String?>(null) }
 
     val displayModels = remember(availableModels, model) {
         val list = mutableListOf<String>()
@@ -285,16 +287,23 @@ fun SettingsDialog(
             ) {
                 SettingsTextField(
                     value = agentUrl,
-                    onValueChange = { agentUrl = it },
+                    onValueChange = { agentUrl = it; urlError = null },
                     label = "Agent base URL · 8081",
                     placeholder = "http://<tailscale-ip>:8081",
                 )
                 SettingsTextField(
                     value = pureChatUrl,
-                    onValueChange = { pureChatUrl = it },
+                    onValueChange = { pureChatUrl = it; urlError = null },
                     label = "Pure chat base URL · 11434",
                     placeholder = "http://<tailscale-ip>:11434",
                 )
+                urlError?.let { message ->
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
 
             // SYSTEM PROMPT
@@ -584,7 +593,18 @@ fun SettingsDialog(
             }
             Spacer(Modifier.width(4.dp))
             Button(
-                onClick = { onSave(mode, agentUrl, pureChatUrl, systemPrompt, model, terminalTheme) },
+                onClick = {
+                    val normalizedAgentUrl = BaseUrl.normalize(agentUrl)
+                    val normalizedPureChatUrl = BaseUrl.normalize(pureChatUrl)
+                    if (normalizedAgentUrl == null || normalizedPureChatUrl == null) {
+                        urlError = "Enter a valid http:// or https:// URL, for example http://100.67.146.29:8081."
+                        activeTab = SettingsTab.GENERAL
+                        query = ""
+                    } else {
+                        urlError = null
+                        onSave(mode, normalizedAgentUrl, normalizedPureChatUrl, systemPrompt, model, terminalTheme)
+                    }
+                },
                 shape = RoundedCornerShape(9.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AppTokens.Accent,

@@ -17,6 +17,7 @@ import com.example.mylocalai.model.SoftwareTaskEvent
 import com.example.mylocalai.model.PendingAgentChatRequest
 import com.example.mylocalai.model.QueuedPromptData
 import com.example.mylocalai.model.PersistedChatJob
+import com.example.mylocalai.util.BaseUrl
 import com.example.mylocalai.BuildConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -67,12 +68,15 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
+    // A malformed stored URL must never reach OkHttp's request builders: they
+    // throw IllegalArgumentException outside the request try/catch and would
+    // crash the next connection probe. Fall back to the known-good default.
     val agentBaseUrlFlow: Flow<String> = context.dataStore.data.map { preferences ->
-        preferences[KEY_AGENT_BASE_URL] ?: DEFAULT_AGENT_BASE_URL
+        BaseUrl.normalize(preferences[KEY_AGENT_BASE_URL]) ?: DEFAULT_AGENT_BASE_URL
     }
 
     val pureChatBaseUrlFlow: Flow<String> = context.dataStore.data.map { preferences ->
-        preferences[KEY_PURE_CHAT_BASE_URL] ?: DEFAULT_PURE_CHAT_BASE_URL
+        BaseUrl.normalize(preferences[KEY_PURE_CHAT_BASE_URL]) ?: DEFAULT_PURE_CHAT_BASE_URL
     }
 
     val systemPromptFlow: Flow<String> = context.dataStore.data.map { preferences ->
@@ -148,14 +152,14 @@ class PreferencesRepository(private val context: Context) {
     }
 
     suspend fun saveAgentBaseUrl(baseUrl: String) {
-        val cleanedUrl = baseUrl.trim().removeSuffix("/")
+        val cleanedUrl = BaseUrl.normalize(baseUrl) ?: return
         context.dataStore.edit { preferences ->
             preferences[KEY_AGENT_BASE_URL] = cleanedUrl
         }
     }
 
     suspend fun savePureChatBaseUrl(baseUrl: String) {
-        val cleanedUrl = baseUrl.trim().removeSuffix("/")
+        val cleanedUrl = BaseUrl.normalize(baseUrl) ?: return
         context.dataStore.edit { preferences ->
             preferences[KEY_PURE_CHAT_BASE_URL] = cleanedUrl
         }

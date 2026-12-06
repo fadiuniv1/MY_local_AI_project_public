@@ -103,7 +103,7 @@ object AgentNotifications {
         baseUrl: String? = null,
     ) {
         try {
-            val notificationId = (System.currentTimeMillis() and 0x7fffffff).toInt()
+            val notificationId = NotificationIds.reply(requestId, System.currentTimeMillis())
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val intent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -127,19 +127,6 @@ object AgentNotifications {
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            if (!requestId.isNullOrBlank() && !baseUrl.isNullOrBlank()) {
-                val stopIntent = Intent(context, ChatJobActionReceiver::class.java).apply {
-                    putExtra("chat_job_id", requestId)
-                    putExtra("chat_job_base_url", baseUrl)
-                }
-                val stopPending = PendingIntent.getBroadcast(
-                    context,
-                    notificationId,
-                    stopIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                )
-                builder.addAction(android.R.drawable.ic_delete, "Stop", stopPending)
-            }
             val notification = builder.build()
             manager.notify(notificationId, notification)
         } catch (error: SecurityException) {
