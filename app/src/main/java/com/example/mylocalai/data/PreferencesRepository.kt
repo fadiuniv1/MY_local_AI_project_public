@@ -304,8 +304,22 @@ class PreferencesRepository(private val context: Context) {
         context.dataStore.edit { it[KEY_ACTIVE_CHAT_JOB] = Gson().toJson(job) }
     }
 
-    suspend fun clearActiveChatJob() {
-        context.dataStore.edit { it.remove(KEY_ACTIVE_CHAT_JOB) }
+    /**
+     * Clears the resume point. Pass [requestId] to clear only if that job is
+     * still the active one, so a finishing background worker cannot discard a
+     * newer job the user just started.
+     */
+    suspend fun clearActiveChatJob(requestId: String? = null) {
+        context.dataStore.edit { preferences ->
+            if (requestId == null) {
+                preferences.remove(KEY_ACTIVE_CHAT_JOB)
+                return@edit
+            }
+            val current = runCatching {
+                preferences[KEY_ACTIVE_CHAT_JOB]?.let { Gson().fromJson(it, PersistedChatJob::class.java) }
+            }.getOrNull()
+            if (current?.requestId == requestId) preferences.remove(KEY_ACTIVE_CHAT_JOB)
+        }
     }
 
     suspend fun getSoftwareTaskEvents(taskId: String): List<SoftwareTaskEvent> = runCatching {

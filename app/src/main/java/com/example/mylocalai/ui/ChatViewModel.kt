@@ -570,7 +570,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun onAppResumed() {
         if (!_uiState.value.isCheckingConnection) probeConnection()
         if (streamingJob?.isActive != true) {
-            viewModelScope.launch { restoreActiveChatJob() }
+            // Do not yank the user back to another session just because a job
+            // is still running there; it resumes when they open that chat.
+            viewModelScope.launch { restoreActiveChatJobForCurrentSession() }
         }
     }
 
@@ -579,7 +581,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (now - lastAutoRecoveryMs < 1_500L) return
         lastAutoRecoveryMs = now
         if (streamingJob?.isActive != true) {
-            viewModelScope.launch { restoreActiveChatJob() }
+            viewModelScope.launch { restoreActiveChatJobForCurrentSession() }
         }
         viewModelScope.launch { restoreSoftwareTasks() }
         fetchBridgeHelp()
@@ -1010,6 +1012,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         jobRetryJob?.cancel()
         jobRetryJob = null
         _uiState.update { it.copy(retryableJobCommand = null, jobRetrySecondsRemaining = null) }
+    }
+
+    private suspend fun restoreActiveChatJobForCurrentSession() {
+        val job = preferencesRepository.getActiveChatJob() ?: return
+        if (job.sessionId == _uiState.value.sessionId) restoreActiveChatJob()
     }
 
     private suspend fun restoreActiveChatJob() {
@@ -2862,7 +2869,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             }
             // Background completion: if the app is killed while the job runs, WorkManager
             // finishes watching it and posts the reply notification when it terminates.
-            ChatJobCompletionMonitor.enqueue(getApplication(), baseUrl, requestId, messageSessionId, chatRequest.prompt)
+            ChatJobCompletionMonitor.enqueue(
+                getApplication(), baseUrl, requestId, messageSessionId, chatRequest.prompt, assistantMsgId,
+            )
             _uiState.update { state ->
                 state.copy(
                     lastChatJobId = requestId,
@@ -3369,7 +3378,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun stopStreaming() {
+    /**
+     * Stops local tracking. [keepPersistedJob] is used when the user only
+     * navigates away: the server job keeps running and the transcript must
+     * still be able to reattach to it from its request id.
+     */
+    fun stopStreaming(keepPersistedJob: Boolean = false) {
         activeRequestGeneration += 1
         streamingJob?.cancel()
         streamingJob = null
@@ -3377,7 +3391,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         promptQueue.clear()
         viewModelScope.launch {
             runCatching { preferencesRepository.clearQueuedPrompts() }
-            runCatching { preferencesRepository.clearActiveChatJob() }
+            if (!keepPersistedJob) runCatching { preferencesRepository.clearActiveChatJob() }
         }
         _uiState.update { currentState ->
             val updatedMessages = currentState.messages.map { msg ->
@@ -3415,7 +3429,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun createNewSession(firstPrompt: String? = null) {
-        stopStreaming()
+        stopStreaming(keepPersistedJob = true)
         sessionMessagesJob?.cancel()
         val id = UUID.randomUUID().toString()
         val title = firstPrompt?.takeIf(String::isNotBlank)?.let(::sessionTitleFromPrompt) ?: "New chat"
@@ -3455,7 +3469,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun switchSession(sessionId: String) {
         if (sessionId.isBlank()) return
-        stopStreaming()
+        // Keep the persisted job so switching back can resume it.
+        stopStreaming(keepPersistedJob = true)
         sessionMessagesJob?.cancel()
         _uiState.update { it.copy(sessionId = sessionId, messages = emptyList(), isStreaming = false) }
         refreshSessionTaskInfo(sessionId)
