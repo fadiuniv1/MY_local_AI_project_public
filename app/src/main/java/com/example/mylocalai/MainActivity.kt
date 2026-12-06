@@ -1091,7 +1091,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                     TextButton(onClick = {
                         showUbuntuMenu = false
                         viewModel.requestClearCurrentConversation()
-                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.drawer_clear_this)) }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.clear_conversation)) }
                     TextButton(onClick = {
                         showUbuntuMenu = false
                         viewModel.requestClearAllChats()

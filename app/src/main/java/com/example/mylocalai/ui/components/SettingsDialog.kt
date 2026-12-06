@@ -2,11 +2,12 @@ package com.example.mylocalai.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -80,6 +81,7 @@ private enum class SettingsTab(val labelRes: Int, val icon: ImageVector) {
  * from dense labelled rows instead of a single long alert dialog. All existing
  * settings behaviour is preserved (save-on-apply, live toggles).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsDialog(
     currentMode: ConnectionMode,
@@ -196,12 +198,12 @@ fun SettingsDialog(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
         )
 
-        Row(
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             SettingsTab.values().forEach { tab ->
                 FilterChip(

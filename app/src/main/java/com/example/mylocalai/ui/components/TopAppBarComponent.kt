@@ -219,7 +219,7 @@ fun TopAppBarComponent(
                         onExportChat()
                     }
                     HorizontalDivider(color = AppTokens.BorderSubtle)
-                    MenuRow(Icons.Default.DeleteSweep, stringResource(R.string.action_clear)) {
+                    MenuRow(Icons.Default.DeleteSweep, stringResource(R.string.clear_conversation)) {
                         overflowOpen = false
                         onClearConversationClick()
                     }

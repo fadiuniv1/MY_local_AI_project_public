@@ -77,6 +77,7 @@ internal fun extractMentionedFilePaths(text: String): List<String> {
         .toList()
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChatMessageItem(
     message: ChatMessage,
@@ -216,7 +217,10 @@ fun ChatMessageItem(
 
                         if (!message.isStreaming && !hasError) {
                             Spacer(modifier = Modifier.size(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
                                 AssistChip(onClick = { onCopyClick(message.content) }, label = { Text(stringResource(R.string.chip_copy)) })
                                 AssistChip(onClick = { onShareMessage(message.content) }, label = { Text(stringResource(R.string.chip_share)) })
                                 AssistChip(onClick = { onReviewClick(message.id) }, label = { Text(stringResource(R.string.chip_review)) })
@@ -228,7 +232,10 @@ fun ChatMessageItem(
                         if ((hasError || message.content.contains("No PC changes were made", ignoreCase = true)) && !message.isStreaming) {
                             val isTimeout = message.content.contains("[Request Timed Out]", ignoreCase = true)
                             Spacer(modifier = Modifier.size(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
                                 AssistChip(
                                     onClick = { onRetryStrongClick(message.id) },
                                     label = { Text("↻ " + stringResource(R.string.chip_retry_cloud), style = MaterialTheme.typography.labelMedium) }
@@ -276,7 +283,10 @@ fun ChatMessageItem(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
                                 AssistChip(onClick = onRetryClick, label = { Text("Restore last prompt") })
                                 AssistChip(
                                     onClick = { onRetryStrongClick(message.id) },

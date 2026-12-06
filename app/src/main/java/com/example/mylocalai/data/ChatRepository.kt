@@ -396,12 +396,16 @@ class ChatRepository(context: Context) {
         }
     }
 
-    // 20-minute timeouts (1200 seconds) & 15-minute connection keep-alive pool for heavy multi-step agent tool loops
+    // 20-minute timeouts (1200 seconds) for heavy multi-step agent tool loops.
+    // Keep idle sockets shorter than the bridge's 5s keep-alive: otherwise the
+    // first request after a pause reuses a socket uvicorn already closed and
+    // fails with "unexpected end of stream" (requests are intentionally not
+    // retried so timed-out commands are never replayed).
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(1200, TimeUnit.SECONDS)
         .readTimeout(1200, TimeUnit.SECONDS)
         .writeTimeout(1200, TimeUnit.SECONDS)
-        .connectionPool(ConnectionPool(5, 15, TimeUnit.MINUTES))
+        .connectionPool(ConnectionPool(5, 4, TimeUnit.SECONDS))
         .retryOnConnectionFailure(false)
         .build()
 
