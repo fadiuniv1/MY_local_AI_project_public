@@ -20,6 +20,10 @@ bridge URL as a credential-bearing endpoint: only expose it on a trusted tailnet
 - The app defaults to `http://localhost:8081/` when no `.env` is present; configure
   your real Tailscale URL in Settings or via `.env`.
 - No passwords, tokens or API keys are stored in the repository.
+- A `BRIDGE_TOKEN` provided at build time is compiled into the APK and can be
+  extracted. Treat it as a shared secret, rotate it if a build is shared, and
+  prefer an empty token on trusted tailnets. The app sends the token only to
+  loopback, private/Tailscale hosts, or HTTPS endpoints.
 
 ## Hardening checklist
 - Bind the bridge to the Tailscale IP, never `0.0.0.0`.
