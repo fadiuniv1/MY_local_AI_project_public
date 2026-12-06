@@ -30,6 +30,7 @@ android {
             ?: "http://localhost:8081/"
         buildConfigField("String", "REMOTE_API_BASE_URL", "\"$remoteUrl\"")
         val bridgeToken = System.getenv("BRIDGE_TOKEN") ?: envValues["BRIDGE_TOKEN"] ?: ""
+        // Compiled into the APK; treat it as extractable and rotate shared builds.
         buildConfigField("String", "BRIDGE_TOKEN", "\"$bridgeToken\"")
     }
 

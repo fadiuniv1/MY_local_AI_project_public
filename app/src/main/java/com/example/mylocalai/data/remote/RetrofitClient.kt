@@ -2,12 +2,36 @@ package com.example.mylocalai.data.remote
 
 import com.example.mylocalai.BuildConfig
 import okhttp3.ConnectionPool
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
+    /**
+     * Send the bridge token only to loopback, private networks, Tailscale hosts,
+     * or HTTPS endpoints. A cleartext request to a mistyped public host would
+     * otherwise leak a token that is embedded in the APK at build time.
+     */
+    internal fun tokenAllowedFor(url: HttpUrl): Boolean {
+        if (url.isHttps) return true
+        val host = url.host.lowercase()
+        if (host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "[::1]") return true
+        if (host.endsWith(".ts.net")) return true
+        if (host.startsWith("fd7a:115c:a1e0")) return true
+        val octets = host.split('.').map { it.toIntOrNull() ?: return false }
+        if (octets.size != 4 || octets.any { it !in 0..255 }) return false
+        return when {
+            octets[0] == 10 -> true
+            octets[0] == 127 -> true
+            octets[0] == 192 && octets[1] == 168 -> true
+            octets[0] == 172 && octets[1] in 16..31 -> true
+            octets[0] == 100 && octets[1] in 64..127 -> true
+            else -> false
+        }
+    }
+
     private val okHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .readTimeout(10, TimeUnit.MINUTES)
@@ -17,16 +41,13 @@ object RetrofitClient {
             // A timed out command may already have executed remotely; never replay POSTs.
             .retryOnConnectionFailure(false)
             .addInterceptor { chain ->
-                chain.proceed(
-                    chain.request().newBuilder()
-                        .header("User-Agent", "MYlocalAI/${BuildConfig.VERSION_NAME} (Android)")
-                        .apply {
-                            if (BuildConfig.BRIDGE_TOKEN.isNotBlank()) {
-                                header("X-Bridge-Token", BuildConfig.BRIDGE_TOKEN)
-                            }
-                        }
-                        .build()
-                )
+                val request = chain.request()
+                val builder = request.newBuilder()
+                    .header("User-Agent", "MYlocalAI/${BuildConfig.VERSION_NAME} (Android)")
+                if (BuildConfig.BRIDGE_TOKEN.isNotBlank() && tokenAllowedFor(request.url)) {
+                    builder.header("X-Bridge-Token", BuildConfig.BRIDGE_TOKEN)
+                }
+                chain.proceed(builder.build())
             }
             .build()
     }
