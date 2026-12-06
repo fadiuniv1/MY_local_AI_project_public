@@ -32,6 +32,7 @@ import com.example.mylocalai.model.SoftwareTaskRequest
 import com.example.mylocalai.model.SoftwareTaskResumeRequest
 import com.example.mylocalai.model.SessionResetResponse
 import com.example.mylocalai.data.remote.RetrofitClient
+import com.example.mylocalai.data.remote.HealthParser
 import com.example.mylocalai.data.remote.JobResponseParser
 import com.example.mylocalai.data.remote.ServerLogsParser
 import kotlinx.coroutines.Dispatchers
@@ -203,7 +204,7 @@ class ChatRepository(context: Context) {
     suspend fun launchApp(baseUrl: String, request: AppLaunchRequest): String = service(baseUrl).launchApp(request).use { it.string() }
     suspend fun desktopAction(baseUrl: String, request: DesktopRequest): String = service(baseUrl).desktopAction(request).use { it.string() }
     suspend fun desktopDiagnostics(baseUrl: String): String = service(baseUrl).desktopDiagnostics().use { it.string() }
-    suspend fun getHealth(baseUrl: String): String = service(baseUrl).getHealth().use { it.string() }
+    suspend fun getHealth(baseUrl: String): String = service(baseUrl).getHealth().use { HealthParser.extractHealthText(it.string()) }
     suspend fun getLogs(baseUrl: String, lines: Int = 200): String = service(baseUrl).getLogs(lines.coerceIn(1, 200)).use { ServerLogsParser.extractLogText(it.string()) }
     suspend fun getTags(baseUrl: String, refresh: Boolean = false): String = service(baseUrl).getTags(refresh).use { it.string() }
     suspend fun getBridgeHelp(baseUrl: String): String = service(baseUrl).getBridgeHelp().use { it.string() }
