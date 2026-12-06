@@ -415,10 +415,11 @@ class ChatRepository(context: Context) {
 
     suspend fun fetchModels(baseUrl: String, refresh: Boolean = false): Result<List<String>> = withContext(Dispatchers.IO) {
         val cleanUrl = baseUrl.trim().removeSuffix("/")
-        val request = Request.Builder()
-            .url("$cleanUrl/api/tags?refresh=$refresh")
-            .get()
-            .build()
+        // Invalid URLs throw from Request.Builder; return a normal failure so
+        // the periodic probe can never crash the app.
+        val request = runCatching {
+            Request.Builder().url("$cleanUrl/api/tags?refresh=$refresh").get().build()
+        }.getOrElse { return@withContext Result.failure(it) }
 
         try {
             client.newCall(request).execute().use { response ->
@@ -458,10 +459,9 @@ class ChatRepository(context: Context) {
 
     suspend fun probeBaseUrl(baseUrl: String): Result<Unit> = withContext(Dispatchers.IO) {
         val cleanUrl = baseUrl.trim().removeSuffix("/")
-        val request = Request.Builder()
-            .url("$cleanUrl/api/tags")
-            .get()
-            .build()
+        val request = runCatching {
+            Request.Builder().url("$cleanUrl/api/tags").get().build()
+        }.getOrElse { return@withContext Result.failure(it) }
         try {
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) Result.success(Unit)
@@ -518,10 +518,9 @@ class ChatRepository(context: Context) {
 
     suspend fun fetchSystemStats(baseUrl: String): Result<SystemStats> = withContext(Dispatchers.IO) {
         val cleanUrl = baseUrl.trim().removeSuffix("/")
-        val request = Request.Builder()
-            .url("$cleanUrl/api/health")
-            .get()
-            .build()
+        val request = runCatching {
+            Request.Builder().url("$cleanUrl/api/health").get().build()
+        }.getOrElse { return@withContext Result.failure(it) }
 
         try {
             client.newCall(request).execute().use { response ->
@@ -590,10 +589,9 @@ class ChatRepository(context: Context) {
 
     suspend fun fetchServerLogs(baseUrl: String, lines: Int = 200): Result<String> = withContext(Dispatchers.IO) {
         val cleanUrl = baseUrl.trim().removeSuffix("/")
-        val request = Request.Builder()
-            .url("$cleanUrl/api/logs?lines=$lines")
-            .get()
-            .build()
+        val request = runCatching {
+            Request.Builder().url("$cleanUrl/api/logs?lines=$lines").get().build()
+        }.getOrElse { return@withContext Result.failure(it) }
 
         try {
             client.newCall(request).execute().use { response ->

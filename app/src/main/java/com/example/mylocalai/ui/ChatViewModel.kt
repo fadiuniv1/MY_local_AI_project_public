@@ -59,6 +59,7 @@ import com.example.mylocalai.model.PlanResponse
 import com.example.mylocalai.model.ReviewRequest
 import com.example.mylocalai.model.FileWriteRequest
 import com.example.mylocalai.util.LocaleHelper
+import com.example.mylocalai.util.BaseUrl
 import com.example.mylocalai.R
 import com.example.mylocalai.model.SoftwareTaskOffer
 import com.example.mylocalai.data.remote.SoftwareTaskParser
@@ -2863,14 +2864,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             // finishes watching it and posts the reply notification when it terminates.
             ChatJobCompletionMonitor.enqueue(getApplication(), baseUrl, requestId, messageSessionId, chatRequest.prompt)
             _uiState.update { state ->
-                state.copy(messages = state.messages.map { msg ->
-                    if (msg.id == assistantMsgId) msg.copy(
-                        content = "",
-                        jobStatus = created.status,
-                        isStreaming = true,
-                        actionSummary = appendLine(msg.actionSummary, "Job request ID: $requestId"),
-                    ) else msg
-                })
+                state.copy(
+                    lastChatJobId = requestId,
+                    messages = state.messages.map { msg ->
+                        if (msg.id == assistantMsgId) msg.copy(
+                            content = "",
+                            jobStatus = created.status,
+                            isStreaming = true,
+                            actionSummary = appendLine(msg.actionSummary, "Job request ID: $requestId"),
+                        ) else msg
+                    }
+                )
             }
             val sseEvents = Channel<AsyncChatJobEvent>(Channel.UNLIMITED)
             val seenAsyncEventIds = mutableSetOf<Long>()
@@ -2943,7 +2947,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     when (status.status) {
                         "completed" -> {
                             removeDuplicateJobMessages(requestId, assistantMsgId)
-                            _uiState.update { it.copy(lastChatJobId = requestId) }
                             preferencesRepository.clearPendingAgentChatRequest(pendingRequest.idempotencyKey)
                             monitorActiveJobs()
                             val response = status.response ?: ChatResponse()
@@ -3729,8 +3732,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         val previousTargetUrl = _uiState.value.activeBaseUrl
 
-        val cleanedAgentUrl = newAgentUrl.trim().removeSuffix("/")
-        val cleanedPureChatUrl = newPureChatUrl.trim().removeSuffix("/")
+        val cleanedAgentUrl = BaseUrl.normalize(newAgentUrl)
+        val cleanedPureChatUrl = BaseUrl.normalize(newPureChatUrl)
+        if (cleanedAgentUrl == null || cleanedPureChatUrl == null) {
+            // Keep the dialog open so the user can correct the value; the
+            // dialog also shows this inline, this is the defensive backstop.
+            _uiState.update {
+                it.copy(errorMessage = "Settings were not saved: enter a valid http:// or https:// URL for both endpoints.")
+            }
+            return
+        }
 
         _uiState.update {
             it.copy(
