@@ -32,6 +32,7 @@ import com.example.mylocalai.model.SoftwareTaskRequest
 import com.example.mylocalai.model.SoftwareTaskResumeRequest
 import com.example.mylocalai.model.SessionResetResponse
 import com.example.mylocalai.data.remote.RetrofitClient
+import com.example.mylocalai.data.remote.BridgeToolResultFormatter
 import com.example.mylocalai.data.remote.HealthParser
 import com.example.mylocalai.data.remote.JobResponseParser
 import com.example.mylocalai.data.remote.ServerLogsParser
@@ -196,17 +197,18 @@ class ChatRepository(context: Context) {
         }
     suspend fun cancelJob(baseUrl: String, jobId: String): String = service(baseUrl).cancelJob(jobId).use { it.string() }
     suspend fun searchWeb(baseUrl: String, query: String): SearchResponse = service(baseUrl).search(query, 5)
-    suspend fun getProcesses(baseUrl: String): String = service(baseUrl).getProcesses().use { it.string() }
-    suspend fun serviceAction(baseUrl: String, request: ServiceRequest): String = service(baseUrl).serviceAction(request).use { it.string() }
-    suspend fun packageAction(baseUrl: String, request: PackageRequest): String = service(baseUrl).packageAction(request).use { it.string() }
-    suspend fun scheduleAction(baseUrl: String, request: ScheduleRequest): String = service(baseUrl).scheduleAction(request).use { it.string() }
-    suspend fun getApps(baseUrl: String, query: String): String = service(baseUrl).getApps(query).use { it.string() }
-    suspend fun launchApp(baseUrl: String, request: AppLaunchRequest): String = service(baseUrl).launchApp(request).use { it.string() }
-    suspend fun desktopAction(baseUrl: String, request: DesktopRequest): String = service(baseUrl).desktopAction(request).use { it.string() }
-    suspend fun desktopDiagnostics(baseUrl: String): String = service(baseUrl).desktopDiagnostics().use { it.string() }
-    suspend fun getHealth(baseUrl: String): String = service(baseUrl).getHealth().use { HealthParser.extractHealthText(it.string()) }
+    suspend fun getProcesses(baseUrl: String): String = service(baseUrl).getProcesses().use { BridgeToolResultFormatter.format(it.string()) }
+    suspend fun serviceAction(baseUrl: String, request: ServiceRequest): String = service(baseUrl).serviceAction(request).use { BridgeToolResultFormatter.format(it.string()) }
+    suspend fun packageAction(baseUrl: String, request: PackageRequest): String = service(baseUrl).packageAction(request).use { BridgeToolResultFormatter.format(it.string()) }
+    suspend fun scheduleAction(baseUrl: String, request: ScheduleRequest): String = service(baseUrl).scheduleAction(request).use { BridgeToolResultFormatter.format(it.string()) }
+    suspend fun getApps(baseUrl: String, query: String): String = service(baseUrl).getApps(query).use { BridgeToolResultFormatter.format(it.string()) }
+    suspend fun launchApp(baseUrl: String, request: AppLaunchRequest): String = service(baseUrl).launchApp(request).use { BridgeToolResultFormatter.format(it.string()) }
+    suspend fun desktopAction(baseUrl: String, request: DesktopRequest): String = service(baseUrl).desktopAction(request).use { BridgeToolResultFormatter.format(it.string()) }
+    suspend fun desktopDiagnostics(baseUrl: String): String = service(baseUrl).desktopDiagnostics().use { BridgeToolResultFormatter.format(it.string()) }
+    suspend fun getHealthRaw(baseUrl: String): String = service(baseUrl).getHealth().use { it.string() }
+    suspend fun getHealth(baseUrl: String): String = HealthParser.extractHealthText(getHealthRaw(baseUrl))
     suspend fun getLogs(baseUrl: String, lines: Int = 200): String = service(baseUrl).getLogs(lines.coerceIn(1, 200)).use { ServerLogsParser.extractLogText(it.string()) }
-    suspend fun getTags(baseUrl: String, refresh: Boolean = false): String = service(baseUrl).getTags(refresh).use { it.string() }
+    suspend fun getTags(baseUrl: String, refresh: Boolean = false): String = service(baseUrl).getTags(refresh).use { BridgeToolResultFormatter.format(it.string()) }
     suspend fun getBridgeHelp(baseUrl: String): String = service(baseUrl).getBridgeHelp().use { it.string() }
     suspend fun getAgentNotes(baseUrl: String, afterId: Long): AgentNotesResponse = service(baseUrl).getAgentNotes(limit = 50, afterId = afterId)
     suspend fun postAgentNote(baseUrl: String, request: AgentNoteRequest): String = service(baseUrl).postAgentNote(request).use { it.string() }

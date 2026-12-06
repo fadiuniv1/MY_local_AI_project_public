@@ -1698,7 +1698,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun fetchServerMetrics() {
         viewModelScope.launch {
             _uiState.update { it.copy(serverMetricsLoading = true, serverMetricsError = null) }
-            runCatching { chatRepository.getHealth(_uiState.value.agentBaseUrl) }
+            runCatching { chatRepository.getHealthRaw(_uiState.value.agentBaseUrl) }
                 .onSuccess { raw ->
                     _uiState.update {
                         it.copy(
