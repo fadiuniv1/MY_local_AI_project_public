@@ -15,12 +15,14 @@ data class ApiError(
             if (throwable is HttpException) {
                 val raw = runCatching { throwable.response()?.errorBody()?.string().orEmpty() }.getOrDefault("")
                 val detail = parseDetail(raw)
-                val message = when (throwable.code()) {
+                // Prefer the server's message: it is specific and actionable
+                // (e.g. a task resume conflict or an exact capacity limit).
+                val message = detail ?: when (throwable.code()) {
                     429 -> "Queue is full — try again shortly."
                     503 -> "Storage is busy — retrying."
-                    409 -> "That idempotency key was used for a different request."
+                    409 -> "Conflict on the server (HTTP 409)."
                     404 -> "Not found on the server."
-                    else -> detail ?: "Request failed (HTTP ${throwable.code()})."
+                    else -> "Request failed (HTTP ${throwable.code()})."
                 }
                 return ApiError(throwable.code(), message)
             }
