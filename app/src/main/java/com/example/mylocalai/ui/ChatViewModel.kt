@@ -33,6 +33,8 @@ import com.example.mylocalai.model.PlanDraft
 import com.example.mylocalai.MyLocalAIApplication
 import com.example.mylocalai.util.AgentAnswerSanitizer
 import com.example.mylocalai.util.ConnectionHealthTracker
+import com.example.mylocalai.util.DurableCreateAction
+import com.example.mylocalai.util.DurableCreatePolicy
 import com.example.mylocalai.util.PlanPromptBuilder
 import com.example.mylocalai.worker.ChatJobCompletionMonitor
 import com.example.mylocalai.model.SearchResponse
@@ -88,6 +90,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import java.security.MessageDigest
@@ -96,6 +100,15 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 private val ACTIVE_JOB_STATUSES = setOf("queued", "running")
+private const val PLAN_JOB_ROUTE = "POST /api/plan/jobs"
+private const val PURE_CHAT_JOB_ROUTE = "POST /api/chat/pure/jobs"
+private const val MAX_DURABLE_CREATE_ATTEMPTS = 5
+
+private sealed interface DurableCreateOutcome {
+    data class Created(val requestId: String) : DurableCreateOutcome
+    data object Unsupported : DurableCreateOutcome
+    data class Failed(val message: String, val mayHaveCreatedJob: Boolean) : DurableCreateOutcome
+}
 
 private fun Throwable.displayMessage(fallback: String): String =
     message?.trim()?.takeIf { it.isNotEmpty() } ?: javaClass.simpleName.takeIf { it.isNotBlank() } ?: fallback
@@ -281,39 +294,118 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             createdAtMs = System.currentTimeMillis(),
         )
         viewModelScope.launch {
-            runCatching { preferencesRepository.savePlanDraft(draft) }
-            if (_uiState.value.bridgeRoutes?.contains("POST /api/plan/jobs") == true) {
-                try {
-                    val created = chatRepository.createPlanJob(
-                        baseUrl, PlanRequest(prompt, sessionId), idempotencyKey,
-                    )
-                    if (created.request_id.isBlank()) error("The server returned no request ID.")
-                    val accepted = draft.copy(requestId = created.request_id)
-                    preferencesRepository.savePlanDraft(accepted)
-                    pollPlanJob(accepted)
-                    return@launch
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    // Older bridge or lost response: fall back to the synchronous preview once.
+            planRestoreMutex.withLock {
+                runCatching { preferencesRepository.savePlanDraft(draft) }
+                // Route discovery can still be running right after launch. Try the
+                // durable route anyway; an old bridge answers 404 and falls back.
+                val routes = _uiState.value.bridgeRoutes
+                if (DurableCreatePolicy.shouldAttemptDurable(routes, PLAN_JOB_ROUTE)) {
+                    when (val outcome = createPlanJobSafely(baseUrl, PlanRequest(prompt, sessionId), idempotencyKey)) {
+                        is DurableCreateOutcome.Created -> {
+                            val accepted = draft.copy(requestId = outcome.requestId)
+                            preferencesRepository.savePlanDraft(accepted)
+                            pollPlanJob(accepted)
+                            return@withLock
+                        }
+                        DurableCreateOutcome.Unsupported -> {
+                            // Older bridge: use the synchronous preview once.
+                        }
+                        is DurableCreateOutcome.Failed -> {
+                            if (!outcome.mayHaveCreatedJob) {
+                                runCatching { preferencesRepository.clearPlanDraft() }
+                            }
+                            _uiState.update {
+                                it.copy(
+                                    showPlanDialog = false,
+                                    planPreview = null,
+                                    errorMessage = outcome.message,
+                                )
+                            }
+                            return@withLock
+                        }
+                    }
                 }
-            }
-            runCatching {
-                val result = chatRepository.createPlan(baseUrl, PlanRequest(prompt, sessionId))
-                runCatching { preferencesRepository.clearPlanDraft() }
-                _uiState.update { it.copy(planPreview = result) }
-            }.onFailure { error ->
-                runCatching { preferencesRepository.clearPlanDraft() }
-                _uiState.update {
-                    it.copy(
-                        showPlanDialog = false,
-                        planPreview = null,
-                        errorMessage = "Could not create plan: ${error.displayMessage("unknown error")}",
+                runCatching {
+                    val result = chatRepository.createPlan(baseUrl, PlanRequest(prompt, sessionId))
+                    val finished = draft.copy(
+                        planText = result.plan,
+                        workspace = result.workspace,
+                        files = result.files,
+                        requiresApproval = result.requires_approval,
                     )
+                    runCatching { preferencesRepository.savePlanDraft(finished) }
+                    _uiState.update { it.copy(showPlanDialog = true, planPreview = result) }
+                }.onFailure { error ->
+                    runCatching { preferencesRepository.clearPlanDraft() }
+                    _uiState.update {
+                        it.copy(
+                            showPlanDialog = false,
+                            planPreview = null,
+                            errorMessage = "Could not create plan: ${error.displayMessage("unknown error")}",
+                        )
+                    }
                 }
             }
         }
     }
+
+    /**
+     * Creates a durable plan job, retrying ambiguous failures with the same
+     * Idempotency-Key. The bridge returns the existing job instead of starting
+     * a second generation, so a lost 202 response cannot run two plans.
+     */
+    private suspend fun createPlanJobSafely(
+        baseUrl: String,
+        request: PlanRequest,
+        idempotencyKey: String,
+    ): DurableCreateOutcome {
+        var attempts = 0
+        while (true) {
+            attempts++
+            try {
+                val created = chatRepository.createPlanJob(baseUrl, request, idempotencyKey)
+                return if (created.request_id.isBlank()) {
+                    DurableCreateOutcome.Failed(
+                        "Could not create plan: the server returned no request ID.",
+                        mayHaveCreatedJob = true,
+                    )
+                } else {
+                    DurableCreateOutcome.Created(created.request_id)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                val code = (error as? HttpException)?.code()
+                val action = if (code != null) {
+                    DurableCreatePolicy.forHttpStatus(code)
+                } else {
+                    DurableCreatePolicy.forTransportFailure()
+                }
+                when (action) {
+                    DurableCreateAction.FALLBACK_TO_LEGACY -> return DurableCreateOutcome.Unsupported
+                    DurableCreateAction.FAIL -> return DurableCreateOutcome.Failed(
+                        "Could not create plan: ${planCreateFailureDetail(error)}",
+                        mayHaveCreatedJob = false,
+                    )
+                    DurableCreateAction.RETRY_SAME_KEY -> {
+                        if (attempts >= MAX_DURABLE_CREATE_ATTEMPTS) {
+                            return DurableCreateOutcome.Failed(
+                                "Could not create plan: ${planCreateFailureDetail(error)}. " +
+                                    "The request may still be running on the PC.",
+                                mayHaveCreatedJob = DurableCreatePolicy.mayHaveCreatedJob(code),
+                            )
+                        }
+                        waitForNetworkIfNeeded()
+                        delay((1_000L * attempts).coerceAtMost(8_000L))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun planCreateFailureDetail(error: Exception): String =
+        (error as? HttpException)?.let(::httpErrorDetail)
+            ?: error.displayMessage("the server did not respond")
 
     private fun pollPlanJob(draft: PlanDraft) {
         planPollJob?.cancel()
@@ -408,46 +500,89 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private suspend fun restorePlanDraftForCurrentSession() {
-        val draft = preferencesRepository.getPlanDraft() ?: return
-        if (draft.sessionId != _uiState.value.sessionId || draft.approved) return
-        if (draft.planText.isNotBlank()) {
-            _uiState.update {
-                it.copy(showPlanDialog = true, planPreview = draft.toPlanResponse())
-            }
-            return
-        }
-        _uiState.update { it.copy(showPlanDialog = true, planPreview = null) }
-        if (draft.requestId.isNotBlank()) {
-            pollPlanJob(draft)
-            return
-        }
-        // The app may have died after saving the idempotency key but before
-        // learning the request id. Re-submitting with the same key recovers it.
-        if (draft.idempotencyKey.isNotBlank() &&
-            _uiState.value.bridgeRoutes?.contains("POST /api/plan/jobs") == true
-        ) {
-            try {
-                val created = chatRepository.createPlanJob(
-                    draft.baseUrl,
-                    PlanRequest(draft.prompt, draft.sessionId),
-                    draft.idempotencyKey,
-                )
-                if (created.request_id.isNotBlank()) {
-                    val accepted = draft.copy(requestId = created.request_id)
-                    preferencesRepository.savePlanDraft(accepted)
-                    pollPlanJob(accepted)
-                    return
+    private suspend fun restorePlanDraftForCurrentSession(reopenCompleted: Boolean = true) =
+        planRestoreMutex.withLock {
+            val draft = preferencesRepository.getPlanDraft() ?: return@withLock
+            if (draft.sessionId != _uiState.value.sessionId || draft.approved) return@withLock
+            if (draft.planText.isNotBlank()) {
+                if (reopenCompleted) {
+                    _uiState.update {
+                        it.copy(showPlanDialog = true, planPreview = draft.toPlanResponse())
+                    }
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                // Fall through and clear the unusable draft.
+                return@withLock
+            }
+            if (draft.requestId.isNotBlank()) {
+                _uiState.update { it.copy(showPlanDialog = true, planPreview = null) }
+                pollPlanJob(draft)
+                return@withLock
+            }
+            // Route discovery may still be running at launch. Never delete a
+            // pending plan just because /api/help has not answered yet.
+            val routes = _uiState.value.bridgeRoutes ?: return@withLock
+            _uiState.update { it.copy(showPlanDialog = true, planPreview = null) }
+            // The app may have died after saving the idempotency key but before
+            // learning the request id. Re-submitting with the same key recovers it.
+            val idempotencyKey = draft.idempotencyKey.ifBlank { UUID.randomUUID().toString() }
+            val pending = if (idempotencyKey == draft.idempotencyKey) {
+                draft
+            } else {
+                draft.copy(idempotencyKey = idempotencyKey).also {
+                    runCatching { preferencesRepository.savePlanDraft(it) }
+                }
+            }
+            if (PLAN_JOB_ROUTE in routes) {
+                when (val outcome = createPlanJobSafely(
+                    pending.baseUrl,
+                    PlanRequest(pending.prompt, pending.sessionId),
+                    idempotencyKey,
+                )) {
+                    is DurableCreateOutcome.Created -> {
+                        val accepted = pending.copy(requestId = outcome.requestId)
+                        preferencesRepository.savePlanDraft(accepted)
+                        pollPlanJob(accepted)
+                        return@withLock
+                    }
+                    DurableCreateOutcome.Unsupported -> Unit
+                    is DurableCreateOutcome.Failed -> {
+                        if (!outcome.mayHaveCreatedJob) {
+                            runCatching { preferencesRepository.clearPlanDraft() }
+                        }
+                        _uiState.update {
+                            it.copy(
+                                showPlanDialog = false,
+                                planPreview = null,
+                                errorMessage = outcome.message,
+                            )
+                        }
+                        return@withLock
+                    }
+                }
+            }
+            runCatching {
+                val result = chatRepository.createPlan(
+                    pending.baseUrl,
+                    PlanRequest(pending.prompt, pending.sessionId),
+                )
+                val finished = pending.copy(
+                    planText = result.plan,
+                    workspace = result.workspace,
+                    files = result.files,
+                    requiresApproval = result.requires_approval,
+                )
+                runCatching { preferencesRepository.savePlanDraft(finished) }
+                _uiState.update { it.copy(showPlanDialog = true, planPreview = result) }
+            }.onFailure { error ->
+                runCatching { preferencesRepository.clearPlanDraft() }
+                _uiState.update {
+                    it.copy(
+                        showPlanDialog = false,
+                        planPreview = null,
+                        errorMessage = "Could not create plan: ${error.displayMessage("unknown error")}",
+                    )
+                }
             }
         }
-        runCatching { preferencesRepository.clearPlanDraft() }
-        _uiState.update { it.copy(showPlanDialog = false) }
-    }
 
     fun closePlanDialog() {
         // Hiding the preview must not lose the durable plan: generation keeps running
@@ -625,6 +760,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private var streamingJob: Job? = null
     private var planPollJob: Job? = null
+    private val planRestoreMutex = Mutex()
     private var activeAgentChatJobId: String? = null
     private var activeRequestGeneration: Long = 0L
     private val handledAgentRequestIds = LinkedHashSet<String>()
@@ -766,6 +902,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             // is still running there; it resumes when they open that chat.
             viewModelScope.launch { restoreActiveChatJobForCurrentSession() }
         }
+        // A plan poll gives up after repeated failures; retry it when the app
+        // returns to the foreground instead of requiring a restart.
+        if (planPollJob?.isActive != true) {
+            viewModelScope.launch { restorePlanDraftForCurrentSession(reopenCompleted = false) }
+        }
     }
 
     private fun onConnectionRestored() {
@@ -774,6 +915,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         lastAutoRecoveryMs = now
         if (streamingJob?.isActive != true) {
             viewModelScope.launch { restoreActiveChatJobForCurrentSession() }
+        }
+        if (planPollJob?.isActive != true) {
+            viewModelScope.launch { restorePlanDraftForCurrentSession(reopenCompleted = false) }
         }
         viewModelScope.launch { restoreSoftwareTasks() }
         fetchBridgeHelp()
@@ -890,6 +1034,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             }
                         }
                         _uiState.update { it.copy(bridgeRoutes = routes) }
+                        if (planPollJob?.isActive != true) {
+                            // A draft saved before the app died can only be
+                            // recovered once the advertised routes are known.
+                            viewModelScope.launch {
+                                restorePlanDraftForCurrentSession(reopenCompleted = false)
+                            }
+                        }
                         if (names.isNotEmpty()) {
                             _uiState.update { state ->
                                 val selected = state.selectedModel.takeIf(names::contains) ?: names.first()
@@ -3387,7 +3538,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Runs Chat mode through the bridge when it advertises the pure-chat job route.
-     * Returns false so the caller can fall back to direct Ollama streaming.
+     * Returns true when the request is handled here (including a visible error),
+     * and false only when the caller should use the legacy direct stream.
      */
     private suspend fun tryCreatePureChatJobIfSupported(
         bridgeBaseUrl: String,
@@ -3398,37 +3550,77 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         requestGeneration: Long,
     ): Boolean {
         val routes = _uiState.value.bridgeRoutes ?: return false
-        if ("POST /api/chat/pure/jobs" !in routes) return false
+        if (PURE_CHAT_JOB_ROUTE !in routes) return false
         val idempotencyKey = UUID.randomUUID().toString()
-        val created = try {
-            chatRepository.createPureChatJob(bridgeBaseUrl, chatRequest, idempotencyKey)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            // A full bridge queue must not be bypassed with a second direct
-            // Ollama stream: that would fight the PC's single-generation limit.
-            if (error is HttpException && error.code() == 429) {
+        var attempts = 0
+        while (true) {
+            attempts++
+            val created = try {
+                chatRepository.createPureChatJob(bridgeBaseUrl, chatRequest, idempotencyKey)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                val code = (error as? HttpException)?.code()
+                val action = if (code != null) {
+                    DurableCreatePolicy.forHttpStatus(code)
+                } else {
+                    DurableCreatePolicy.forTransportFailure()
+                }
+                when (action) {
+                    DurableCreateAction.FALLBACK_TO_LEGACY -> {
+                        Log.w("MyLocalAI", "Durable chat route unavailable (HTTP $code); using direct stream")
+                        // A connectivity retry may have written a status line into
+                        // the bubble. Clear it so the legacy stream starts clean.
+                        updateAsyncAssistantText(assistantMsgId, "", isStreaming = true)
+                        return false
+                    }
+                    DurableCreateAction.FAIL -> {
+                        val detail = (error as? HttpException)?.let(::httpErrorDetail)
+                            ?: error.displayMessage("The chat job was not created.")
+                        showAsyncError(assistantMsgId, "[Error] $detail")
+                        return true
+                    }
+                    DurableCreateAction.RETRY_SAME_KEY -> {
+                        if (attempts >= MAX_DURABLE_CREATE_ATTEMPTS) {
+                            Log.w(
+                                "MyLocalAI",
+                                "Durable chat start gave up after $attempts attempts (${error.javaClass.simpleName})",
+                            )
+                            // Never start a second direct generation here: the
+                            // bridge may already be running the first one.
+                            showAsyncError(
+                                assistantMsgId,
+                                "[Error] The PC did not confirm the chat job. It may still be running; check the PC before resending.",
+                            )
+                            return true
+                        }
+                        // Wait out a real connectivity drop, then retry with the
+                        // same key so the bridge can return the existing job.
+                        awaitNetwork(assistantMsgId)
+                        delay((1_000L * attempts).coerceAtMost(8_000L))
+                    }
+                }
+                continue
+            }
+            if (created.request_id.isBlank()) {
                 showAsyncError(
                     assistantMsgId,
-                    "[Error] The PC is busy with other requests. Wait a moment and send again.",
+                    "[Error] The server returned a job creation response without a request_id.",
                 )
                 return true
             }
-            Log.w("MyLocalAI", "Durable chat start failed (${error.javaClass.simpleName}); using direct stream")
-            return false
+            runPureChatJobFlow(
+                baseUrl = bridgeBaseUrl,
+                chatRequest = chatRequest,
+                idempotencyKey = idempotencyKey,
+                visiblePrompt = visiblePrompt,
+                assistantMsgId = assistantMsgId,
+                messageSessionId = messageSessionId,
+                requestGeneration = requestGeneration,
+                created = created,
+            )
+            return true
         }
-        if (created.request_id.isBlank()) return false
-        runPureChatJobFlow(
-            baseUrl = bridgeBaseUrl,
-            chatRequest = chatRequest,
-            idempotencyKey = idempotencyKey,
-            visiblePrompt = visiblePrompt,
-            assistantMsgId = assistantMsgId,
-            messageSessionId = messageSessionId,
-            requestGeneration = requestGeneration,
-            created = created,
-        )
-        return true
     }
 
     private suspend fun runPureChatJobFlow(
@@ -3731,6 +3923,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 continue
             }
         }
+    }
+
+    /** Waits for connectivity before retrying a create that has no chat bubble. */
+    private suspend fun waitForNetworkIfNeeded() {
+        val monitor = (getApplication<Application>() as? MyLocalAIApplication)?.networkMonitor ?: return
+        if (monitor.isOnline.value) return
+        _uiState.update { it.copy(isAwaitingNetwork = true) }
+        monitor.isOnline.first { it }
+        _uiState.update { it.copy(isAwaitingNetwork = false) }
     }
 
     private suspend fun awaitNetwork(assistantMsgId: String): Boolean {

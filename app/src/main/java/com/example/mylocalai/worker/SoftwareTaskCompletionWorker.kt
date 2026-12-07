@@ -27,7 +27,7 @@ private const val TASK_MONITOR_SEGMENT_MS = 7 * 60 * 1000L
 private const val TASK_MONITOR_PREFIX = "software-task-monitor-"
 private val MONITORED_TASK_STATUSES = setOf("queued", "running")
 private val HUMAN_ACTION_STATUSES = setOf("paused", "needs_input")
-private val FINAL_TASK_STATUSES = setOf("completed", "failed", "cancelled")
+private val FINAL_TASK_STATUSES = setOf("completed", "failed", "cancelled", "interrupted")
 
 object SoftwareTaskMonitor {
     fun enqueue(context: Context, baseUrl: String, taskId: String, statusUrl: String? = null) {
