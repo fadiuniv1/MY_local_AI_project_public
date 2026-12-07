@@ -7,4 +7,6 @@ data class QueuedPromptData(
     val userMsgId: String = "",
     val assistantId: String = "",
     val sessionId: String = "",
+    // Optional request body when the visible message differs (for example "go" approves a plan).
+    val requestText: String = "",
 )

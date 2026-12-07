@@ -23,11 +23,12 @@ object ChatJobTerminalResult {
         val detail = job.error?.takeIf(String::isNotBlank)
             ?: response?.error?.takeIf(String::isNotBlank)
             ?: answer
-            ?: "The agent job ended with status '${job.status}'."
+            ?: "The request ended with status '${job.status}'."
+        val subject = if (job.job_kind == "pure_chat") "chat request" else "agent job"
         val label = when (status) {
-            "failed" -> "The agent job failed"
-            "cancelled" -> "The agent job was cancelled"
-            else -> "The agent job was interrupted"
+            "failed" -> "The $subject failed"
+            "cancelled" -> "The $subject was cancelled"
+            else -> "The $subject was interrupted"
         }
         return "[Error] $label: $detail"
     }

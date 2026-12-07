@@ -81,7 +81,10 @@ class SoftwareTaskCompletionWorker(context: Context, params: WorkerParameters) :
                 val status = task.status.lowercase()
                 val signature = "${task.status}|${task.phase}|${task.stepsDone}|${task.stepsTotal}"
                 consecutiveNetworkFailures = 0
-                if (signature != lastProgress) {
+                // Quiet by design: only completion, failure, or a human-action request
+                // reaches the shade. Intermediate phases stay in the in-chat task card.
+                val worthNotifying = status in FINAL_TASK_STATUSES || status in HUMAN_ACTION_STATUSES
+                if (worthNotifying && signature != lastProgress) {
                     if (prefs.notifyTasksFlow.first()) AgentNotifications.notifySoftwareTaskProgress(
                         applicationContext, task.taskId, task.objective, task.status, task.phase, task.stepsDone, task.stepsTotal
                     )

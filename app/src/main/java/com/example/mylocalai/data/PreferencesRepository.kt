@@ -17,6 +17,7 @@ import com.example.mylocalai.model.SoftwareTaskEvent
 import com.example.mylocalai.model.PendingAgentChatRequest
 import com.example.mylocalai.model.QueuedPromptData
 import com.example.mylocalai.model.PersistedChatJob
+import com.example.mylocalai.model.PlanDraft
 import com.example.mylocalai.util.BaseUrl
 import com.example.mylocalai.BuildConfig
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +46,7 @@ class PreferencesRepository(private val context: Context) {
         private val KEY_PENDING_SOFTWARE_TASK = stringPreferencesKey("pending_software_task_create")
         private val KEY_PENDING_AGENT_CHAT = stringPreferencesKey("pending_agent_chat_request")
         private val KEY_ACTIVE_CHAT_JOB = stringPreferencesKey("active_chat_job")
+        private val KEY_PLAN_DRAFT = stringPreferencesKey("plan_draft")
         private val KEY_QUEUED_PROMPTS = stringPreferencesKey("queued_chat_prompts")
         private val KEY_NOTIFY_REPLIES = booleanPreferencesKey("notify_replies")
         private val KEY_ALLOWED_TOOLS = stringPreferencesKey("allowed_tools")
@@ -291,6 +293,19 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun saveDelegateLongWork(enabled: Boolean) {
         context.dataStore.edit { it[KEY_DELEGATE_LONG_WORK] = enabled }
+    }
+
+    suspend fun getPlanDraft(): PlanDraft? {
+        val raw = context.dataStore.data.map { it[KEY_PLAN_DRAFT] }.first() ?: return null
+        return runCatching { Gson().fromJson(raw, PlanDraft::class.java) }.getOrNull()
+    }
+
+    suspend fun savePlanDraft(draft: PlanDraft) {
+        context.dataStore.edit { it[KEY_PLAN_DRAFT] = Gson().toJson(draft) }
+    }
+
+    suspend fun clearPlanDraft() {
+        context.dataStore.edit { it.remove(KEY_PLAN_DRAFT) }
     }
 
     suspend fun getActiveChatJob(): PersistedChatJob? {

@@ -6,7 +6,10 @@ import com.example.mylocalai.model.AsyncChatJobEvent
 import com.example.mylocalai.model.AsyncChatJobEventsPage
 import com.example.mylocalai.model.AsyncChatJobStatus
 import com.example.mylocalai.model.PersistedChatJob
+import com.example.mylocalai.model.PlanDraft
+import com.example.mylocalai.model.QueuedPromptData
 import com.example.mylocalai.model.ChatMessage
+import com.example.mylocalai.util.ChatJobTerminalResult
 import com.google.gson.Gson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -181,6 +184,72 @@ class AsyncChatJobParserTest {
         assertTrue(job.startedAtMs == 1700000000000L)
         assertTrue(job.eventCursor == 35L)
         assertTrue(job.prompt == "Say hi")
+    }
+
+    @Test
+    fun jobKinds_roundTripForResumeAndPlanDrafts() {
+        val gson = Gson()
+        val created = gson.fromJson(
+            """{"request_id":"req-1","status":"queued","kind":"pure_chat"}""",
+            AsyncChatJobCreated::class.java,
+        )
+        assertEquals("pure_chat", created.kind)
+        val status = gson.fromJson(
+            """{"request_id":"req-1","status":"running","job_kind":"plan"}""",
+            AsyncChatJobStatus::class.java,
+        )
+        assertEquals("plan", status.job_kind)
+        val job = gson.fromJson(
+            """{"requestId":"req-1","sessionId":"s1","assistantMessageId":"m1","jobKind":"pure_chat"}""",
+            PersistedChatJob::class.java,
+        )
+        assertEquals("pure_chat", job.jobKind)
+    }
+
+    @Test
+    fun planDraft_persistsAndRebuildsThePreview() {
+        val gson = Gson()
+        val draft = PlanDraft(
+            requestId = "req-9",
+            idempotencyKey = "key-9",
+            sessionId = "session-1",
+            baseUrl = "http://agent-host:8081",
+            prompt = "Add tests",
+            planText = "1. Write tests\n2. Run them",
+            workspace = "/home/snow/project",
+            files = listOf("app.py"),
+            requiresApproval = true,
+        )
+        val restored = gson.fromJson(gson.toJson(draft), PlanDraft::class.java)
+        assertEquals("req-9", restored.requestId)
+        assertEquals("1. Write tests\n2. Run them", restored.planText)
+        assertEquals("1. Write tests\n2. Run them", restored.toPlanResponse().plan)
+        assertEquals("/home/snow/project", restored.toPlanResponse().workspace)
+        assertTrue(restored.toPlanResponse().requires_approval)
+    }
+
+    @Test
+    fun queuedPrompt_keepsTheVisibleTextAndTheActualRequest() {
+        val gson = Gson()
+        val queued = QueuedPromptData(
+            text = "go",
+            userMsgId = "u1",
+            assistantId = "a1",
+            sessionId = "s1",
+            requestText = "Follow this plan: 1. Edit",
+        )
+        val restored = gson.fromJson(gson.toJson(queued), QueuedPromptData::class.java)
+        assertEquals("go", restored.text)
+        assertEquals("Follow this plan: 1. Edit", restored.requestText)
+    }
+
+    @Test
+    fun pureChatFailureUsesChatWording() {
+        val content = ChatJobTerminalResult.content(
+            AsyncChatJobStatus(status = "failed", error = "model missing", job_kind = "pure_chat")
+        )
+        assertTrue(content.contains("chat request failed"))
+        assertFalse(content.contains("agent job failed"))
     }
 
     @Test

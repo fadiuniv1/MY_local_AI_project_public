@@ -14,6 +14,38 @@ data class ChatRequest(
     val allowed_tools: List<String>? = null,
     val plan_approved: Boolean = false,
     val language: String? = null,
+    // Pure-chat jobs only: the app owns the system prompt and conversation history.
+    val system_prompt: String? = null,
+    val messages: List<Map<String, String>>? = null,
+)
+
+data class PlanDraft(
+    val requestId: String = "",
+    val idempotencyKey: String = "",
+    val sessionId: String = "",
+    val baseUrl: String = "",
+    val prompt: String = "",
+    val planText: String = "",
+    val workspace: String = "",
+    val files: List<String> = emptyList(),
+    val requiresApproval: Boolean = false,
+    val approved: Boolean = false,
+    val createdAtMs: Long = 0L,
+) {
+    fun toPlanResponse(): PlanResponse = PlanResponse(
+        plan = planText,
+        workspace = workspace,
+        files = files,
+        requires_approval = requiresApproval,
+    )
+}
+
+data class AsyncPlanJobStatus(
+    val request_id: String = "",
+    val status: String = "",
+    val response: PlanResponse? = null,
+    val error: String? = null,
+    val elapsed_seconds: Double? = null,
 )
 
 data class SoftwareTaskOffer(
@@ -59,6 +91,7 @@ data class AsyncChatJobCreated(
     val request_id: String = "",
     val status: String = "queued",
     val reused: Boolean = false,
+    val kind: String = "chat",
     val status_url: String? = null,
     val events_url: String? = null,
 )
@@ -75,6 +108,7 @@ data class AsyncChatJobStatus(
     val display_id: String? = null,
     val prompt_class: String? = null,
     val outcome: String? = null,
+    val job_kind: String = "chat",
 )
 
 data class AsyncChatJobEvent(
@@ -241,6 +275,8 @@ data class PersistedChatJob(
     val startedAtMs: Long = 0L,
     val eventCursor: Long = 0L,
     val prompt: String = "",
+    // "agent" for Bridge tool jobs, "pure_chat" for durable chat without tools.
+    val jobKind: String = "agent",
 )
 
 data class SessionResetResponse(
