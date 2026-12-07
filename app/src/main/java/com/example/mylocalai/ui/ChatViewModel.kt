@@ -2812,6 +2812,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
         streamingJob = viewModelScope.launch {
             var pendingAgentChat: PendingAgentChatRequest? = null
+            // Durable jobs are watched by WorkManager, which posts the single
+            // completion notification while the app is backgrounded.
+            var usedDurableJob = false
             try {
                 var session = chatRepository.getSession(messageSessionId)
                 if (session == null) {
@@ -2865,6 +2868,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             outcome = response.outcome,
                         )
                     } else {
+                        usedDurableJob = true
                         runAgentChatJobFlow(
                             baseUrl = baseUrl,
                             chatRequest = chatRequest,
@@ -2893,6 +2897,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         messageSessionId = messageSessionId,
                         requestGeneration = requestGeneration,
                     )
+                    usedDurableJob = durable
                     if (!durable) {
                         chatRepository.streamChat(baseUrl, model, systemPrompt, historyForApi, mode)
                             .collect { chunk ->
@@ -2926,7 +2931,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                 }
-                if (!AppVisibility.isForeground && _uiState.value.notifyReplies) {
+                if (!usedDurableJob && !AppVisibility.isForeground && _uiState.value.notifyReplies) {
                     val answer = _uiState.value.messages.firstOrNull { it.id == assistantMsgId }?.content.orEmpty()
                     if (answer.isNotBlank()) {
                         AgentNotifications.notifyReply(
@@ -3400,6 +3405,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            // A full bridge queue must not be bypassed with a second direct
+            // Ollama stream: that would fight the PC's single-generation limit.
+            if (error is HttpException && error.code() == 429) {
+                showAsyncError(
+                    assistantMsgId,
+                    "[Error] The PC is busy with other requests. Wait a moment and send again.",
+                )
+                return true
+            }
             Log.w("MyLocalAI", "Durable chat start failed (${error.javaClass.simpleName}); using direct stream")
             return false
         }
