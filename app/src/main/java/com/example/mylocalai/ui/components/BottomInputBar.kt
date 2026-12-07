@@ -258,7 +258,7 @@ fun BottomInputBar(
                             onClick = onCommandPaletteClick,
                         )
 
-                        Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.width(4.dp))
 
                         if (queuedCount > 0) {
                             Surface(
@@ -277,7 +277,7 @@ fun BottomInputBar(
                             Spacer(Modifier.width(4.dp))
                         }
 
-                        Box {
+                        Box(modifier = Modifier.weight(1f)) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = Color.Transparent,
