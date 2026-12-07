@@ -80,6 +80,14 @@ val defaultMacroShortcuts = listOf(
     MacroShortcut("⚡", "Restart Agent Bridge", "Run command: sudo systemctl restart agent-bridge.service"),
 )
 
+fun dispatchKeyboardSend(
+    isStreaming: Boolean,
+    onSendClick: () -> Unit,
+    onStopClick: () -> Unit,
+) {
+    if (isStreaming) onStopClick() else onSendClick()
+}
+
 @Composable
 fun BottomInputBar(
     inputText: String,
@@ -202,7 +210,9 @@ fun BottomInputBar(
                             cursorColor = AppTokens.Accent,
                         ),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                        keyboardActions = KeyboardActions(onSend = { onSendClick() }),
+                        keyboardActions = KeyboardActions(
+                            onSend = { dispatchKeyboardSend(isStreaming, onSendClick, onStopClick) },
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 44.dp)
