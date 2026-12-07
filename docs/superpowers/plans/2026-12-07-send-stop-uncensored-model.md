@@ -19,7 +19,7 @@
 - Keep system fonts; keep existing Material3/Catppuccin styling.
 - No signing-key, systemd, sudoers, repo-settings, branch-protection, or private-repo changes.
 - CI must stay green; verify with real output.
-- `Stop/Pause` in this slice = `viewModel.stopStreaming()` cancellation; no true resume.
+- `Stop/Pause` in this slice = `viewModel.stopStreaming()` local stop + queued-prompt/resume-state cleanup; no true pause/resume; server-side cancellation uses `cancelAgentChatJobById`.
 - Model `TheBloke/Wizard-Vicuna-7B-Uncensored-GGUF`, quant `Q4_K_M`, ~7B GGUF for ~8 GB RAM.
 - Ollama pull syntax `ollama pull hf.co/TheBloke/Wizard-Vicuna-7B-Uncensored-GGUF:Q4_K_M`.
 - HF verification must not expose tokens; use public repo only.
@@ -30,10 +30,10 @@
 - **Portrait + landscape:** right-side Send/Stop/Pause action remains visible and not clipped in both orientations; keyboard insets don’t hide it; short 407dp phone still works.
 - **Streaming keyboard path:** `ImeAction.Send` while `isStreaming=true` calls `onStopClick()`, not ignored `onSendClick()`; idle keyboard still calls `onSendClick()`.
 - **Starting job:** no requirement to expose Stop before `isStreaming=true` in this slice; `isStartingJob` remains separate; no accidental double-submit reliance.
-- **Cancellation state:** Stop/Pause calls `viewModel.stopStreaming()`, cancels `streamingJob`, clears queued prompts, sets `isStreaming=false`, clears active server job when appropriate; no true pause/resume.
+- **Cancellation state:** Stop/Pause calls `viewModel.stopStreaming()`, cancels `streamingJob`, clears queued prompts, sets `isStreaming=false`, clears persisted resume state when `keepPersistedJob=false`; server-side cancellation uses `cancelAgentChatJobById`; no true pause/resume.
 - **8 GB RAM:** Q4_K_M ~4 GB model + Ollama + Android/app/bridge memory; verify on actual Ubuntu PC; don’t claim on-device pass without `adb` + Ubuntu connected.
 - **Uncensored model truth:** don’t claim model is verified from HF if network/auth failed; verify repo + GGUF `Q4_K_M` + pull + `/api/tags` before use.
-- **Model discovery:** `/api/tags` returns model; app refreshes; `selectedModel` preserved if present; no model schema change; no silent selection if pull failed.
+- **Model discovery:** `/api/tags` returns model; app refreshes; `selectedModel` preserved if present; no model schema change; don't claim added/selected unless verified returned; no silent claim if pull failed.
 - **No app→PC downloader in this slice:** model pull is manual `ollama pull`; app downloader is deferred.
 
 ---
@@ -42,7 +42,7 @@
 
 **Files:**
 - Modify: `app/src/main/java/com/example/mylocalai/ui/components/BottomInputBar.kt`
-- Test: `app/src/testDebugUnitTest` via `.\gradlew.bat :app:testDebugUnitTest :app:compileDebugKotlin`
+- Test source: `app/src/test/java/com/example/mylocalai/ui/components/BottomInputBarActionTest.kt`; verify `.\gradlew.bat :app:testDebugUnitTest :app:compileDebugKotlin`
 
 **Interfaces:**
 - Consumes: `isStreaming: Boolean`, `onSendClick: () -> Unit`, `onStopClick: () -> Unit`.

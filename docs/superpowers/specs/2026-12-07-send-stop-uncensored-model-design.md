@@ -6,9 +6,9 @@
 - Plan, but do not implement in this slice, a later app→PC model downloader.
 
 ## Goals
-- Single combined Send/Stop/Pause action in `BottomInputBar`; no orientation-specific hiding.
-- Keyboard `ImeAction.Send` while streaming triggers Stop/Pause instead of being ignored.
-- Stop/Pause uses existing `viewModel.stopStreaming()` cancellation. True resume/pause is not added in this slice.
+- Single combined Send/Stop action in `BottomInputBar`; no orientation-specific hiding.
+- Keyboard `ImeAction.Send` while streaming triggers Stop instead of being ignored.
+- Stop uses existing `viewModel.stopStreaming()`; it stops local output/tracking, clears queued prompts, clears persisted resume state; server-side cancellation uses `cancelAgentChatJobById`; true pause/resume is not added in this slice.
 - Model: `TheBloke/Wizard-Vicuna-7B-Uncensored-GGUF`, quant `Q4_K_M`, ~7B GGUF sized for 8 GB RAM; pull with `ollama pull hf.co/TheBloke/Wizard-Vicuna-7B-Uncensored-GGUF:Q4_K_M`.
 - App model list comes from `/api/tags`; no schema change; selected model remains `selectedModel`.
 - Keep app and bridge on public repos only; no new dependencies; no DB schema changes; no screenshots unless asked; no signing/systemd/sudoers/repo settings changes.
@@ -35,8 +35,8 @@
 
 ## Parts / Interfaces
 - `BottomInputBar` consumes `isStreaming`, `onSendClick`, `onStopClick`; `onStopClick` calls `viewModel.stopStreaming()`. `isStreaming` only; no `isStartingJob`.
-- `ChatViewModel.stopStreaming(keepPersistedJob=false)` cancels `streamingJob`, clears `activeAgentChatJobId`, clears queued prompts, sets `isStreaming=false`, clears persisted active job when `!keepPersistedJob`, cancels server jobs.
-- `ChatViewModel.fetchModels` reads `/api/tags`, sets `availableModels`, preserves `selectedModel` when present.
+- `ChatViewModel.stopStreaming(keepPersistedJob=false)` cancels `streamingJob`, clears `activeAgentChatJobId`, clears queued prompts, sets `isStreaming=false`, clears persisted active job when `!keepPersistedJob`. Server-side job cancellation uses `cancelAgentChatJobById`, not `stopStreaming`.
+- `ChatViewModel.fetchModels` reads `/api/tags`, sets `availableModels`, preserves `selectedModel` when returned; app can include cloud/fallback entries, so verify a pulled model appears before selecting it.
 - `ChatViewModel.selectModel(model)` persists selected model.
 - `ChatRepository.packageAction` is system package management, not model download.
 - Agent Bridge `/api/tags` returns Ollama `/api/tags`; `/api/logs` returns server logs; `/api/health` returns health.
