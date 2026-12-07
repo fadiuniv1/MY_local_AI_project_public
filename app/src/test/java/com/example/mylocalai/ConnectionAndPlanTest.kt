@@ -53,4 +53,24 @@ class ConnectionAndPlanTest {
         val prompt = PlanPromptBuilder.build(PlanResponse(plan = "Add a footer"))
         assertEquals("Follow this plan in the existing workspace:\nAdd a footer", prompt)
     }
+
+    @Test
+    fun shortApprovalSendsThePlanInsteadOfTheWord() {
+        val plan = PlanResponse(plan = "1. Edit index.html", workspace = "/home/snow/site")
+        assertEquals(
+            "Follow this plan in /home/snow/site:\n1. Edit index.html",
+            PlanPromptBuilder.approvalRequest("Go!", plan),
+        )
+        assertEquals(
+            "Follow this plan in /home/snow/site:\n1. Edit index.html",
+            PlanPromptBuilder.approvalRequest("do it", plan),
+        )
+    }
+
+    @Test
+    fun nonApprovalTextIsNotReplaced() {
+        val plan = PlanResponse(plan = "1. Edit index.html")
+        assertEquals(null, PlanPromptBuilder.approvalRequest("please explain the plan", plan))
+        assertEquals(null, PlanPromptBuilder.approvalRequest("go", null))
+    }
 }

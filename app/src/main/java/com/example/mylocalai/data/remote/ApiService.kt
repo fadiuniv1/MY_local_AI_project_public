@@ -5,6 +5,7 @@ import com.example.mylocalai.model.ChatResponse
 import com.example.mylocalai.model.AsyncChatJobCreated
 import com.example.mylocalai.model.AsyncChatJobStatus
 import com.example.mylocalai.model.AsyncChatJobEventsPage
+import com.example.mylocalai.model.AsyncPlanJobStatus
 import com.example.mylocalai.model.SystemStatsResponse
 import com.example.mylocalai.model.CommandRequest
 import com.example.mylocalai.model.CommandResponse
@@ -71,6 +72,21 @@ interface ApiService {
 
     @GET("api/chat/jobs/{request_id}")
     suspend fun getAgentChatJob(@Path("request_id") requestId: String): AsyncChatJobStatus
+
+    @POST("api/plan/jobs")
+    suspend fun createPlanJob(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body request: PlanRequest,
+    ): AsyncChatJobCreated
+
+    @GET("api/chat/jobs/{request_id}")
+    suspend fun getPlanJob(@Path("request_id") requestId: String): AsyncPlanJobStatus
+
+    @POST("api/chat/pure/jobs")
+    suspend fun createPureChatJob(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body request: ChatRequest,
+    ): AsyncChatJobCreated
 
     @GET("api/chat/jobs/{request_id}/events")
     suspend fun getAgentChatJobEvents(

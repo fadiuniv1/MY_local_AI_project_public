@@ -369,6 +369,15 @@ fun ChatMessageItem(
                 }
 
                 if (!isUser && message.delegatedTaskId != null) {
+                    val statusLine = message.delegatedSummary.orEmpty()
+                    val header = when {
+                        statusLine.contains("needs_input", ignoreCase = true) ||
+                            statusLine.contains("paused", ignoreCase = true) -> "⏸ PC task needs you"
+                        statusLine.contains("failed", ignoreCase = true) ||
+                            statusLine.contains("interrupted", ignoreCase = true) -> "⚠ PC task stopped"
+                        statusLine.contains("completed", ignoreCase = true) -> "✓ PC task complete"
+                        else -> "⚙ Working on PC"
+                    }
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -376,7 +385,7 @@ fun ChatMessageItem(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
-                            Text("⚙ Working on PC", style = MaterialTheme.typography.labelMedium)
+                            Text(header, style = MaterialTheme.typography.labelMedium)
                             Text(
                                 message.delegatedSummary ?: message.delegatedTaskId.orEmpty(),
                                 style = MaterialTheme.typography.bodySmall,

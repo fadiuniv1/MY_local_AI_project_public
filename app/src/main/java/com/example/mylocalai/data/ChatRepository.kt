@@ -10,6 +10,7 @@ import com.example.mylocalai.model.AsyncChatJobCreated
 import com.example.mylocalai.model.AsyncChatJobStatus
 import com.example.mylocalai.model.AsyncChatJobEventsPage
 import com.example.mylocalai.model.AsyncChatJobEvent
+import com.example.mylocalai.model.AsyncPlanJobStatus
 import com.example.mylocalai.model.StreamChunk
 import com.example.mylocalai.model.SystemStats
 import com.example.mylocalai.model.RemoteFileEntry
@@ -80,6 +81,10 @@ class ChatRepository(context: Context) {
         service(baseUrl).getSessionState(sessionId)
     suspend fun createPlan(baseUrl: String, request: com.example.mylocalai.model.PlanRequest) =
         service(baseUrl).createPlan(request)
+    suspend fun createPlanJob(baseUrl: String, request: com.example.mylocalai.model.PlanRequest, idempotencyKey: String) =
+        service(baseUrl).createPlanJob(idempotencyKey, request)
+    suspend fun getPlanJob(baseUrl: String, requestId: String): AsyncPlanJobStatus =
+        service(baseUrl).getPlanJob(requestId)
     suspend fun reviewFiles(baseUrl: String, request: com.example.mylocalai.model.ReviewRequest) =
         service(baseUrl).reviewFiles(request)
     suspend fun writeRemoteFile(baseUrl: String, request: com.example.mylocalai.model.FileWriteRequest) =
@@ -102,6 +107,8 @@ class ChatRepository(context: Context) {
     suspend fun requestAgentChat(baseUrl: String, request: ChatRequest, idempotencyKey: String) = service(baseUrl).chat(idempotencyKey, request)
     suspend fun createAgentChatJob(baseUrl: String, request: ChatRequest, idempotencyKey: String): AsyncChatJobCreated =
         service(baseUrl).createAgentChatJob(idempotencyKey, request)
+    suspend fun createPureChatJob(baseUrl: String, request: ChatRequest, idempotencyKey: String): AsyncChatJobCreated =
+        service(baseUrl).createPureChatJob(idempotencyKey, request)
     suspend fun getAgentChatJob(baseUrl: String, requestId: String): AsyncChatJobStatus =
         service(baseUrl).getAgentChatJob(requestId)
     suspend fun getAgentChatJobEvents(baseUrl: String, requestId: String, afterId: Long): AsyncChatJobEventsPage =
