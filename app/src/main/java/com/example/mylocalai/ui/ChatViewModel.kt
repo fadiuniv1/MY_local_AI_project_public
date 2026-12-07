@@ -36,6 +36,7 @@ import com.example.mylocalai.util.ConnectionHealthTracker
 import com.example.mylocalai.util.DurableCreateAction
 import com.example.mylocalai.util.DurableCreatePolicy
 import com.example.mylocalai.util.PlanPromptBuilder
+import com.example.mylocalai.util.TemplateTokens
 import com.example.mylocalai.worker.ChatJobCompletionMonitor
 import com.example.mylocalai.model.SearchResponse
 import com.example.mylocalai.model.ServiceRequest
@@ -4268,7 +4269,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         val queued = state.messages.filter {
                             it.queuePosition != null || it.jobStatus == "queued"
                         }
-                        state.copy(messages = messages + queued)
+                        val cleaned = messages.map { message ->
+                            val text = TemplateTokens.strip(message.content)
+                            if (text == message.content) message else message.copy(content = text)
+                        }
+                        state.copy(messages = cleaned + queued)
                     }
                 }
             }
