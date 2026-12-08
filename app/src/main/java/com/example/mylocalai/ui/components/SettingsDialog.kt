@@ -95,6 +95,8 @@ fun SettingsDialog(
     onForceLegacyChatChange: (Boolean) -> Unit = {},
     delegateLongWork: Boolean = false,
     onDelegateLongWorkChange: (Boolean) -> Unit = {},
+    chunkPrompts: Boolean = true,
+    onChunkPromptsChange: (Boolean) -> Unit = {},
     notifyReplies: Boolean = true,
     onNotifyRepliesChange: (Boolean) -> Unit = {},
     notifyDownloads: Boolean = true,
@@ -453,6 +455,12 @@ fun SettingsDialog(
                     description = "Background tasks are unreliable on this host. Keep off to work inline in chat.",
                     checked = delegateLongWork,
                     onCheckedChange = onDelegateLongWorkChange,
+                )
+                SettingSwitchRow(
+                    title = "Chunk large prompts (experimental)",
+                    description = "Split prompts that are too large for the model into small phases.",
+                    checked = chunkPrompts,
+                    onCheckedChange = onChunkPromptsChange,
                 )
             }
 
