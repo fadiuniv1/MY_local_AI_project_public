@@ -36,6 +36,7 @@ import com.example.mylocalai.util.ConnectionHealthTracker
 import com.example.mylocalai.util.DurableCreateAction
 import com.example.mylocalai.util.DurableCreatePolicy
 import com.example.mylocalai.util.PlanPromptBuilder
+import com.example.mylocalai.util.PromptPhases
 import com.example.mylocalai.util.TemplateTokens
 import com.example.mylocalai.worker.ChatJobCompletionMonitor
 import com.example.mylocalai.model.SearchResponse
@@ -176,6 +177,7 @@ data class ChatUiState(
     val lastChatDebug: String? = null,
     val forceLegacyChat: Boolean = false,
     val delegateLongWork: Boolean = false,
+    val chunkPrompts: Boolean = true,
     val isOnline: Boolean = true,
     val isAwaitingNetwork: Boolean = false,
     val filePreviewState: FilePreviewState? = null,
@@ -816,6 +818,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val savedActiveSessionId = preferencesRepository.activeSessionIdFlow.first()
             val savedForceLegacyChat = preferencesRepository.forceLegacyChatFlow.first()
             val savedDelegateLongWork = preferencesRepository.delegateLongWorkFlow.first()
+            val savedChunkPrompts = preferencesRepository.chunkPromptsFlow.first()
             val savedNotifyReplies = preferencesRepository.notifyRepliesFlow.first()
             val savedNotifyDownloads = preferencesRepository.notifyDownloadsFlow.first()
             val savedNotifyTasks = preferencesRepository.notifyTasksFlow.first()
@@ -832,6 +835,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     terminalTheme = savedTerminalTheme,
                     forceLegacyChat = savedForceLegacyChat,
                     delegateLongWork = savedDelegateLongWork,
+                    chunkPrompts = savedChunkPrompts,
                     notifyReplies = savedNotifyReplies,
                     notifyDownloads = savedNotifyDownloads,
                     notifyTasks = savedNotifyTasks,
@@ -2752,6 +2756,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val approvedRequest = PlanPromptBuilder.approvalRequest(text, _uiState.value.planPreview)
         val requestText = approvedRequest ?: text
         val hadPlan = _uiState.value.planPreview != null
+        // A large prompt is chunked into small phases; each chunk runs as its own
+        // queued request instead of being condensed into a digest that can lose the task.
+        val phases = if (approvedRequest == null && !hadPlan && _uiState.value.chunkPrompts) PromptPhases.split(text) else null
+        if (phases != null) {
+            _uiState.update { it.copy(inputText = "", pendingChatImages = emptyList(), errorMessage = null) }
+            if (_uiState.value.isStreaming || streamingJob?.isActive == true) {
+                phases.forEach { phase -> enqueuePrompt(phase, emptyList()) }
+            } else {
+                startPrompt(phases.first(), selectedImages)
+                phases.drop(1).forEach { phase -> enqueuePrompt(phase, emptyList()) }
+            }
+            return
+        }
         if (_uiState.value.isStreaming || streamingJob?.isActive == true) {
             enqueuePrompt(text, selectedImages, requestText)
             if (hadPlan) clearPendingPlan()
@@ -4579,6 +4596,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun setDelegateLongWork(enabled: Boolean) {
         _uiState.update { it.copy(delegateLongWork = enabled) }
         viewModelScope.launch { preferencesRepository.saveDelegateLongWork(enabled) }
+    }
+
+    fun setChunkPrompts(enabled: Boolean) {
+        _uiState.update { it.copy(chunkPrompts = enabled) }
+        viewModelScope.launch { preferencesRepository.saveChunkPrompts(enabled) }
     }
 
     fun clearErrorMessage() {
