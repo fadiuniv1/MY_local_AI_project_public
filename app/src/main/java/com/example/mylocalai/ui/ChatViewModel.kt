@@ -36,7 +36,6 @@ import com.example.mylocalai.util.ConnectionHealthTracker
 import com.example.mylocalai.util.DurableCreateAction
 import com.example.mylocalai.util.DurableCreatePolicy
 import com.example.mylocalai.util.PlanPromptBuilder
-import com.example.mylocalai.util.PromptPhases
 import com.example.mylocalai.util.TemplateTokens
 import com.example.mylocalai.worker.ChatJobCompletionMonitor
 import com.example.mylocalai.model.SearchResponse
@@ -177,7 +176,6 @@ data class ChatUiState(
     val lastChatDebug: String? = null,
     val forceLegacyChat: Boolean = false,
     val delegateLongWork: Boolean = false,
-    val chunkPrompts: Boolean = true,
     val isOnline: Boolean = true,
     val isAwaitingNetwork: Boolean = false,
     val filePreviewState: FilePreviewState? = null,
@@ -780,6 +778,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var jobRetryJob: Job? = null
     private var softwareTaskPollingJob: Job? = null
     private val taskEventCursors = mutableMapOf<String, Long>()
+
+    private val terminalTaskReplyStates = setOf("completed", "failed", "cancelled", "interrupted", "needs_input", "paused")
+    private val notifiedTaskReplies = mutableSetOf<String>()
     private val lastTaskNotifications = mutableMapOf<String, String>()
     private var lastUploadUri: Uri? = null
     private var lastDownloadPath: String? = null
@@ -818,7 +819,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val savedActiveSessionId = preferencesRepository.activeSessionIdFlow.first()
             val savedForceLegacyChat = preferencesRepository.forceLegacyChatFlow.first()
             val savedDelegateLongWork = preferencesRepository.delegateLongWorkFlow.first()
-            val savedChunkPrompts = preferencesRepository.chunkPromptsFlow.first()
             val savedNotifyReplies = preferencesRepository.notifyRepliesFlow.first()
             val savedNotifyDownloads = preferencesRepository.notifyDownloadsFlow.first()
             val savedNotifyTasks = preferencesRepository.notifyTasksFlow.first()
@@ -835,7 +835,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     terminalTheme = savedTerminalTheme,
                     forceLegacyChat = savedForceLegacyChat,
                     delegateLongWork = savedDelegateLongWork,
-                    chunkPrompts = savedChunkPrompts,
                     notifyReplies = savedNotifyReplies,
                     notifyDownloads = savedNotifyDownloads,
                     notifyTasks = savedNotifyTasks,
@@ -1671,6 +1670,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val task = SoftwareTaskParser.parseTask(raw, taskId)
             upsertSoftwareTask(task)
             applyTaskProgressToMessages(task)
+            maybePostTaskCompletionReply(task)
             try {
                 val cursor = taskEventCursors[taskId] ?: tracked?.eventCursor ?: 0L
                 val page = SoftwareTaskParser.parseEvents(chatRepository.getSoftwareTaskEvents(url, taskId, cursor, tracked?.eventsUrl), cursor)
@@ -1734,6 +1734,58 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val signature = "${task.status}|${task.phase}|${task.stepsDone}|${task.stepsTotal}"
         if (lastTaskNotifications.put(task.taskId, signature) != signature) {
             AgentNotifications.notifySoftwareTaskProgress(getApplication(), task.taskId, task.objective, task.status, task.phase, task.stepsDone, task.stepsTotal)
+        }
+    }
+
+    private suspend fun maybePostTaskCompletionReply(task: SoftwareTaskSummary) {
+        val status = task.status.lowercase()
+        if (status !in terminalTaskReplyStates) return
+        val marker = "task-reply:${task.taskId}:$status"
+        if (!notifiedTaskReplies.add(marker)) return
+
+        val sessionId = chatRepository.getSessionIdByDelegatedTaskId(task.taskId) ?: run {
+            notifiedTaskReplies.remove(marker)
+            return
+        }
+        val existing = runCatching { chatRepository.getMessagesFlow(sessionId).first() }.getOrDefault(emptyList())
+        if (existing.any { it.actionSummary.contains(marker) || it.content.contains(marker) }) return
+
+        val report = task.finalReport?.trim().orEmpty().ifBlank { task.error?.trim().orEmpty() }
+        val url = Regex("""https?://[^\s)]+""").find(report)?.value
+        val headline = when (status) {
+            "completed" -> "Task finished"
+            "failed" -> "Task failed"
+            "cancelled" -> "Task cancelled"
+            "interrupted" -> "Task interrupted"
+            "needs_input" -> "Task needs input"
+            "paused" -> "Task paused"
+            else -> "Task update"
+        }
+        val detail = buildString {
+            append(headline)
+            append(" (")
+            append(task.taskId.take(8))
+            append(").")
+            if (task.phase.isNotBlank() && task.phase.lowercase() != status) append("\nPhase: ${task.phase}")
+            val objective = task.objective.trim()
+            if (objective.isNotBlank()) append("\nTask: ${objective.take(180)}")
+            url?.let { append("\nURL: $it") }
+            if (report.isNotBlank()) {
+                append("\n\n")
+                append(report.take(1800))
+            } else {
+                append("\n\nNo final report was provided.")
+            }
+        }.trim()
+
+        val msg = ChatMessage(
+            role = "assistant",
+            content = detail,
+            actionSummary = marker,
+            isStreaming = false,
+        )
+        runCatching { chatRepository.saveMessage(sessionId, msg) }.onFailure {
+            notifiedTaskReplies.remove(marker)
         }
     }
 
@@ -2756,19 +2808,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val approvedRequest = PlanPromptBuilder.approvalRequest(text, _uiState.value.planPreview)
         val requestText = approvedRequest ?: text
         val hadPlan = _uiState.value.planPreview != null
-        // A large prompt is chunked into small phases; each chunk runs as its own
-        // queued request instead of being condensed into a digest that can lose the task.
-        val phases = if (approvedRequest == null && !hadPlan && _uiState.value.chunkPrompts) PromptPhases.split(text) else null
-        if (phases != null) {
-            _uiState.update { it.copy(inputText = "", pendingChatImages = emptyList(), errorMessage = null) }
-            if (_uiState.value.isStreaming || streamingJob?.isActive == true) {
-                phases.forEach { phase -> enqueuePrompt(phase, emptyList()) }
-            } else {
-                startPrompt(phases.first(), selectedImages)
-                phases.drop(1).forEach { phase -> enqueuePrompt(phase, emptyList()) }
-            }
-            return
-        }
+        // The full prompt is sent as one request. The bridge plans and executes
+        // multi-phase work itself instead of the app splitting it into fake turns.
         if (_uiState.value.isStreaming || streamingJob?.isActive == true) {
             enqueuePrompt(text, selectedImages, requestText)
             if (hadPlan) clearPendingPlan()
@@ -4596,11 +4637,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun setDelegateLongWork(enabled: Boolean) {
         _uiState.update { it.copy(delegateLongWork = enabled) }
         viewModelScope.launch { preferencesRepository.saveDelegateLongWork(enabled) }
-    }
-
-    fun setChunkPrompts(enabled: Boolean) {
-        _uiState.update { it.copy(chunkPrompts = enabled) }
-        viewModelScope.launch { preferencesRepository.saveChunkPrompts(enabled) }
     }
 
     fun clearErrorMessage() {

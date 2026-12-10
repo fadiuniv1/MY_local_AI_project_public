@@ -84,7 +84,6 @@ fun CommandPalette(
     onRefreshModels: () -> Unit,
     onExportChat: () -> Unit,
     onOpenJobs: () -> Unit,
-    onOpenTasks: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenFiles: () -> Unit = {},
@@ -123,9 +122,6 @@ fun CommandPalette(
         },
         CommandAction("jobs", stringResource(R.string.drawer_background_jobs), workspace, Icons.Default.Terminal) {
             onDismiss(); onOpenJobs()
-        },
-        CommandAction("tasks", "Software tasks", workspace, Icons.Default.Work) {
-            onDismiss(); onOpenTasks()
         },
         CommandAction("tools", stringResource(R.string.drawer_bridge_tools), workspace, Icons.Default.Build) {
             onDismiss(); onOpenBridgeTools()

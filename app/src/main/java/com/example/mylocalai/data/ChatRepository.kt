@@ -90,6 +90,9 @@ class ChatRepository(context: Context) {
     suspend fun writeRemoteFile(baseUrl: String, request: com.example.mylocalai.model.FileWriteRequest) =
         service(baseUrl).writeRemoteFile(request).use { it.string() }
     suspend fun getSession(sessionId: String) = localHistory.getSession(sessionId)
+    suspend fun getMessageById(messageId: String) = localHistory.getMessageById(messageId)
+    suspend fun getMessageByDelegatedTaskId(taskId: String) = localHistory.getMessageByDelegatedTaskId(taskId)
+    suspend fun getSessionIdByDelegatedTaskId(taskId: String) = localHistory.getSessionIdByDelegatedTaskId(taskId)
     fun getMessagesFlow(sessionId: String) = localHistory.getMessagesFlow(sessionId)
     suspend fun createSession(sessionId: String, title: String = "New chat") = localHistory.createSession(sessionId, title)
     suspend fun renameSession(sessionId: String, title: String) = localHistory.renameSession(sessionId, title)

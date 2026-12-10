@@ -54,7 +54,6 @@ class PreferencesRepository(private val context: Context) {
         private val KEY_NOTIFY_TASKS = booleanPreferencesKey("notify_tasks")
         private val KEY_FORCE_LEGACY_CHAT = booleanPreferencesKey("force_legacy_chat")
         private val KEY_DELEGATE_LONG_WORK = booleanPreferencesKey("delegate_long_work")
-        private val KEY_CHUNK_PROMPTS = booleanPreferencesKey("chunk_prompts")
 
         val DEFAULT_AGENT_BASE_URL = BuildConfig.REMOTE_API_BASE_URL.trimEnd('/')
         val DEFAULT_PURE_CHAT_BASE_URL = BuildConfig.REMOTE_API_BASE_URL.trimEnd('/').replace(Regex(":\\d+$"), ":11434")
@@ -287,7 +286,6 @@ class PreferencesRepository(private val context: Context) {
 
     val forceLegacyChatFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_FORCE_LEGACY_CHAT] ?: false }
     val delegateLongWorkFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_DELEGATE_LONG_WORK] ?: false }
-    val chunkPromptsFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_CHUNK_PROMPTS] ?: true }
 
     suspend fun saveForceLegacyChat(enabled: Boolean) {
         context.dataStore.edit { it[KEY_FORCE_LEGACY_CHAT] = enabled }
@@ -295,10 +293,6 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun saveDelegateLongWork(enabled: Boolean) {
         context.dataStore.edit { it[KEY_DELEGATE_LONG_WORK] = enabled }
-    }
-
-    suspend fun saveChunkPrompts(enabled: Boolean) {
-        context.dataStore.edit { it[KEY_CHUNK_PROMPTS] = enabled }
     }
 
     suspend fun getPlanDraft(): PlanDraft? {

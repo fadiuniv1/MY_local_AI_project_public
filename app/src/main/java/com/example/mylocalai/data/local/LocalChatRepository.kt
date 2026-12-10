@@ -18,25 +18,12 @@ class LocalChatRepository(context: Context) {
     fun searchSessionsFlow(query: String): Flow<List<ChatSessionSummary>> = dao.searchSessionsFlow(query.trim())
     suspend fun getAllSessions(): List<ChatSessionEntity> = dao.getAllSessions()
     suspend fun getSession(sessionId: String): ChatSessionEntity? = dao.getSession(sessionId)
+    suspend fun getMessageById(messageId: String): ChatMessage? = dao.getMessageById(messageId)?.toModel()
+    suspend fun getMessageByDelegatedTaskId(taskId: String): ChatMessage? = dao.getMessageByDelegatedTaskId(taskId)?.toModel()
+    suspend fun getSessionIdByDelegatedTaskId(taskId: String): String? = dao.getSessionIdByDelegatedTaskId(taskId)
 
     fun getMessagesFlow(sessionId: String): Flow<List<ChatMessage>> = dao.getMessagesFlow(sessionId).map { rows ->
-        rows.map { row ->
-            ChatMessage(
-                id = row.id,
-                role = row.role,
-                content = row.content,
-                thinking = row.thinking,
-                actionSummary = row.actionSummary,
-                toolResults = runCatching { gson.fromJson<List<ToolResultDto>>(row.toolResultsJson, toolResultsType) }.getOrNull().orEmpty(),
-                isStreaming = false,
-                jobStatus = row.jobStatus,
-                elapsedSeconds = row.elapsedSeconds,
-                isJobFailure = row.isJobFailure,
-                latestEvent = row.latestEvent,
-                delegatedTaskId = row.delegatedTaskId,
-                delegatedSummary = row.delegatedSummary
-            )
-        }
+        rows.map { it.toModel() }
     }
 
     suspend fun createSession(sessionId: String, title: String = "New chat") {
@@ -90,4 +77,20 @@ class LocalChatRepository(context: Context) {
 
     suspend fun deleteSession(sessionId: String) = dao.deleteSession(sessionId)
     suspend fun deleteAllSessions() = dao.deleteAllSessions()
+
+    private fun ChatMessageEntity.toModel(): ChatMessage = ChatMessage(
+        id = id,
+        role = role,
+        content = content,
+        thinking = thinking,
+        actionSummary = actionSummary,
+        toolResults = runCatching { gson.fromJson<List<ToolResultDto>>(toolResultsJson, toolResultsType) }.getOrNull().orEmpty(),
+        isStreaming = false,
+        jobStatus = jobStatus,
+        elapsedSeconds = elapsedSeconds,
+        isJobFailure = isJobFailure,
+        latestEvent = latestEvent,
+        delegatedTaskId = delegatedTaskId,
+        delegatedSummary = delegatedSummary
+    )
 }

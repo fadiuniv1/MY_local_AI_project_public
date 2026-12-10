@@ -63,7 +63,6 @@ fun BridgeToolsDialog(
     onLogs: () -> Unit,
     onTags: () -> Unit,
     onOpenJobs: () -> Unit,
-    onSoftwareTasks: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var command by remember { mutableStateOf("") }
@@ -100,7 +99,6 @@ fun BridgeToolsDialog(
                         AssistChip(onClick = { dispatch { onDirectCommand(command) } }, label = { Text(stringResource(R.string.run_now)) }, enabled = command.isNotBlank() && !busy)
                         AssistChip(onClick = { dispatch { onBackgroundCommand(command) } }, label = { Text(stringResource(R.string.start_job)) }, enabled = command.isNotBlank() && !busy)
                         AssistChip(onClick = { dispatch(onOpenJobs) }, label = { Text(stringResource(R.string.jobs)) })
-                        AssistChip(onClick = { dispatch(onSoftwareTasks) }, label = { Text(stringResource(R.string.software_tasks)) })
                     }
                 }
 

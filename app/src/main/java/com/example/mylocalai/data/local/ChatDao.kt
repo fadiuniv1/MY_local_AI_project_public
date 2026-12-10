@@ -37,6 +37,15 @@ interface ChatDao {
     @Query("SELECT * FROM chat_messages WHERE sessionId = :sessionId ORDER BY createdAt ASC, id ASC")
     fun getMessagesFlow(sessionId: String): Flow<List<ChatMessageEntity>>
 
+    @Query("SELECT * FROM chat_messages WHERE delegatedTaskId = :taskId ORDER BY createdAt DESC LIMIT 1")
+    suspend fun getMessageByDelegatedTaskId(taskId: String): ChatMessageEntity?
+
+    @Query("SELECT sessionId FROM chat_messages WHERE delegatedTaskId = :taskId ORDER BY createdAt DESC LIMIT 1")
+    suspend fun getSessionIdByDelegatedTaskId(taskId: String): String?
+
+    @Query("SELECT * FROM chat_messages WHERE id = :messageId LIMIT 1")
+    suspend fun getMessageById(messageId: String): ChatMessageEntity?
+
     @Query("SELECT MAX(createdAt) FROM chat_messages WHERE sessionId = :sessionId")
     suspend fun getLatestMessageTimestamp(sessionId: String): Long?
 

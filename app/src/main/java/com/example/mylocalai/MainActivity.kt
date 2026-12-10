@@ -108,9 +108,7 @@ import com.example.mylocalai.ui.components.JobsDialog
 import com.example.mylocalai.ui.components.BridgeAuditHistoryDialog
 import com.example.mylocalai.ui.components.AgentNotesDialog
 import com.example.mylocalai.ui.components.HealthDiagnosticsDialog
-import com.example.mylocalai.ui.components.SoftwareTasksDialog
 import com.example.mylocalai.model.DesktopRequest
-import com.example.mylocalai.model.SoftwareTaskDiff
 import com.example.mylocalai.notification.AppVisibility
 import com.example.mylocalai.ui.theme.MYLocalAITheme
 import androidx.compose.ui.res.stringResource
@@ -180,16 +178,11 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     var pendingCommand by remember { mutableStateOf<String?>(null) }
     var pendingNotificationAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var pendingTaskDiffExport by remember { mutableStateOf<SoftwareTaskDiff?>(null) }
     var showUbuntuMenu by remember { mutableStateOf(false) }
 
     fun dispatchNotificationTarget() {
-        val (notificationSessionId, softwareTaskId, openJobs) = NotificationTarget.consume()
+        val (notificationSessionId, _, openJobs) = NotificationTarget.consume()
         if (!notificationSessionId.isNullOrBlank()) viewModel.switchSession(notificationSessionId)
-        if (!softwareTaskId.isNullOrBlank()) {
-            viewModel.openSoftwareTasks()
-            viewModel.selectSoftwareTask(softwareTaskId)
-        }
         if (openJobs) viewModel.openJobs()
     }
 
@@ -258,13 +251,6 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     ) { uri ->
         val logs = viewModel.uiState.value.serverLogs
         if (uri != null && logs != null) viewModel.saveServerLogs(uri, logs)
-    }
-    val saveTaskDiffLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/x-diff")
-    ) { uri ->
-        val diff = pendingTaskDiffExport
-        if (uri != null && diff != null) viewModel.saveSoftwareTaskDiff(uri, diff)
-        pendingTaskDiffExport = null
     }
 
     // Toast copy handler
@@ -610,11 +596,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                             onCopyClick = { handleCopyCode(it) },
                             onShareMessage = { shareText(it) },
                             onRegenerateClick = { viewModel.regenerateLastAssistant() },
-                            onEditClick = { viewModel.updateInputText(it) },
-                            onOpenTask = { taskId ->
-                                viewModel.openSoftwareTasks()
-                                viewModel.selectSoftwareTask(taskId)
-                            }
+                            onEditClick = { viewModel.updateInputText(it) }
                         )
                     }
                 }
@@ -674,8 +656,6 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
 
             onExportChat = { exportChat() },            onOpenJobs = { viewModel.openJobs() },
 
-            onOpenTasks = { viewModel.openSoftwareTasks() },
-
             onOpenSettings = { viewModel.openSettings() },
 
             onOpenAbout = { showAboutDialog = true },
@@ -718,8 +698,6 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             onForceLegacyChatChange = { viewModel.setForceLegacyChat(it) },
             delegateLongWork = uiState.delegateLongWork,
             onDelegateLongWorkChange = { viewModel.setDelegateLongWork(it) },
-            chunkPrompts = uiState.chunkPrompts,
-            onChunkPromptsChange = { viewModel.setChunkPrompts(it) },
             notifyReplies = uiState.notifyReplies,
             onNotifyRepliesChange = { viewModel.setNotificationPrefs(it, uiState.notifyDownloads, uiState.notifyTasks) },
             notifyDownloads = uiState.notifyDownloads,
@@ -806,44 +784,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             onLogs = viewModel::fetchBridgeLogs,
             onTags = viewModel::fetchModelTags,
             onOpenJobs = { withCompletionNotifications { viewModel.openJobs() } },
-            onSoftwareTasks = viewModel::openSoftwareTasks,
             onDismiss = viewModel::closeBridgeTools
-        )
-    }
-
-    if (uiState.showSoftwareTasksDialog) {
-        SoftwareTasksDialog(
-            tasks = uiState.softwareTasks,
-            selectedTaskId = uiState.selectedSoftwareTaskId,
-            events = uiState.softwareTaskEvents,
-            models = uiState.availableModels,
-            selectedModel = uiState.selectedModel,
-            loading = uiState.softwareTaskLoading,
-            restoring = uiState.softwareTasksRestoring,
-            creating = uiState.softwareTaskCreating,
-            error = uiState.softwareTaskError,
-            pendingCreate = uiState.pendingSoftwareTaskCreate != null,
-            diff = uiState.softwareTaskDiff,
-            diffLoading = uiState.softwareTaskDiffLoading,
-            deleteConfirmation = uiState.softwareTaskDeleteConfirmation,
-            onSelectModel = viewModel::selectModel,
-            onCreate = { request -> withCompletionNotifications { viewModel.createSoftwareTask(request) } },
-            onRetryCreate = viewModel::retryPendingSoftwareTaskCreate,
-            onSelectTask = viewModel::selectSoftwareTask,
-            onRefreshTask = viewModel::refreshSoftwareTaskNow,
-            onResume = viewModel::resumeSoftwareTask,
-            onCancelTask = viewModel::cancelSoftwareTask,
-            onLoadDiff = viewModel::loadSoftwareTaskDiff,
-            onCloseDiff = viewModel::closeSoftwareTaskDiff,
-            onExportDiff = { diff ->
-                pendingTaskDiffExport = diff
-                val timestamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
-                saveTaskDiffLauncher.launch("agent-task-diff-$timestamp.diff")
-            },
-            onConfirmDeleteWorktree = viewModel::confirmDeleteSoftwareTaskWorktree,
-            onDismissDeleteWorktree = viewModel::dismissDeleteSoftwareTaskWorktree,
-            onDeleteWorktree = viewModel::deleteSoftwareTaskWorktree,
-            onDismiss = viewModel::closeSoftwareTasks,
         )
     }
 
