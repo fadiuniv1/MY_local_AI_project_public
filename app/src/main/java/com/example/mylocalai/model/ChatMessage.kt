@@ -24,7 +24,10 @@ data class ChatMessage(
     val isJobFailure: Boolean = false,
     val latestEvent: String? = null,
     val delegatedTaskId: String? = null,
-    val delegatedSummary: String? = null
+    val delegatedSummary: String? = null,
+    // Wall-clock time of the message. Live messages default to "now"; restored
+    // messages carry the persisted value from chat_messages.createdAt.
+    val createdAt: Long = System.currentTimeMillis(),
 )
 
 data class StreamChunk(

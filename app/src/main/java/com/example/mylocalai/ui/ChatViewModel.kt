@@ -4298,6 +4298,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Opens the chat that owns a background task, e.g. from its notification. */
+    fun openTaskSession(taskId: String) {
+        if (taskId.isBlank()) return
+        viewModelScope.launch {
+            val sessionId = chatRepository.getSessionIdByDelegatedTaskId(taskId) ?: return@launch
+            switchSession(sessionId)
+        }
+    }
+
     fun switchSession(sessionId: String) {
         if (sessionId.isBlank()) return
         // Keep the persisted job so switching back can resume it.

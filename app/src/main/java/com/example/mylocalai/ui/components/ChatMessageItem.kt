@@ -46,10 +46,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -378,9 +385,98 @@ fun ChatMessageItem(
                         )
                     }
                 }
+
+                MessageTimestamp(message = message, isUser = isUser)
             }
         }
     }
+}
+
+/** Subtle per-message time; tap toggles relative ("5m ago") and absolute ("10:42") forms. */
+@Composable
+private fun MessageTimestamp(message: ChatMessage, isUser: Boolean) {
+    if (message.isStreaming) return
+    var showRelative by rememberSaveable(message.id) { mutableStateOf(true) }
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(showRelative) {
+        while (showRelative) {
+            delay(60_000L)
+            now = System.currentTimeMillis()
+        }
+    }
+    Text(
+        text = if (showRelative) relativeTimeText(message.createdAt, now) else absoluteTimeText(message.createdAt),
+        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+        color = if (isUser) Color.White.copy(alpha = 0.65f) else AppTokens.TextFaint,
+        modifier = Modifier
+            .padding(top = 6.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .clickable { showRelative = !showRelative }
+            .padding(horizontal = 2.dp, vertical = 2.dp),
+    )
+}
+
+@Composable
+private fun relativeTimeText(epochMillis: Long, now: Long): String {
+    val diff = (now - epochMillis).coerceAtLeast(0L)
+    return when {
+        diff < 60_000L -> stringResource(R.string.time_now)
+        diff < 3_600_000L -> stringResource(R.string.time_minutes, (diff / 60_000L).toInt())
+        diff < 86_400_000L -> stringResource(R.string.time_hours, (diff / 3_600_000L).toInt())
+        else -> stringResource(R.string.time_days, (diff / 86_400_000L).toInt())
+    }
+}
+
+private fun absoluteTimeText(epochMillis: Long): String {
+    val zone = ZoneId.systemDefault()
+    val dateTime = Instant.ofEpochMilli(epochMillis).atZone(zone)
+    val today = LocalDate.now(zone)
+    val clock = dateTime.format(DateTimeFormatter.ofPattern("HH:mm"))
+    return when {
+        dateTime.toLocalDate() == today -> clock
+        dateTime.year == today.year -> dateTime.format(DateTimeFormatter.ofPattern("MMM d")) + ", $clock"
+        else -> dateTime.format(DateTimeFormatter.ofPattern("MMM d yyyy")) + ", $clock"
+    }
+}
+
+/** Day label used by the date separators in the transcript. */
+internal fun chatDayLabel(epochMillis: Long): String {
+    val zone = ZoneId.systemDefault()
+    val date = Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDate()
+    val today = LocalDate.now(zone)
+    return when (date) {
+        today -> "Today"
+        today.minusDays(1) -> "Yesterday"
+        else -> if (date.year == today.year) date.format(DateTimeFormatter.ofPattern("EEEE, MMM d"))
+        else date.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))
+    }
+}
+
+/** Centered day divider shown when the calendar day changes in the transcript. */
+@Composable
+fun ChatDateSeparator(epochMillis: Long) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 10.dp, horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f).height(1.dp).background(AppTokens.BorderSubtle))
+        Text(
+            text = chatDayLabel(epochMillis).uppercase(),
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+            color = AppTokens.TextFaint,
+            modifier = Modifier.padding(horizontal = 10.dp),
+        )
+        Box(Modifier.weight(1f).height(1.dp).background(AppTokens.BorderSubtle))
+    }
+}
+
+/** "45s", "12m 5s", "1h 3m" instead of a raw second count. */
+private fun formatDuration(seconds: Long): String = when {
+    seconds < 60 -> "${seconds}s"
+    seconds < 3600 -> "${seconds / 60}m ${seconds % 60}s"
+    else -> "${seconds / 3600}h ${(seconds % 3600) / 60}m"
 }
 
 @Composable
@@ -436,7 +532,7 @@ private fun AssistantMeta(message: ChatMessage) {
         message.elapsedSeconds?.let { seconds ->
             Spacer(Modifier.width(8.dp))
             Text(
-                text = "${seconds}s",
+                text = "took " + formatDuration(seconds),
                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
                 color = AppTokens.TextFaint,
             )

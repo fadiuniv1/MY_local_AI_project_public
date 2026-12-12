@@ -91,6 +91,7 @@ class LocalChatRepository(context: Context) {
         isJobFailure = isJobFailure,
         latestEvent = latestEvent,
         delegatedTaskId = delegatedTaskId,
-        delegatedSummary = delegatedSummary
+        delegatedSummary = delegatedSummary,
+        createdAt = createdAt,
     )
 }

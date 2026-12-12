@@ -24,6 +24,10 @@ interface ChatDao {
         WHERE :query = ''
            OR s.title LIKE '%' || :query || '%'
            OR EXISTS (SELECT 1 FROM chat_messages m WHERE m.sessionId = s.sessionId AND m.content LIKE '%' || :query || '%')
+           -- An ISO date (yyyy-mm-dd) also matches every message sent that day.
+           OR EXISTS (SELECT 1 FROM chat_messages m WHERE m.sessionId = s.sessionId
+                      AND :query GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*'
+                      AND date(m.createdAt / 1000, 'unixepoch', 'localtime') = substr(:query, 1, 10))
         ORDER BY s.isPinned DESC, s.lastUpdated DESC, s.sessionId DESC
     """)
     fun searchSessionsFlow(query: String): Flow<List<ChatSessionSummary>>

@@ -52,6 +52,7 @@ import com.example.mylocalai.notification.NotificationTarget
 import kotlinx.coroutines.flow.collect
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ModalNavigationDrawer
@@ -181,8 +182,13 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     var showUbuntuMenu by remember { mutableStateOf(false) }
 
     fun dispatchNotificationTarget() {
-        val (notificationSessionId, _, openJobs) = NotificationTarget.consume()
-        if (!notificationSessionId.isNullOrBlank()) viewModel.switchSession(notificationSessionId)
+        val (notificationSessionId, notificationTaskId, openJobs) = NotificationTarget.consume()
+        if (!notificationSessionId.isNullOrBlank()) {
+            viewModel.switchSession(notificationSessionId)
+        } else if (!notificationTaskId.isNullOrBlank()) {
+            // Tapping a task notification opens the chat that owns the task reply.
+            viewModel.openTaskSession(notificationTaskId)
+        }
         if (openJobs) viewModel.openJobs()
     }
 
@@ -276,8 +282,11 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
     }
 
     fun exportChat() {
+        val stampFormat = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+        val zone = java.time.ZoneId.systemDefault()
         val text = uiState.messages.joinToString("\n\n") { msg ->
-            "${msg.role.uppercase()}: ${msg.content}"
+            val stamp = java.time.Instant.ofEpochMilli(msg.createdAt).atZone(zone).format(stampFormat)
+            "[$stamp] ${msg.role.uppercase()}: ${msg.content}"
         }.ifBlank { "Empty chat" }
         shareText(text)
     }
@@ -555,10 +564,16 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                     state = listState,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    items(
+                    itemsIndexed(
                         items = displayMessages,
-                        key = { message -> message.id }
-                    ) { message ->
+                        key = { _, message -> message.id }
+                    ) { index, message ->
+                        // Day divider whenever the calendar day changes.
+                        if (index == 0 || com.example.mylocalai.ui.components.chatDayLabel(message.createdAt) !=
+                            com.example.mylocalai.ui.components.chatDayLabel(displayMessages[index - 1].createdAt)
+                        ) {
+                            com.example.mylocalai.ui.components.ChatDateSeparator(epochMillis = message.createdAt)
+                        }
                         ChatMessageItem(
                             message = message,
                             onCopyCode = handleCopyCode,
