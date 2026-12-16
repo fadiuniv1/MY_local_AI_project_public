@@ -385,6 +385,9 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 availableModels = uiState.availableModels,
                 selectedModel = uiState.selectedModel,
                 isFetchingModels = uiState.isFetchingModels,
+                agentEngine = uiState.agentEngine,
+                hermesAvailable = uiState.hermesAvailable,
+                hermesModel = uiState.hermesModel,
                 queuedCount = uiState.queuedCount,
                 onInputTextChange = { viewModel.updateInputText(it) },
                 onSendClick = {
@@ -423,6 +426,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 },
                 onModeToggle = { viewModel.setConnectionMode(it) },
                 onModelSelected = { viewModel.selectModel(it) },
+                onAgentEngineSelected = { viewModel.selectAgentEngine(it) },
                 onQueueClick = { viewModel.openQueueDialog() },
                 modifier = Modifier,
             )

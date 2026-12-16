@@ -19,6 +19,7 @@ import com.example.mylocalai.model.AppLaunchRequest
 import com.example.mylocalai.model.DesktopRequest
 import com.example.mylocalai.model.AgentNotesResponse
 import com.example.mylocalai.model.AgentNoteRequest
+import com.example.mylocalai.model.AgentsResponse
 import com.example.mylocalai.model.SoftwareTaskRequest
 import com.example.mylocalai.model.SoftwareTaskResumeRequest
 import com.example.mylocalai.model.SessionResetResponse
@@ -167,6 +168,9 @@ interface ApiService {
 
     @GET("api/tags")
     suspend fun getTags(@Query("refresh") refresh: Boolean = false): ResponseBody
+
+    @GET("api/agents")
+    suspend fun getAgents(): AgentsResponse
 
     @GET("api/agent-bridge/help")
     suspend fun getBridgeHelp(@Query("include_runtime") includeRuntime: Boolean = true): ResponseBody

@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.mylocalai.model.ConnectionMode
+import com.example.mylocalai.model.AgentEngine
 import com.example.mylocalai.model.BridgeAuditEntry
 import com.example.mylocalai.model.PendingSoftwareTaskCreate
 import com.example.mylocalai.model.SoftwareTaskRequest
@@ -38,6 +39,7 @@ class PreferencesRepository(private val context: Context) {
         val KEY_PURE_CHAT_BASE_URL = stringPreferencesKey("pure_chat_base_url")
         val KEY_SYSTEM_PROMPT = stringPreferencesKey("system_prompt")
         val KEY_SELECTED_MODEL = stringPreferencesKey("selected_model")
+    private val KEY_AGENT_ENGINE = stringPreferencesKey("agent_engine")
         val KEY_TERMINAL_THEME = stringPreferencesKey("terminal_theme")
         val KEY_ACTIVE_SESSION_ID = stringPreferencesKey("active_session_id")
         private val KEY_BRIDGE_AUDIT = stringPreferencesKey("bridge_audit_history")
@@ -91,6 +93,10 @@ class PreferencesRepository(private val context: Context) {
 
     val terminalThemeFlow: Flow<String> = context.dataStore.data.map { preferences ->
         preferences[KEY_TERMINAL_THEME] ?: "Dracula"
+    }
+
+    val agentEngineFlow: Flow<AgentEngine> = context.dataStore.data.map { preferences ->
+        AgentEngine.fromName(preferences[KEY_AGENT_ENGINE])
     }
 
     val activeSessionIdFlow: Flow<String?> = context.dataStore.data.map { preferences ->
@@ -176,6 +182,12 @@ class PreferencesRepository(private val context: Context) {
     suspend fun saveSelectedModel(model: String) {
         context.dataStore.edit { preferences ->
             preferences[KEY_SELECTED_MODEL] = model
+        }
+    }
+
+    suspend fun saveAgentEngine(engine: AgentEngine) {
+        context.dataStore.edit { preferences ->
+            preferences[KEY_AGENT_ENGINE] = engine.name
         }
     }
 

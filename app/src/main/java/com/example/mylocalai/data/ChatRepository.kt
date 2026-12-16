@@ -5,6 +5,7 @@ import com.example.mylocalai.data.local.LocalChatRepository
 import com.example.mylocalai.data.local.ChatSessionSummary
 import com.example.mylocalai.model.ChatMessage
 import com.example.mylocalai.model.ChatRequest
+import com.example.mylocalai.model.AgentsResponse
 import com.example.mylocalai.model.ConnectionMode
 import com.example.mylocalai.model.AsyncChatJobCreated
 import com.example.mylocalai.model.AsyncChatJobStatus
@@ -430,6 +431,8 @@ class ChatRepository(context: Context) {
         .writeTimeout(20, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
+
+    suspend fun getAgents(baseUrl: String): AgentsResponse = service(baseUrl).getAgents()
 
     suspend fun fetchModels(baseUrl: String, refresh: Boolean = false): Result<List<String>> = withContext(Dispatchers.IO) {
         val cleanUrl = baseUrl.trim().removeSuffix("/")

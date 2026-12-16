@@ -62,6 +62,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mylocalai.R
+import com.example.mylocalai.model.AgentEngine
 import com.example.mylocalai.model.ConnectionMode
 import com.example.mylocalai.ui.theme.AppMono
 import com.example.mylocalai.ui.theme.AppTokens
@@ -98,6 +99,9 @@ fun BottomInputBar(
     availableModels: List<String> = emptyList(),
     selectedModel: String = "",
     isFetchingModels: Boolean = false,
+    agentEngine: AgentEngine = AgentEngine.HERMES,
+    hermesAvailable: Boolean = false,
+    hermesModel: String = "",
     queuedCount: Int = 0,
     onInputTextChange: (String) -> Unit,
     onSendClick: () -> Unit,
@@ -112,12 +116,14 @@ fun BottomInputBar(
     onPlanClick: () -> Unit = {},
     onModeToggle: (ConnectionMode) -> Unit = {},
     onModelSelected: (String) -> Unit = {},
+    onAgentEngineSelected: (AgentEngine) -> Unit = {},
     onQueueClick: () -> Unit = {},
     macros: List<MacroShortcut> = defaultMacroShortcuts,
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
     var modelMenuOpen by remember { mutableStateOf(false) }
+    var engineMenuOpen by remember { mutableStateOf(false) }
     val isAgent = connectionMode == ConnectionMode.AGENT
 
     Surface(
@@ -335,6 +341,93 @@ fun BottomInputBar(
                         }
 
                         Spacer(Modifier.width(2.dp))
+
+                        if (isAgent) {
+                            Box {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = if (agentEngine == AgentEngine.HERMES && hermesAvailable) {
+                                        AppTokens.Accent.copy(alpha = 0.14f)
+                                    } else {
+                                        AppTokens.SurfaceRaised
+                                    },
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (agentEngine == AgentEngine.HERMES && hermesAvailable) {
+                                            AppTokens.Accent.copy(alpha = 0.25f)
+                                        } else {
+                                            AppTokens.BorderSubtle
+                                        },
+                                    ),
+                                    modifier = Modifier.clickable { engineMenuOpen = true },
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = if (agentEngine == AgentEngine.HERMES) "Hermes" else "Bridge",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                                            color = if (agentEngine == AgentEngine.HERMES) AppTokens.Accent else AppTokens.TextMuted,
+                                        )
+                                        if (agentEngine == AgentEngine.HERMES && !hermesAvailable) {
+                                            Text(
+                                                text = " off",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                                                color = AppTokens.Warning,
+                                            )
+                                        }
+                                        Icon(
+                                            imageVector = Icons.Default.ArrowDropDown,
+                                            contentDescription = null,
+                                            tint = AppTokens.TextFaint,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    }
+                                }
+                                DropdownMenu(expanded = engineMenuOpen, onDismissRequest = { engineMenuOpen = false }) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(
+                                                    text = "Hermes Agent",
+                                                    fontWeight = if (agentEngine == AgentEngine.HERMES) FontWeight.SemiBold else FontWeight.Normal,
+                                                )
+                                                Text(
+                                                    text = hermesModel.ifBlank { "agent" } + if (hermesAvailable) " · available" else " · unavailable",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = AppTokens.TextMuted,
+                                                )
+                                            }
+                                        },
+                                        onClick = {
+                                            onAgentEngineSelected(AgentEngine.HERMES)
+                                            engineMenuOpen = false
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(
+                                                    text = "Bridge Fast",
+                                                    fontWeight = if (agentEngine == AgentEngine.BRIDGE) FontWeight.SemiBold else FontWeight.Normal,
+                                                )
+                                                Text(
+                                                    text = "Ollama tools",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = AppTokens.TextMuted,
+                                                )
+                                            }
+                                        },
+                                        onClick = {
+                                            onAgentEngineSelected(AgentEngine.BRIDGE)
+                                            engineMenuOpen = false
+                                        },
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(2.dp))
+                        }
 
                         Surface(
                             shape = RoundedCornerShape(6.dp),

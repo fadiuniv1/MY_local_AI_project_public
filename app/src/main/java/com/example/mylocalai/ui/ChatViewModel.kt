@@ -19,6 +19,8 @@ import com.example.mylocalai.data.local.ChatSessionSummary
 import com.example.mylocalai.model.ChatMessage
 import com.example.mylocalai.model.ChatResponse
 import com.example.mylocalai.model.ConnectionMode
+import com.example.mylocalai.model.AgentEngine
+import com.example.mylocalai.model.AgentInfo
 import com.example.mylocalai.model.FilePreviewState
 import com.example.mylocalai.model.SystemStats
 import com.example.mylocalai.model.RemoteFileEntry
@@ -122,6 +124,10 @@ data class ChatUiState(
     val messages: List<ChatMessage> = emptyList(),
     val availableModels: List<String> = listOf("qwen2.5-coder:1.5b", "qwen3.5:4b", "llama3.2:3b"),
     val selectedModel: String = "qwen2.5-coder:1.5b",
+    val agentEngine: AgentEngine = AgentEngine.HERMES,
+    val availableAgents: List<AgentInfo> = emptyList(),
+    val hermesAvailable: Boolean = false,
+    val hermesModel: String = "",
     val terminalTheme: String = "Dracula",
     val connectionMode: ConnectionMode = ConnectionMode.AGENT,
     val agentBaseUrl: String = PreferencesRepository.DEFAULT_AGENT_BASE_URL,
@@ -816,6 +822,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val savedPureChatUrl = preferencesRepository.pureChatBaseUrlFlow.first()
             val savedSystemPrompt = preferencesRepository.systemPromptFlow.first()
             val savedSelectedModel = preferencesRepository.selectedModelFlow.first()
+            val savedAgentEngine = preferencesRepository.agentEngineFlow.first()
             val savedTerminalTheme = preferencesRepository.terminalThemeFlow.first()
             val savedActiveSessionId = preferencesRepository.activeSessionIdFlow.first()
             val savedForceLegacyChat = preferencesRepository.forceLegacyChatFlow.first()
@@ -833,6 +840,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     pureChatBaseUrl = savedPureChatUrl,
                     systemPrompt = savedSystemPrompt,
                     selectedModel = savedSelectedModel,
+                    agentEngine = savedAgentEngine,
                     terminalTheme = savedTerminalTheme,
                     forceLegacyChat = savedForceLegacyChat,
                     delegateLongWork = savedDelegateLongWork,
@@ -855,6 +863,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
             fetchBridgeHelp()
             fetchModels()
+            fetchAgents()
             startPeriodicHealthCheck()
             restoreActiveChatJob()
             restorePlanDraftForCurrentSession()
@@ -875,6 +884,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         probeConnection()
         fetchBridgeHelp()
         fetchModels(refresh = true)
+        fetchAgents()
     }
 
     private fun probeConnection() {
@@ -1003,6 +1013,32 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update { it.copy(isCheckingConnection = false) }
             }
         }
+    }
+
+    fun fetchAgents() {
+        viewModelScope.launch {
+            val targetUrl = _uiState.value.agentBaseUrl
+            runCatching { chatRepository.getAgents(targetUrl) }
+                .onSuccess { response ->
+                    val hermes = response.agents.firstOrNull { it.id == "hermes" || it.backend == "hermes" }
+                    _uiState.update {
+                        it.copy(
+                            availableAgents = response.agents,
+                            hermesAvailable = hermes?.available == true,
+                            hermesModel = hermes?.model.orEmpty(),
+                        )
+                    }
+                }
+                .onFailure {
+                    // Older bridges have no /api/agents: Hermes is simply unavailable.
+                    _uiState.update { it.copy(availableAgents = emptyList(), hermesAvailable = false, hermesModel = "") }
+                }
+        }
+    }
+
+    fun selectAgentEngine(engine: AgentEngine) {
+        _uiState.update { it.copy(agentEngine = engine) }
+        viewModelScope.launch { preferencesRepository.saveAgentEngine(engine) }
     }
 
     fun fetchBridgeHelp() {
@@ -1392,6 +1428,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val restoredRequest = com.example.mylocalai.model.ChatRequest(
             session_id = job.sessionId,
             model = _uiState.value.selectedModel,
+            backend = job.backend,
             prompt = job.prompt,
             tool_mode = if (_uiState.value.delegateLongWork) "full" else "direct",
         )
@@ -2203,7 +2240,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun agentChatRequestFingerprint(request: com.example.mylocalai.model.ChatRequest): String {
         val digest = MessageDigest.getInstance("SHA-256")
-        listOf(request.session_id, request.model, request.tool_mode, request.prompt).forEach { value ->
+        listOf(request.session_id, request.model, request.backend.orEmpty(), request.tool_mode, request.prompt).forEach { value ->
             digest.update(value.toByteArray(Charsets.UTF_8))
             digest.update(0.toByte())
         }
@@ -2950,6 +2987,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         val apiText = requestText.ifBlank { text }
         val currentState = _uiState.value
+        val engine = currentState.agentEngine
+        val useHermes = engine == AgentEngine.HERMES && currentState.hermesAvailable
+        val engineLabel = if (engine == AgentEngine.HERMES) {
+            "Hermes · " + currentState.hermesModel.ifBlank { "agent" }
+        } else {
+            "Bridge · " + currentState.selectedModel
+        }
+        val engineFallbackNotice = if (engine == AgentEngine.HERMES && !currentState.hermesAvailable) {
+            ChatMessage(role = "system", content = "Hermes unavailable - used Bridge Fast.")
+        } else {
+            null
+        }
         fun failQueuedValidation(message: String) {
             val assistantId = queuedAssistantId ?: return
             _uiState.update { state ->
@@ -2987,7 +3036,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             thinking = "",
             actionSummary = "",
             queuePosition = null,
-            isStreaming = true
+            isStreaming = true,
+            latestEvent = engineLabel,
         )
         val isQueued = queuedUser != null
         val images = selectedImages
@@ -2995,7 +3045,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
         _uiState.update { state ->
             state.copy(
-                messages = if (isQueued) state.messages else state.messages + userMsg + assistantMsg,
+                messages = if (isQueued) state.messages else state.messages + userMsg + assistantMsg + listOfNotNull(engineFallbackNotice),
                 inputText = "",
                 pendingChatImages = emptyList(),
                 isStreaming = true,
@@ -3039,11 +3089,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 chatRepository.saveMessage(messageSessionId, userMsg)
                 chatRepository.saveMessage(messageSessionId, assistantMsg)
+                engineFallbackNotice?.let { chatRepository.saveMessage(messageSessionId, it) }
 
                 if (mode == ConnectionMode.AGENT) {
                     val chatRequest = com.example.mylocalai.model.ChatRequest(
                         session_id = messageSessionId,
                         model = model,
+                        backend = if (useHermes) AgentEngine.HERMES.backend else null,
                         prompt = apiText,
                         tool_mode = if (_uiState.value.delegateLongWork) "full" else "direct",
                         images = images,
@@ -3358,6 +3410,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         idempotencyKey = pendingRequest.idempotencyKey,
                         startedAtMs = System.currentTimeMillis(),
                         prompt = chatRequest.prompt,
+                        backend = chatRequest.backend,
                     )
                 )
             }
@@ -3542,6 +3595,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                             pendingRequest.idempotencyKey,
                                             localElapsedBaseMs ?: System.currentTimeMillis(),
                                             eventCursor, chatRequest.prompt,
+                                            backend = chatRequest.backend,
                                         )
                                     )
                                 }
