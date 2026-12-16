@@ -3306,10 +3306,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             "[Duplicate response suppressed] This request ID was already handled."
         } else when {
             response.execution_status.equals("not_executed", ignoreCase = true) -> {
-                // Never show the model's narrated "changes" when no change tool actually ran.
+                // Keep the answer the user already saw stream in; prefix the warning instead
+                // of replacing everything with it.
                 val reason = response.error?.takeIf { it.isNotBlank() }
                     ?: "The model did not invoke a change tool."
-                "[Not executed] No PC changes were made. $reason"
+                val notice = "[Not executed] No PC changes were made. $reason"
+                val streamed = _uiState.value.messages.firstOrNull { it.id == assistantMsgId }?.content.orEmpty().trim()
+                when {
+                    assistantText.contains("No PC changes were made", ignoreCase = true) -> assistantText
+                    streamed.isNotBlank() && !streamed.contains("No PC changes were made", ignoreCase = true) -> "$notice\n\n$streamed"
+                    assistantText.isNotBlank() -> "$notice\n\n$assistantText"
+                    else -> notice
+                }
             }
             response.execution_status.equals("task_failed", ignoreCase = true) ->
                 "[Software task failed] ${response.error?.takeIf(String::isNotBlank) ?: assistantText}".trim()

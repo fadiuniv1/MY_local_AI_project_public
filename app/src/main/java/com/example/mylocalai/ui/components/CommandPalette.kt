@@ -19,7 +19,10 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.AddComment
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FolderOpen
@@ -29,14 +32,17 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Work
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mylocalai.R
+import com.example.mylocalai.model.AgentEngine
 import com.example.mylocalai.ui.theme.AppMono
 import com.example.mylocalai.ui.theme.AppTokens
 
@@ -92,9 +99,16 @@ fun CommandPalette(
     onOpenQueue: () -> Unit = {},
     onOpenBridgeTools: () -> Unit = {},
     onOpenAudit: () -> Unit = {},
+    agentEngine: AgentEngine = AgentEngine.HERMES,
+    onAgentEngineSelected: (AgentEngine) -> Unit = {},
+    onStopAgent: () -> Unit = {},
+    onClearConversation: () -> Unit = {},
+    onClearAllChats: () -> Unit = {},
+    onDeleteCurrentChat: () -> Unit = {},
 ) {
     var query by remember { mutableStateOf("") }
     var selectedIndex by remember { mutableStateOf(0) }
+    var confirmDeleteChat by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val navigate = stringResource(R.string.palette_group_navigate)
     val workspace = stringResource(R.string.palette_group_workspace)
@@ -138,10 +152,43 @@ fun CommandPalette(
         CommandAction("export_chat", stringResource(R.string.export_chat), session, Icons.Default.FileDownload) {
             onDismiss(); onExportChat()
         },
+        CommandAction("engine", "Agent engine: " + if (agentEngine == AgentEngine.HERMES) "Hermes" else "Bridge Fast", session, Icons.Default.Bolt) {
+            onDismiss(); onAgentEngineSelected(if (agentEngine == AgentEngine.HERMES) AgentEngine.BRIDGE else AgentEngine.HERMES)
+        },
+        CommandAction("stop_agent", "Stop agent", session, Icons.Default.Stop) {
+            onDismiss(); onStopAgent()
+        },
+        CommandAction("clear_conversation", "Clear this conversation", session, Icons.Default.DeleteSweep) {
+            onDismiss(); onClearConversation()
+        },
+        CommandAction("delete_chat", "Delete this chat", session, Icons.Default.Delete) {
+            confirmDeleteChat = true
+        },
+        CommandAction("clear_all_chats", "Clear all chats", session, Icons.Default.DeleteForever) {
+            onDismiss(); onClearAllChats()
+        },
         CommandAction("refresh_models", stringResource(R.string.refresh_models), system, Icons.Default.Refresh) {
             onDismiss(); onRefreshModels()
         },
     )
+
+    if (confirmDeleteChat) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteChat = false },
+            title = { Text(stringResource(R.string.session_delete_title)) },
+            text = { Text(stringResource(R.string.session_delete_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDeleteChat = false
+                    onDismiss()
+                    onDeleteCurrentChat()
+                }) { Text(stringResource(R.string.session_delete_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteChat = false }) { Text(stringResource(R.string.dialog_cancel)) }
+            },
+        )
+    }
 
     val filtered = remember(query, actions) {
         val q = query.trim().lowercase()

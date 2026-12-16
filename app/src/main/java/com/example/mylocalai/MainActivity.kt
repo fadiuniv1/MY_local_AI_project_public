@@ -691,6 +691,21 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
 
             onOpenAudit = { viewModel.openAuditHistory() },
 
+            agentEngine = uiState.agentEngine,
+
+            onAgentEngineSelected = { viewModel.selectAgentEngine(it) },
+
+            onStopAgent = {
+                uiState.lastChatJobId?.let { viewModel.cancelAgentChatJobById(it) }
+                viewModel.stopStreaming()
+            },
+
+            onClearConversation = { viewModel.requestClearCurrentConversation() },
+
+            onClearAllChats = { viewModel.requestClearAllChats() },
+
+            onDeleteCurrentChat = { viewModel.deleteSession(uiState.sessionId) },
+
         )
 
     }
