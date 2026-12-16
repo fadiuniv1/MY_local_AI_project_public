@@ -32,6 +32,7 @@ import com.example.mylocalai.model.PersistedChatJob
 import com.example.mylocalai.model.PlanDraft
 import com.example.mylocalai.MyLocalAIApplication
 import com.example.mylocalai.util.AgentAnswerSanitizer
+import com.example.mylocalai.util.ChatHistoryBudget
 import com.example.mylocalai.util.ConnectionHealthTracker
 import com.example.mylocalai.util.DurableCreateAction
 import com.example.mylocalai.util.DurableCreatePolicy
@@ -3003,16 +3004,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
 
-        val historyForApi = _uiState.value.messages
-            .dropLast(1)
-            .filter { it.jobStatus != "queued" && it.queuePosition == null && it.content.isNotBlank() }
-            .toMutableList()
-            .also { history ->
-                if (apiText != text) {
-                    val lastUser = history.indexOfLast { it.role == "user" }
-                    if (lastUser >= 0) history[lastUser] = history[lastUser].copy(content = apiText)
+        val historyForApi = ChatHistoryBudget.trimForApi(
+            _uiState.value.messages
+                .dropLast(1)
+                .filter { it.jobStatus != "queued" && it.queuePosition == null && it.content.isNotBlank() }
+                .toMutableList()
+                .also { history ->
+                    if (apiText != text) {
+                        val lastUser = history.indexOfLast { it.role == "user" }
+                        if (lastUser >= 0) history[lastUser] = history[lastUser].copy(content = apiText)
+                    }
                 }
-            }
+        )
         val baseUrl = _uiState.value.activeBaseUrl
         val model = _uiState.value.selectedModel
         val systemPrompt = _uiState.value.systemPrompt
