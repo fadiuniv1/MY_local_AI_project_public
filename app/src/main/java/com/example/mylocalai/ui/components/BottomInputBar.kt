@@ -231,7 +231,7 @@ fun BottomInputBar(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 4.dp, end = 6.dp, top = 2.dp, bottom = 4.dp),
+                            .padding(start = 4.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ComposerIcon(
@@ -265,7 +265,48 @@ fun BottomInputBar(
                             onClick = onCommandPaletteClick,
                         )
 
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.weight(1f))
+
+                        if (isStreaming) {
+                            IconButton(
+                                onClick = onStopClick,
+                                modifier = Modifier.size(48.dp),
+                                colors = IconButtonDefaults.iconButtonColors(containerColor = AppTokens.Danger),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Stop,
+                                    contentDescription = stringResource(R.string.cd_stop),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        } else {
+                            IconButton(
+                                onClick = onSendClick,
+                                enabled = inputText.isNotBlank() || pendingImageCount > 0,
+                                modifier = Modifier.size(48.dp),
+                                colors = IconButtonDefaults.iconButtonColors(
+                                    containerColor = AppTokens.Accent,
+                                    disabledContainerColor = AppTokens.SurfaceRaised,
+                                    disabledContentColor = AppTokens.TextFaint,
+                                ),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Send,
+                                    contentDescription = stringResource(R.string.cd_send),
+                                    tint = if (inputText.isNotBlank() || pendingImageCount > 0) AppTokens.BgDeep else AppTokens.TextFaint,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
 
                         if (queuedCount > 0) {
                             Surface(
@@ -483,41 +524,7 @@ fun BottomInputBar(
                                     text = (if (isAgent) stringResource(R.string.agent_mode) else stringResource(R.string.pure_chat)).uppercase(),
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
                                     color = if (isAgent) AppTokens.Accent else AppTokens.TextMuted,
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.width(6.dp))
-
-                        if (isStreaming) {
-                            IconButton(
-                                onClick = onStopClick,
-                                modifier = Modifier.size(48.dp),
-                                colors = IconButtonDefaults.iconButtonColors(containerColor = AppTokens.Danger),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Stop,
-                                    contentDescription = stringResource(R.string.cd_stop),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-                        } else {
-                            IconButton(
-                                onClick = onSendClick,
-                                enabled = inputText.isNotBlank() || pendingImageCount > 0,
-                                modifier = Modifier.size(48.dp),
-                                colors = IconButtonDefaults.iconButtonColors(
-                                    containerColor = AppTokens.Accent,
-                                    disabledContainerColor = AppTokens.SurfaceRaised,
-                                    disabledContentColor = AppTokens.TextFaint,
-                                ),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Send,
-                                    contentDescription = stringResource(R.string.cd_send),
-                                    tint = if (inputText.isNotBlank() || pendingImageCount > 0) AppTokens.BgDeep else AppTokens.TextFaint,
-                                    modifier = Modifier.size(22.dp),
+                                    maxLines = 1,
                                 )
                             }
                         }
