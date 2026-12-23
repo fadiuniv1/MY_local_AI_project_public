@@ -521,7 +521,10 @@ fun BottomInputBar(
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 Text(
-                                    text = (if (isAgent) stringResource(R.string.agent_mode) else stringResource(R.string.pure_chat)).uppercase(),
+                                    text = (if (isAgent) stringResource(R.string.agent_mode) else stringResource(R.string.pure_chat))
+                                        .replace("⚡", "")
+                                        .trim()
+                                        .uppercase(),
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
                                     color = if (isAgent) AppTokens.Accent else AppTokens.TextMuted,
                                     maxLines = 1,
