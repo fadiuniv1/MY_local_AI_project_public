@@ -2,7 +2,6 @@ package com.example.mylocalai.data
 
 import android.content.Context
 import com.example.mylocalai.data.local.LocalChatRepository
-import com.example.mylocalai.data.local.ChatSessionSummary
 import com.example.mylocalai.model.ChatMessage
 import com.example.mylocalai.model.ChatRequest
 import com.example.mylocalai.model.AgentsResponse
@@ -22,7 +21,6 @@ import com.example.mylocalai.model.ServerHealthMetrics
 import com.example.mylocalai.model.CommandRequest
 import com.example.mylocalai.model.CommandResponse
 import com.example.mylocalai.model.JobDto
-import com.example.mylocalai.model.JobEnvelope
 import com.example.mylocalai.model.SearchResponse
 import com.example.mylocalai.model.ServiceRequest
 import com.example.mylocalai.model.PackageRequest
@@ -60,9 +58,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.RequestBody
 import okhttp3.MediaType
 import okio.BufferedSink
-import okhttp3.Response
-import okhttp3.WebSocket
-import okhttp3.WebSocketListener
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -100,6 +95,10 @@ class ChatRepository(context: Context) {
     suspend fun renameSession(sessionId: String, title: String) = localHistory.renameSession(sessionId, title)
     suspend fun pinSession(sessionId: String, pinned: Boolean) = localHistory.pinSession(sessionId, pinned)
     suspend fun saveMessage(sessionId: String, message: ChatMessage) = localHistory.saveMessage(sessionId, message)
+    suspend fun upsertSessionPreservingTimestamp(sessionId: String, title: String, updatedAt: Long) =
+        localHistory.upsertSessionPreservingTimestamp(sessionId, title, updatedAt)
+    suspend fun mergeRemoteMessagesPreservingTimestamps(sessionId: String, messages: List<ChatMessage>) =
+        localHistory.mergeRemoteMessagesPreservingTimestamps(sessionId, messages)
     suspend fun deleteSession(sessionId: String) = localHistory.deleteSession(sessionId)
     suspend fun deleteMessage(messageId: String) = localHistory.deleteMessage(messageId)
     suspend fun clearMessagesForSession(sessionId: String) = localHistory.clearMessagesForSession(sessionId)
@@ -342,8 +341,6 @@ class ChatRepository(context: Context) {
             ).use { it.string() }
         }
     }
-
-    private fun shellQuote(value: String): String = "'${value.replace("'", "'\\''")}'"
 
     private fun responseDetail(raw: String): String {
         if (raw.isBlank()) return "The server returned no additional detail."

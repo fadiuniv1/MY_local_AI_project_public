@@ -133,6 +133,7 @@ data class ChatUiState(
     val agentBaseUrl: String = PreferencesRepository.DEFAULT_AGENT_BASE_URL,
     val pureChatBaseUrl: String = PreferencesRepository.DEFAULT_PURE_CHAT_BASE_URL,
     val commandCenterUrl: String = PreferencesRepository.DEFAULT_COMMAND_CENTER_URL,
+    val lastCommandCenterSyncAt: Long? = null,
     val isConnected: Boolean = false,
     val isCheckingConnection: Boolean = false,
     val isFetchingModels: Boolean = false,
@@ -246,15 +247,11 @@ data class ChatUiState(
     val showClearAllChatsDialog: Boolean = false,
     val errorMessage: String? = null
 ) {
-    val activeSessionId: String get() = sessionId
-    val currentMessages: List<ChatMessage> get() = messages
     val activeBaseUrl: String
         get() = if (connectionMode == ConnectionMode.AGENT) agentBaseUrl else pureChatBaseUrl
 }
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val remoteWorkspaceRoot = "~/agent-bridge"
 
     private val preferencesRepository = PreferencesRepository(application)
     private val chatRepository = ChatRepository(application)
@@ -890,6 +887,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         fetchBridgeHelp()
         fetchModels(refresh = true)
         fetchAgents()
+        pullFromCommandCenter(manual = false)
     }
 
     private fun probeConnection() {
@@ -917,6 +915,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     /** Called from MainActivity.onResume and when the network comes back. */
     fun onAppResumed() {
         if (!_uiState.value.isCheckingConnection) probeConnection()
+        pullFromCommandCenter(manual = false)
         if (streamingJob?.isActive != true) {
             // Do not yank the user back to another session just because a job
             // is still running there; it resumes when they open that chat.
@@ -2268,9 +2267,76 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 chatRepository.pushCommandCenterChatStore(ccUrl, store).getOrThrow()
             }
             result.onSuccess {
-                if (manual) _uiState.update { it.copy(errorMessage = "Chat mirrored to Command Center.") }
+                _uiState.update {
+                    it.copy(
+                        lastCommandCenterSyncAt = System.currentTimeMillis(),
+                        errorMessage = if (manual) "Chat mirrored to Command Center." else it.errorMessage,
+                    )
+                }
             }.onFailure { e ->
                 if (manual) _uiState.update { it.copy(errorMessage = "Command Center sync failed: ${e.displayMessage("unknown error")}") }
+            }
+        }
+    }
+
+    fun pullFromCommandCenter(manual: Boolean = true) {
+        val ccUrl = _uiState.value.commandCenterUrl
+        if (ccUrl.isBlank()) {
+            if (manual) _uiState.update { it.copy(errorMessage = "Command Center URL is empty. Set it in Settings.") }
+            return
+        }
+        viewModelScope.launch {
+            val result = runCatching {
+                val store = chatRepository.fetchCommandCenterChatStore(ccUrl).getOrThrow()
+                val chats = store.optJSONObject("chats") ?: return@runCatching 0
+                val deleted = store.optJSONObject("deleted")
+                var mergedCount = 0
+                val keys = chats.keys()
+                while (keys.hasNext()) {
+                    val sid = keys.next()
+                    if (deleted != null && deleted.has(sid)) continue
+                    val obj = chats.optJSONObject(sid) ?: continue
+                    val pending = obj.optJSONObject("pending")
+                    val watch = obj.optJSONObject("watch")
+                    val queue = obj.optJSONArray("queue")
+                    val hasInFlight = (pending != null && pending.length() > 0) ||
+                        (watch != null && watch.length() > 0) ||
+                        (queue != null && queue.length() > 0)
+                    if (hasInFlight) continue
+                    val title = obj.optString("title", "Command Center chat")
+                    val updated = obj.optLong("updated", System.currentTimeMillis())
+                    val rawMsgs = obj.optJSONArray("messages") ?: continue
+                    val mapped = buildList {
+                        for (i in 0 until rawMsgs.length()) {
+                            val m = rawMsgs.optJSONObject(i) ?: continue
+                            val text = m.optString("t", "").trim()
+                            if (text.isBlank()) continue
+                            val role = when (m.optString("r", "a")) {
+                                "u" -> "user"
+                                "s" -> "system"
+                                else -> "assistant"
+                            }
+                            val ts = m.optLong("ts", updated + i)
+                            add(ChatMessage(role = role, content = text, createdAt = ts))
+                        }
+                    }
+                    if (mapped.isNotEmpty()) {
+                        chatRepository.upsertSessionPreservingTimestamp(sid, title, updated)
+                        chatRepository.mergeRemoteMessagesPreservingTimestamps(sid, mapped)
+                        mergedCount++
+                    }
+                }
+                mergedCount
+            }
+            result.onSuccess { count ->
+                _uiState.update {
+                    it.copy(
+                        lastCommandCenterSyncAt = System.currentTimeMillis(),
+                        errorMessage = if (manual) "Synced $count chats from Command Center." else it.errorMessage,
+                    )
+                }
+            }.onFailure { e ->
+                if (manual) _uiState.update { it.copy(errorMessage = "Command Center pull failed: ${e.displayMessage("unknown error")}") }
             }
         }
     }
@@ -4154,16 +4220,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(isAwaitingNetwork = false) }
         updateAsyncJobProgress(assistantMsgId, "queued", null, isStreaming = true)
         return true
-    }
-
-    private fun jobStatusLine(status: String): String = when (status.lowercase()) {
-        "queued" -> "Waiting…"
-        else -> "Working…"
-    }
-
-    private fun elapsedSuffix(elapsedSeconds: Double?): String {
-        val seconds = elapsedSeconds?.takeIf { it.isFinite() }?.roundToLong()?.coerceAtLeast(0) ?: return ""
-        return if (seconds >= 60) " · ${seconds / 60}m ${seconds % 60}s" else " · ${seconds}s"
     }
 
     private fun startAgentChatJobEventStream(

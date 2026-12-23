@@ -12,7 +12,6 @@ import com.example.mylocalai.model.ConnectionMode
 import com.example.mylocalai.model.AgentEngine
 import com.example.mylocalai.model.BridgeAuditEntry
 import com.example.mylocalai.model.PendingSoftwareTaskCreate
-import com.example.mylocalai.model.SoftwareTaskRequest
 import com.example.mylocalai.model.TrackedSoftwareTask
 import com.example.mylocalai.model.SoftwareTaskEvent
 import com.example.mylocalai.model.PendingAgentChatRequest

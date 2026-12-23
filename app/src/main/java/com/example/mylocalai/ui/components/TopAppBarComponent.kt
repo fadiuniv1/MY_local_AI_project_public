@@ -97,7 +97,7 @@ fun TopAppBarComponent(
                 .padding(start = 2.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onNavigationClick, modifier = Modifier.size(40.dp)) {
+            IconButton(onClick = onNavigationClick, modifier = Modifier.size(44.dp)) {
                 Icon(
                     imageVector = Icons.Default.Menu,
                     contentDescription = stringResource(R.string.cd_sessions),
@@ -167,7 +167,7 @@ fun TopAppBarComponent(
                 }
             }
 
-            IconButton(onClick = onCommandPaletteClick, modifier = Modifier.size(38.dp)) {
+            IconButton(onClick = onCommandPaletteClick, modifier = Modifier.size(44.dp)) {
                 Icon(
                     imageVector = Icons.Default.Search,
                     contentDescription = stringResource(R.string.search_hint),
@@ -175,7 +175,7 @@ fun TopAppBarComponent(
                     modifier = Modifier.size(20.dp),
                 )
             }
-            IconButton(onClick = onNewChatClick, modifier = Modifier.size(38.dp)) {
+            IconButton(onClick = onNewChatClick, modifier = Modifier.size(44.dp)) {
                 Icon(
                     imageVector = Icons.Default.AddComment,
                     contentDescription = stringResource(R.string.cd_new_chat),
@@ -184,7 +184,7 @@ fun TopAppBarComponent(
                 )
             }
             Box {
-                IconButton(onClick = { overflowOpen = true }, modifier = Modifier.size(38.dp)) {
+                IconButton(onClick = { overflowOpen = true }, modifier = Modifier.size(44.dp)) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
                         contentDescription = stringResource(R.string.more_actions),

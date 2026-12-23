@@ -59,6 +59,12 @@ interface ChatDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMessage(message: ChatMessageEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMessageIgnore(message: ChatMessageEntity)
+
+    @Query("SELECT createdAt FROM chat_messages WHERE sessionId = :sessionId")
+    suspend fun getMessageTimestampsForSession(sessionId: String): List<Long>
+
     @Query("UPDATE chat_sessions SET title = :title, lastUpdated = MAX(lastUpdated + 1, :updatedAt) WHERE sessionId = :sessionId")
     suspend fun updateSessionTitleAndTimestamp(sessionId: String, title: String, updatedAt: Long)
 

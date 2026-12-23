@@ -957,12 +957,14 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             selectedModel = uiState.selectedModel,
             agentBaseUrl = uiState.agentBaseUrl,
             commandCenterUrl = uiState.commandCenterUrl,
+            lastCommandCenterSyncAt = uiState.lastCommandCenterSyncAt,
             availableModels = uiState.availableModels,
             runningJobCount = uiState.runningJobCount,
             queuedJobCount = uiState.queuedJobCount,
             lastRequestId = uiState.lastChatJobId,
             lastChatDebug = uiState.lastChatDebug,
             onPushToCommandCenter = { viewModel.pushCurrentChatToCommandCenter() },
+            onPullFromCommandCenter = { viewModel.pullFromCommandCenter() },
             onRefresh = {
                 viewModel.fetchHealth()
                 viewModel.fetchSystemStats()

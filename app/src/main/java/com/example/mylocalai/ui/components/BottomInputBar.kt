@@ -3,7 +3,6 @@ package com.example.mylocalai.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,7 +45,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -158,7 +156,10 @@ fun BottomInputBar(
                     Spacer(Modifier.weight(1f))
                     Text(
                         stringResource(R.string.remove_image),
-                        modifier = Modifier.clickable(onClick = onClearImages),
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .clickable(onClick = onClearImages)
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
                         color = AppTokens.Danger,
                         style = MaterialTheme.typography.labelMedium,
                     )
@@ -271,14 +272,18 @@ fun BottomInputBar(
                                 shape = RoundedCornerShape(6.dp),
                                 color = AppTokens.Warning.copy(alpha = 0.12f),
                                 border = BorderStroke(1.dp, AppTokens.Warning.copy(alpha = 0.25f)),
-                                modifier = Modifier.clickable { onQueueClick() },
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .clickable { onQueueClick() },
                             ) {
-                                Text(
-                                    text = "$queuedCount",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
-                                    color = AppTokens.Warning,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "$queuedCount",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                                        color = AppTokens.Warning,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    )
+                                }
                             }
                             Spacer(Modifier.width(4.dp))
                         }
@@ -287,10 +292,12 @@ fun BottomInputBar(
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = Color.Transparent,
-                                modifier = Modifier.clickable { modelMenuOpen = true },
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .clickable { modelMenuOpen = true },
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
@@ -371,10 +378,12 @@ fun BottomInputBar(
                                             AppTokens.BorderSubtle
                                         },
                                     ),
-                                    modifier = Modifier.clickable { engineMenuOpen = true },
+                                    modifier = Modifier
+                                        .heightIn(min = 44.dp)
+                                        .clickable { engineMenuOpen = true },
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Text(
@@ -453,12 +462,14 @@ fun BottomInputBar(
                                 1.dp,
                                 if (isAgent) AppTokens.Accent.copy(alpha = 0.25f) else AppTokens.BorderSubtle,
                             ),
-                            modifier = Modifier.clickable {
-                                onModeToggle(if (isAgent) ConnectionMode.PURE_CHAT else ConnectionMode.AGENT)
-                            },
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .clickable {
+                                    onModeToggle(if (isAgent) ConnectionMode.PURE_CHAT else ConnectionMode.AGENT)
+                                },
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
@@ -481,7 +492,7 @@ fun BottomInputBar(
                         if (isStreaming) {
                             IconButton(
                                 onClick = onStopClick,
-                                modifier = Modifier.size(44.dp),
+                                modifier = Modifier.size(48.dp),
                                 colors = IconButtonDefaults.iconButtonColors(containerColor = AppTokens.Danger),
                             ) {
                                 Icon(
@@ -495,7 +506,7 @@ fun BottomInputBar(
                             IconButton(
                                 onClick = onSendClick,
                                 enabled = inputText.isNotBlank() || pendingImageCount > 0,
-                                modifier = Modifier.size(44.dp),
+                                modifier = Modifier.size(48.dp),
                                 colors = IconButtonDefaults.iconButtonColors(
                                     containerColor = AppTokens.Accent,
                                     disabledContainerColor = AppTokens.SurfaceRaised,
@@ -572,7 +583,7 @@ private fun ComposerIcon(
     IconButton(
         onClick = onClick,
         enabled = enabled && !loading,
-        modifier = Modifier.size(40.dp),
+        modifier = Modifier.size(44.dp),
     ) {
         if (loading) {
             CircularProgressIndicator(

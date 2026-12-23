@@ -5,7 +5,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -29,12 +28,14 @@ fun HealthDiagnosticsDialog(
     selectedModel: String,
     agentBaseUrl: String,
     commandCenterUrl: String = "",
+    lastCommandCenterSyncAt: Long? = null,
     availableModels: List<String>,
     runningJobCount: Int = 0,
     queuedJobCount: Int = 0,
     lastRequestId: String? = null,
     lastChatDebug: String? = null,
     onPushToCommandCenter: () -> Unit = {},
+    onPullFromCommandCenter: () -> Unit = {},
     onRefresh: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -59,7 +60,13 @@ fun HealthDiagnosticsDialog(
                 Text("Ollama settings", style = MaterialTheme.typography.titleSmall)
                 Text("Selected model: $selectedModel", style = MaterialTheme.typography.bodyMedium)
                 Text("Agent Bridge: $agentBaseUrl", style = MaterialTheme.typography.bodySmall)
-                if (commandCenterUrl.isNotBlank()) Text("Command Center: $commandCenterUrl", style = MaterialTheme.typography.bodySmall)
+                if (commandCenterUrl.isNotBlank()) {
+                    val syncLabel = lastCommandCenterSyncAt?.let {
+                        val sec = ((System.currentTimeMillis() - it) / 1000L).coerceAtLeast(0L)
+                        if (sec < 60) " · synced ${sec}s ago" else " · synced ${sec / 60}m ago"
+                    } ?: ""
+                    Text("Command Center: $commandCenterUrl$syncLabel", style = MaterialTheme.typography.bodySmall)
+                }
                 Text(
                     "Installed models (${availableModels.size}): ${availableModels.takeIf { it.isNotEmpty() }?.take(8)?.joinToString() ?: "Not discovered"}${if (availableModels.size > 8) " …" else ""}",
                     style = MaterialTheme.typography.bodySmall
@@ -85,6 +92,7 @@ fun HealthDiagnosticsDialog(
             Column {
                 if (commandCenterUrl.isNotBlank()) {
                     TextButton(onClick = onPushToCommandCenter) { Text("Push chat to Command Center") }
+                    TextButton(onClick = onPullFromCommandCenter) { Text("Pull chats from Command Center") }
                 }
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
             }
