@@ -66,6 +66,8 @@ fun TopAppBarComponent(
     isFetchingModels: Boolean = false,
     currentTaskGoal: String? = null,
     sessionTitle: String? = null,
+    runningJobCount: Int = 0,
+    queuedJobCount: Int = 0,
     onNewChatClick: () -> Unit,
     onStatsClick: () -> Unit,
     onLogsClick: () -> Unit,
@@ -134,6 +136,15 @@ fun TopAppBarComponent(
                     )
                     Spacer(Modifier.width(8.dp))
                     StatusPill(isConnected)
+                    if (runningJobCount > 0 || queuedJobCount > 0) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "R:$runningJobCount Q:$queuedJobCount",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                            color = if (runningJobCount > 0) AppTokens.Accent else AppTokens.TextMuted,
+                            maxLines = 1,
+                        )
+                    }
                 }
                 val subtitle = when {
                     !currentTaskGoal.isNullOrBlank() -> stringResource(R.string.continuing, currentTaskGoal.orEmpty())

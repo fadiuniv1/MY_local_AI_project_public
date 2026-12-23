@@ -294,12 +294,12 @@ fun BottomInputBar(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = selectedModel.ifBlank { stringResource(R.string.cd_model) },
+                                        text = selectedModel.ifBlank { "Select model" },
                                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
-                                        color = AppTokens.TextMuted,
+                                        color = if (selectedModel.isBlank()) AppTokens.Warning else AppTokens.TextMuted,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.widthIn(max = 110.dp),
+                                        modifier = Modifier.widthIn(max = 140.dp),
                                     )
                                     if (isFetchingModels) {
                                         Spacer(Modifier.width(4.dp))
@@ -322,6 +322,18 @@ fun BottomInputBar(
                                 expanded = modelMenuOpen,
                                 onDismissRequest = { modelMenuOpen = false },
                             ) {
+                                DropdownMenuItem(
+                                    text = { Text("Model (${availableModels.size})", style = MaterialTheme.typography.labelSmall, color = AppTokens.TextFaint) },
+                                    onClick = {},
+                                    enabled = false,
+                                )
+                                if (availableModels.isEmpty()) {
+                                    DropdownMenuItem(
+                                        text = { Text("No models loaded — open Settings and tap Refresh", style = MaterialTheme.typography.bodySmall) },
+                                        onClick = { modelMenuOpen = false },
+                                        enabled = false,
+                                    )
+                                }
                                 for (model in availableModels) {
                                     DropdownMenuItem(
                                         text = {
@@ -387,6 +399,11 @@ fun BottomInputBar(
                                 }
                                 DropdownMenu(expanded = engineMenuOpen, onDismissRequest = { engineMenuOpen = false }) {
                                     DropdownMenuItem(
+                                        text = { Text("Engine (not the model)", style = MaterialTheme.typography.labelSmall, color = AppTokens.TextFaint) },
+                                        onClick = {},
+                                        enabled = false,
+                                    )
+                                    DropdownMenuItem(
                                         text = {
                                             Column {
                                                 Text(
@@ -409,11 +426,11 @@ fun BottomInputBar(
                                         text = {
                                             Column {
                                                 Text(
-                                                    text = "Bridge Fast",
+                                                    text = "Bridge / Ollama",
                                                     fontWeight = if (agentEngine == AgentEngine.BRIDGE) FontWeight.SemiBold else FontWeight.Normal,
                                                 )
                                                 Text(
-                                                    text = "Ollama tools",
+                                                    text = "Uses selected model + tools",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = AppTokens.TextMuted,
                                                 )
@@ -464,21 +481,21 @@ fun BottomInputBar(
                         if (isStreaming) {
                             IconButton(
                                 onClick = onStopClick,
-                                modifier = Modifier.size(34.dp),
+                                modifier = Modifier.size(44.dp),
                                 colors = IconButtonDefaults.iconButtonColors(containerColor = AppTokens.Danger),
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Stop,
                                     contentDescription = stringResource(R.string.cd_stop),
                                     tint = Color.White,
-                                    modifier = Modifier.size(18.dp),
+                                    modifier = Modifier.size(22.dp),
                                 )
                             }
                         } else {
                             IconButton(
                                 onClick = onSendClick,
                                 enabled = inputText.isNotBlank() || pendingImageCount > 0,
-                                modifier = Modifier.size(34.dp),
+                                modifier = Modifier.size(44.dp),
                                 colors = IconButtonDefaults.iconButtonColors(
                                     containerColor = AppTokens.Accent,
                                     disabledContainerColor = AppTokens.SurfaceRaised,
@@ -489,7 +506,7 @@ fun BottomInputBar(
                                     imageVector = Icons.AutoMirrored.Filled.Send,
                                     contentDescription = stringResource(R.string.cd_send),
                                     tint = if (inputText.isNotBlank() || pendingImageCount > 0) AppTokens.BgDeep else AppTokens.TextFaint,
-                                    modifier = Modifier.size(18.dp),
+                                    modifier = Modifier.size(22.dp),
                                 )
                             }
                         }
@@ -555,11 +572,11 @@ private fun ComposerIcon(
     IconButton(
         onClick = onClick,
         enabled = enabled && !loading,
-        modifier = Modifier.size(32.dp),
+        modifier = Modifier.size(40.dp),
     ) {
         if (loading) {
             CircularProgressIndicator(
-                modifier = Modifier.size(14.dp),
+                modifier = Modifier.size(18.dp),
                 strokeWidth = 1.5.dp,
                 color = AppTokens.Accent,
             )
@@ -568,7 +585,7 @@ private fun ComposerIcon(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = if (enabled) AppTokens.TextMuted else AppTokens.TextDisabled,
-                modifier = Modifier.size(17.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
     }

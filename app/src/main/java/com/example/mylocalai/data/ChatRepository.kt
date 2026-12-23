@@ -18,6 +18,7 @@ import com.example.mylocalai.model.RemoteFileEntry
 import com.example.mylocalai.model.RemoteFileListing
 import com.example.mylocalai.model.FileTransferRequest
 import com.example.mylocalai.model.RemoteFileDownload
+import com.example.mylocalai.model.ServerHealthMetrics
 import com.example.mylocalai.model.CommandRequest
 import com.example.mylocalai.model.CommandResponse
 import com.example.mylocalai.model.JobDto
@@ -218,6 +219,55 @@ class ChatRepository(context: Context) {
     suspend fun desktopDiagnostics(baseUrl: String): String = service(baseUrl).desktopDiagnostics().use { BridgeToolResultFormatter.format(it.string()) }
     suspend fun getHealthRaw(baseUrl: String): String = service(baseUrl).getHealth().use { it.string() }
     suspend fun getHealth(baseUrl: String): String = HealthParser.extractHealthText(getHealthRaw(baseUrl))
+
+    suspend fun fetchHealth(baseUrl: String): ServerHealthMetrics = withContext(Dispatchers.IO) {
+        val raw = getHealthRaw(baseUrl)
+        val json = org.json.JSONObject(raw)
+        val jobs = json.optJSONObject("jobs") ?: throw Exception("No jobs in health response")
+        val chatJobs = json.optJSONObject("chat_jobs") ?: throw Exception("No chat_jobs in health response")
+        val system = json.optJSONObject("system") ?: throw Exception("No system in health response")
+        val memory = json.optJSONObject("memory") ?: throw Exception("No memory in health response")
+        val workers = json.optJSONObject("workers") ?: throw Exception("No workers in health response")
+        ServerHealthMetrics(
+            availableMemoryBytes = memory.optLong("available_bytes"),
+            diskFreeBytes = system.optLong("disk_free_bytes"),
+            diskFreePercent = system.optDouble("disk_free_percent", 0.0).toFloat(),
+            chatJobsPending = chatJobs.optInt("running", 0),
+            staleTaskHeartbeats = workers.optInt("stale_task_heartbeats", 0),
+            chatJobsRunning = chatJobs.optInt("running", 0),
+            chatJobsQueued = chatJobs.optInt("queued", 0),
+        )
+    }
+
+    suspend fun fetchCommandCenterChatStore(commandCenterUrl: String): Result<org.json.JSONObject> = withContext(Dispatchers.IO) {
+        val cleanUrl = commandCenterUrl.trim().removeSuffix("/")
+        val request = runCatching { Request.Builder().url("$cleanUrl/api/chat-store").get().build() }
+            .getOrElse { return@withContext Result.failure(it) }
+        try {
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) return@withContext Result.failure(Exception("HTTP ${response.code}"))
+                Result.success(org.json.JSONObject(body.ifBlank { "{}" }))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun pushCommandCenterChatStore(commandCenterUrl: String, store: org.json.JSONObject): Result<Unit> = withContext(Dispatchers.IO) {
+        val cleanUrl = commandCenterUrl.trim().removeSuffix("/")
+        val body = store.toString().toRequestBody("application/json".toMediaType())
+        val request = runCatching { Request.Builder().url("$cleanUrl/api/chat-store").post(body).build() }
+            .getOrElse { return@withContext Result.failure(it) }
+        try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext Result.failure(Exception("HTTP ${response.code}"))
+                Result.success(Unit)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
     suspend fun getLogs(baseUrl: String, lines: Int = 200): String = service(baseUrl).getLogs(lines.coerceIn(1, 200)).use { ServerLogsParser.extractLogText(it.string()) }
     suspend fun getTags(baseUrl: String, refresh: Boolean = false): String = service(baseUrl).getTags(refresh).use { BridgeToolResultFormatter.format(it.string()) }
     suspend fun getBridgeHelp(baseUrl: String): String = service(baseUrl).getBridgeHelp().use { it.string() }

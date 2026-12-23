@@ -361,6 +361,8 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 isFetchingModels = uiState.isFetchingModels,
                 currentTaskGoal = uiState.sessionTaskInfo[uiState.sessionId]?.goal,
                 sessionTitle = uiState.sessions.firstOrNull { it.sessionId == uiState.sessionId }?.title,
+                runningJobCount = uiState.runningJobCount,
+                queuedJobCount = uiState.queuedJobCount,
                 onNewChatClick = { viewModel.createNewSession() },
                 onStatsClick = { viewModel.openSystemStats() },
                 onLogsClick = { viewModel.openServerLogs() },
@@ -724,6 +726,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             currentMode = uiState.connectionMode,
             currentAgentUrl = uiState.agentBaseUrl,
             currentPureChatUrl = uiState.pureChatBaseUrl,
+            currentCommandCenterUrl = uiState.commandCenterUrl,
             currentSystemPrompt = uiState.systemPrompt,
             currentModel = uiState.selectedModel,
             currentTerminalTheme = uiState.terminalTheme,
@@ -751,6 +754,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 viewModel.closeSettings()
                 showAboutDialog = true
             },
+            onCommandCenterUrlSave = { viewModel.saveCommandCenterUrl(it) },
             onSave = { mode, agentUrl, pureChatUrl, systemPrompt, model, terminalTheme ->
                 viewModel.saveSettings(mode, agentUrl, pureChatUrl, systemPrompt, model, terminalTheme)
             }
@@ -952,9 +956,13 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             stats = uiState.systemStats,
             selectedModel = uiState.selectedModel,
             agentBaseUrl = uiState.agentBaseUrl,
+            commandCenterUrl = uiState.commandCenterUrl,
             availableModels = uiState.availableModels,
+            runningJobCount = uiState.runningJobCount,
+            queuedJobCount = uiState.queuedJobCount,
             lastRequestId = uiState.lastChatJobId,
             lastChatDebug = uiState.lastChatDebug,
+            onPushToCommandCenter = { viewModel.pushCurrentChatToCommandCenter() },
             onRefresh = {
                 viewModel.fetchHealth()
                 viewModel.fetchSystemStats()

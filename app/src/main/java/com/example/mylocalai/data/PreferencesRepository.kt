@@ -37,6 +37,7 @@ class PreferencesRepository(private val context: Context) {
         val KEY_CONNECTION_MODE = stringPreferencesKey("connection_mode")
         val KEY_AGENT_BASE_URL = stringPreferencesKey("agent_base_url")
         val KEY_PURE_CHAT_BASE_URL = stringPreferencesKey("pure_chat_base_url")
+        val KEY_COMMAND_CENTER_URL = stringPreferencesKey("command_center_url")
         val KEY_SYSTEM_PROMPT = stringPreferencesKey("system_prompt")
         val KEY_SELECTED_MODEL = stringPreferencesKey("selected_model")
     private val KEY_AGENT_ENGINE = stringPreferencesKey("agent_engine")
@@ -59,6 +60,7 @@ class PreferencesRepository(private val context: Context) {
 
         val DEFAULT_AGENT_BASE_URL = BuildConfig.REMOTE_API_BASE_URL.trimEnd('/')
         val DEFAULT_PURE_CHAT_BASE_URL = BuildConfig.REMOTE_API_BASE_URL.trimEnd('/').replace(Regex(":\\d+$"), ":11434")
+        val DEFAULT_COMMAND_CENTER_URL = BuildConfig.REMOTE_API_BASE_URL.trimEnd('/').replace(Regex(":\\d+$"), ":8888")
         const val DEFAULT_SYSTEM_PROMPT = "You are a concise, expert coding & creation assistant."
         const val DEFAULT_SELECTED_MODEL = "qwen2.5-coder:1.5b"
     }
@@ -81,6 +83,10 @@ class PreferencesRepository(private val context: Context) {
 
     val pureChatBaseUrlFlow: Flow<String> = context.dataStore.data.map { preferences ->
         BaseUrl.normalize(preferences[KEY_PURE_CHAT_BASE_URL]) ?: DEFAULT_PURE_CHAT_BASE_URL
+    }
+
+    val commandCenterUrlFlow: Flow<String> = context.dataStore.data.map { preferences ->
+        BaseUrl.normalize(preferences[KEY_COMMAND_CENTER_URL]) ?: DEFAULT_COMMAND_CENTER_URL
     }
 
     val systemPromptFlow: Flow<String> = context.dataStore.data.map { preferences ->
@@ -170,6 +176,13 @@ class PreferencesRepository(private val context: Context) {
         val cleanedUrl = BaseUrl.normalize(baseUrl) ?: return
         context.dataStore.edit { preferences ->
             preferences[KEY_PURE_CHAT_BASE_URL] = cleanedUrl
+        }
+    }
+
+    suspend fun saveCommandCenterUrl(baseUrl: String) {
+        val cleanedUrl = BaseUrl.normalize(baseUrl) ?: return
+        context.dataStore.edit { preferences ->
+            preferences[KEY_COMMAND_CENTER_URL] = cleanedUrl
         }
     }
 

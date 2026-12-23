@@ -87,6 +87,7 @@ fun SettingsDialog(
     currentMode: ConnectionMode,
     currentAgentUrl: String,
     currentPureChatUrl: String,
+    currentCommandCenterUrl: String = "",
     currentSystemPrompt: String,
     currentModel: String,
     currentTerminalTheme: String,
@@ -108,11 +109,13 @@ fun SettingsDialog(
     onRefreshModels: () -> Unit = {},
     onDismiss: () -> Unit,
     onOpenAbout: () -> Unit = {},
+    onCommandCenterUrlSave: (String) -> Unit = {},
     onSave: (mode: ConnectionMode, agentUrl: String, pureChatUrl: String, systemPrompt: String, model: String, terminalTheme: String) -> Unit
 ) {
     var mode by remember { mutableStateOf(currentMode) }
     var agentUrl by remember { mutableStateOf(currentAgentUrl) }
     var pureChatUrl by remember { mutableStateOf(currentPureChatUrl) }
+    var commandCenterUrl by remember { mutableStateOf(currentCommandCenterUrl) }
     var systemPrompt by remember { mutableStateOf(currentSystemPrompt) }
     var model by remember { mutableStateOf(currentModel) }
     var terminalTheme by remember { mutableStateOf(currentTerminalTheme) }
@@ -298,6 +301,12 @@ fun SettingsDialog(
                     onValueChange = { pureChatUrl = it; urlError = null },
                     label = "Pure chat base URL · 11434",
                     placeholder = "http://<tailscale-ip>:11434",
+                )
+                SettingsTextField(
+                    value = commandCenterUrl,
+                    onValueChange = { commandCenterUrl = it; urlError = null },
+                    label = "Command Center URL · 8888",
+                    placeholder = "http://<tailscale-ip>:8888",
                 )
                 urlError?.let { message ->
                     Text(
@@ -598,12 +607,14 @@ fun SettingsDialog(
                 onClick = {
                     val normalizedAgentUrl = BaseUrl.normalize(agentUrl)
                     val normalizedPureChatUrl = BaseUrl.normalize(pureChatUrl)
+                    val normalizedCommandCenterUrl = BaseUrl.normalize(commandCenterUrl)
                     if (normalizedAgentUrl == null || normalizedPureChatUrl == null) {
                         urlError = "Enter a valid http:// or https:// URL, for example http://100.67.146.29:8081."
                         activeTab = SettingsTab.GENERAL
                         query = ""
                     } else {
                         urlError = null
+                        if (normalizedCommandCenterUrl != null) onCommandCenterUrlSave(normalizedCommandCenterUrl)
                         onSave(mode, normalizedAgentUrl, normalizedPureChatUrl, systemPrompt, model, terminalTheme)
                     }
                 },

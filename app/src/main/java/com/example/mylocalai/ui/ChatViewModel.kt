@@ -132,6 +132,7 @@ data class ChatUiState(
     val connectionMode: ConnectionMode = ConnectionMode.AGENT,
     val agentBaseUrl: String = PreferencesRepository.DEFAULT_AGENT_BASE_URL,
     val pureChatBaseUrl: String = PreferencesRepository.DEFAULT_PURE_CHAT_BASE_URL,
+    val commandCenterUrl: String = PreferencesRepository.DEFAULT_COMMAND_CENTER_URL,
     val isConnected: Boolean = false,
     val isCheckingConnection: Boolean = false,
     val isFetchingModels: Boolean = false,
@@ -176,6 +177,8 @@ data class ChatUiState(
     val systemStats: SystemStats? = null,
     val isFetchingStats: Boolean = false,
     val serverHealthMetrics: ServerHealthMetrics? = null,
+    val runningJobCount: Int = 0,
+    val queuedJobCount: Int = 0,
     val serverMetricsLoading: Boolean = false,
     val serverMetricsError: String? = null,
     val activeChatJobElapsedSeconds: Long? = null,
@@ -820,6 +823,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val savedMode = preferencesRepository.connectionModeFlow.first()
             val savedAgentUrl = preferencesRepository.agentBaseUrlFlow.first()
             val savedPureChatUrl = preferencesRepository.pureChatBaseUrlFlow.first()
+            val savedCommandCenterUrl = preferencesRepository.commandCenterUrlFlow.first()
             val savedSystemPrompt = preferencesRepository.systemPromptFlow.first()
             val savedSelectedModel = preferencesRepository.selectedModelFlow.first()
             val savedAgentEngine = preferencesRepository.agentEngineFlow.first()
@@ -838,6 +842,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     connectionMode = savedMode,
                     agentBaseUrl = savedAgentUrl,
                     pureChatBaseUrl = savedPureChatUrl,
+                    commandCenterUrl = savedCommandCenterUrl,
                     systemPrompt = savedSystemPrompt,
                     selectedModel = savedSelectedModel,
                     agentEngine = savedAgentEngine,
@@ -922,6 +927,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (planPollJob?.isActive != true) {
             viewModelScope.launch { restorePlanDraftForCurrentSession(reopenCompleted = false) }
         }
+        // Refresh running/queued job counts for the UI
+        fetchServerMetrics()
+        pushCurrentChatToCommandCenter(manual = false)
     }
 
     private fun onConnectionRestored() {
@@ -2177,17 +2185,93 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { it.copy(serverMetricsLoading = true, serverMetricsError = null) }
             runCatching { chatRepository.getHealthRaw(_uiState.value.agentBaseUrl) }
                 .onSuccess { raw ->
+                    val metrics = parseServerHealthMetrics(raw)
                     _uiState.update {
                         it.copy(
-                            serverHealthMetrics = parseServerHealthMetrics(raw),
+                            serverHealthMetrics = metrics,
                             serverMetricsLoading = false,
                             serverMetricsError = null,
+                            runningJobCount = metrics?.chatJobsRunning ?: it.runningJobCount,
+                            queuedJobCount = metrics?.chatJobsQueued ?: it.queuedJobCount,
                         )
                     }
                 }
                 .onFailure { error ->
                     _uiState.update { it.copy(serverMetricsLoading = false, serverMetricsError = error.displayMessage("Could not fetch server health.")) }
                 }
+        }
+    }
+
+    @Volatile private var lastChatStorePushMs: Long = 0L
+
+    fun pushCurrentChatToCommandCenter(manual: Boolean = true) {
+        val state = _uiState.value
+        val ccUrl = state.commandCenterUrl
+        if (ccUrl.isBlank()) {
+            if (manual) _uiState.update { it.copy(errorMessage = "Command Center URL is empty. Set it in Settings.") }
+            return
+        }
+        val now = System.currentTimeMillis()
+        if (!manual && now - lastChatStorePushMs < 15_000L) return
+        lastChatStorePushMs = now
+        val sessionId = state.sessionId
+        val title = state.sessions.firstOrNull { it.sessionId == sessionId }?.title ?: "Android chat"
+        val messagesSnapshot = state.messages.toList()
+        viewModelScope.launch {
+            val result = runCatching {
+                val store = chatRepository.fetchCommandCenterChatStore(ccUrl).getOrElse {
+                    org.json.JSONObject().apply {
+                        put("version", 1)
+                        put("activeId", sessionId)
+                        put("chats", org.json.JSONObject())
+                        put("deleted", org.json.JSONObject())
+                        put("updated", 0)
+                        put("updated_at", "")
+                    }
+                }
+                val chats = store.optJSONObject("chats") ?: org.json.JSONObject().also { store.put("chats", it) }
+                val existing = chats.optJSONObject(sessionId) ?: org.json.JSONObject()
+                val msgs = org.json.JSONArray()
+                messagesSnapshot.forEach { m ->
+                    val r = when (m.role) {
+                        "user" -> "u"
+                        "assistant" -> "a"
+                        "system" -> "s"
+                        else -> "a"
+                    }
+                    val text = if (m.content.isNotBlank()) m.content else (m.actionSummary ?: "")
+                    if (text.isBlank()) return@forEach
+                    msgs.put(org.json.JSONObject().apply {
+                        put("r", r)
+                        put("t", text)
+                        put("ts", m.createdAt)
+                    })
+                }
+                val chatObj = org.json.JSONObject().apply {
+                    put("id", sessionId)
+                    put("sessionId", sessionId)
+                    put("title", title)
+                    put("model", state.selectedModel)
+                    put("mode", "agent")
+                    put("messages", msgs)
+                    // Preserve existing pending/watch/queue from command center if present (do not overwrite active jobs).
+                    put("pending", existing.optJSONObject("pending") ?: org.json.JSONObject())
+                    put("watch", existing.optJSONObject("watch") ?: org.json.JSONObject())
+                    put("queue", existing.optJSONArray("queue") ?: org.json.JSONArray())
+                    put("updated", System.currentTimeMillis())
+                    put("source", "android")
+                }
+                chats.put(sessionId, chatObj)
+                if (store.optString("activeId").isBlank()) store.put("activeId", sessionId)
+                store.put("updated", System.currentTimeMillis())
+                store.put("updated_at", java.time.Instant.now().toString())
+                chatRepository.pushCommandCenterChatStore(ccUrl, store).getOrThrow()
+            }
+            result.onSuccess {
+                if (manual) _uiState.update { it.copy(errorMessage = "Chat mirrored to Command Center.") }
+            }.onFailure { e ->
+                if (manual) _uiState.update { it.copy(errorMessage = "Command Center sync failed: ${e.displayMessage("unknown error")}") }
+            }
         }
     }
 
@@ -2210,6 +2294,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
         val chatJobs = json.optJSONObject("chat_jobs")
         val chatJobsRunning = chatJobs?.optInt("running")?.takeIf { it > 0 }
+        val chatJobsQueued = chatJobs?.optInt("queued")?.takeIf { it > 0 }
         val chatJobsPending = chatJobs?.let { obj ->
             listOf("running", "queued", "pending", "active", "delegated").sumOf { key -> obj.optInt(key).coerceAtLeast(0) }.takeIf { it > 0 }
         }
@@ -2221,6 +2306,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             chatJobsPending = chatJobsPending,
             staleTaskHeartbeats = staleTaskHeartbeats,
             chatJobsRunning = chatJobsRunning,
+            chatJobsQueued = chatJobsQueued,
         )
     }
 
@@ -4173,10 +4259,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 },
             )
         }
+        if (!isStreaming && text.isNotBlank()) {
+            pushCurrentChatToCommandCenter(manual = false)
+        }
     }
 
     private fun showAsyncError(assistantMsgId: String, text: String) {
         updateAsyncAssistantText(assistantMsgId, text, isStreaming = false, isFailure = true)
+        pushCurrentChatToCommandCenter(manual = false)
     }
 
     private fun appendLine(existing: String, line: String): String =
@@ -4711,6 +4801,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun setDelegateLongWork(enabled: Boolean) {
         _uiState.update { it.copy(delegateLongWork = enabled) }
         viewModelScope.launch { preferencesRepository.saveDelegateLongWork(enabled) }
+    }
+
+    fun saveCommandCenterUrl(url: String) {
+        val cleaned = BaseUrl.normalize(url) ?: return
+        _uiState.update { it.copy(commandCenterUrl = cleaned) }
+        viewModelScope.launch { preferencesRepository.saveCommandCenterUrl(cleaned) }
     }
 
     fun clearErrorMessage() {

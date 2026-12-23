@@ -134,6 +134,7 @@ data class ServerHealthMetrics(
     val chatJobsPending: Int? = null,
     val staleTaskHeartbeats: Int? = null,
     val chatJobsRunning: Int? = null,
+    val chatJobsQueued: Int? = null,
 )
 
 data class SystemStatsResponse(
