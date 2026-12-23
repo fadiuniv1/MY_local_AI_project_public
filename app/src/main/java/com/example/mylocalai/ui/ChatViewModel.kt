@@ -169,6 +169,8 @@ data class ChatUiState(
     val systemStats: SystemStats? = null,
     val isFetchingStats: Boolean = false,
     val serverHealthMetrics: ServerHealthMetrics? = null,
+    val runningJobCount: Int = 0,
+    val queuedJobCount: Int = 0,
     val serverMetricsLoading: Boolean = false,
     val serverMetricsError: String? = null,
     val activeChatJobElapsedSeconds: Long? = null,
@@ -910,6 +912,35 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         // returns to the foreground instead of requiring a restart.
         if (planPollJob?.isActive != true) {
             viewModelScope.launch { restorePlanDraftForCurrentSession(reopenCompleted = false) }
+        }
+        // Fetch health metrics to update running/queued job counts
+        viewModelScope.launch { fetchHealth() }
+    }
+
+    fun onRestorePendingJob(requestId: String, sessionId: String, baseUrl: String) {
+        // Adopt the running job from saved state
+        viewModelScope.launch {
+            _uiState.update { it.copy(isCheckingConnection = true) }
+            try {
+                // Check if there's already a job with this request ID
+                val jobStatus = chatRepository.getAgentChatJob(baseUrl, requestId)
+                if (jobStatus.status == "running" || jobStatus.status == "queued") {
+                    // Start the poller to monitor the existing job
+                    pollOngoingJob(baseUrl, requestId, sessionId)
+                } else if (jobStatus.status == "completed") {
+                    // Job already completed, just update UI
+                    _uiState.update { it.copy(
+                        isCheckingConnection = false,
+                        activeChatJobElapsedSeconds = jobStatus.elapsed_seconds?.toLong() ?: 0
+                    ) }
+                } else {
+                    // Job not found or in unknown state, create a new one
+                    _uiState.update { it.copy(isCheckingConnection = false) }
+                }
+            } catch (e: Exception) {
+                // Failed to adopt job, reset connection state
+                _uiState.update { it.copy(isCheckingConnection = false) }
+            }
         }
     }
 
@@ -2126,7 +2157,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.update { it.copy(healthLoading = true, healthError = null) }
             runCatching { chatRepository.getHealth(_uiState.value.agentBaseUrl) }
-                .onSuccess { result -> _uiState.update { it.copy(healthLoading = false, healthResult = result) } }
+                .onSuccess { result ->
+                    _uiState.update {
+                        it.copy(
+                            healthLoading = false,
+                            healthResult = result,
+                            runningJobCount = result.chatJobsRunning,
+                            queuedJobCount = result.chatJobsQueued,
+                        )
+                    }
+                }
                 .onFailure { error ->
                     val detail = (error as? HttpException)?.let(::httpErrorDetail) ?: error.displayMessage("Health request failed.")
                     _uiState.update { it.copy(healthLoading = false, healthResult = null, healthError = detail) }
@@ -2172,6 +2212,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
         val chatJobs = json.optJSONObject("chat_jobs")
         val chatJobsRunning = chatJobs?.optInt("running")?.takeIf { it > 0 }
+        val chatJobsQueued = chatJobs?.optInt("queued")?.takeIf { it > 0 }
         val chatJobsPending = chatJobs?.let { obj ->
             listOf("running", "queued", "pending", "active", "delegated").sumOf { key -> obj.optInt(key).coerceAtLeast(0) }.takeIf { it > 0 }
         }
@@ -2183,6 +2224,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             chatJobsPending = chatJobsPending,
             staleTaskHeartbeats = staleTaskHeartbeats,
             chatJobsRunning = chatJobsRunning,
+            chatJobsQueued = chatJobsQueued,
         )
     }
 

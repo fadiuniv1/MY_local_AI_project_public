@@ -139,6 +139,22 @@ class MainActivity : ComponentActivity() {
         AppVisibility.isForeground = true
     }
 
+    override fun onSaveInstanceState(outBundle: Bundle) {
+        // Save pending job state so it can survive configuration changes and restarts
+        val uiState = appViewModel.uiState.value
+        if (uiState.isStreaming || uiState.messages.isNotEmpty()) {
+            // Save the current request ID if we have an active chat job
+            val requestId = uiState.lastChatJobId
+            val sessionId = uiState.sessionId
+            if (requestId != null && sessionId != null) {
+                outBundle.putString("pending_request_id", requestId)
+                outBundle.putString("pending_session_id", sessionId)
+                outBundle.putString("pending_base_url", uiState.agentBaseUrl)
+            }
+        }
+        super.onSaveInstanceState(outBundle)
+    }
+
     override fun onStop() {
         AppVisibility.isForeground = false
         super.onStop()
@@ -152,6 +168,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Restore pending job state from previous configuration or restart
+        savedInstanceState?.let { bundle ->
+            val requestId = bundle.getString("pending_request_id")
+            val sessionId = bundle.getString("pending_session_id")
+            val baseUrl = bundle.getString("pending_base_url")
+            if (requestId != null && sessionId != null) {
+                viewModel.onRestorePendingJob(requestId, sessionId, baseUrl)
+            }
+        }
         NotificationTarget.setFrom(intent)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         enableEdgeToEdge()

@@ -433,7 +433,40 @@ class ChatRepository(context: Context) {
 
     suspend fun fetchModels(baseUrl: String, refresh: Boolean = false): Result<List<String>> = withContext(Dispatchers.IO) {
         val cleanUrl = baseUrl.trim().removeSuffix("/")
-        // Invalid URLs throw from Request.Builder; return a normal failure so
+        // Invalid URLs throw from Request.Builder;
+
+    suspend fun fetchHealth(baseUrl: String): ServerHealthMetrics = withContext(Dispatchers.IO) {
+        val raw = getHealthRaw(baseUrl)
+        val json = org.json.JSONObject(raw)
+        val jobs = json.optJSONObject("jobs") ?: throw Exception("No jobs in health response")
+        val chatJobs = json.optJSONObject("chat_jobs") ?: throw Exception("No chat_jobs in health response")
+        val system = json.optJSONObject("system") ?: throw Exception("No system in health response")
+        val memory = json.optJSONObject("memory") ?: throw Exception("No memory in health response")
+        val workers = json.optJSONObject("workers") ?: throw Exception("No workers in health response")
+        Result.success(ServerHealthMetrics(
+            availableMemoryBytes = memory.optLong("available_bytes"),
+            diskFreeBytes = system.optLong("disk_free_bytes"),
+            diskFreePercent = system.optFloat("disk_free_percent", 0f),
+            chatJobsPending = chatJobs.optInt("running", 0),
+            staleTaskHeartbeats = workers.optInt("stale_task_heartbeats", 0),
+            chatJobsRunning = chatJobs.optInt("running", 0),
+            chatJobsQueued = chatJobs.optInt("queued", 0),
+        ))
+    }
+
+    suspend fun fetchChatStore(baseUrl: String): String = withContext(Dispatchers.IO) {
+        val cleanUrl = baseUrl.trim().removeSuffix("/")
+        val request = Request.Builder().url("$cleanUrl/api/chat-store").get().build()
+        val response = client.newCall(request).execute()
+        if (!response.isSuccessful) {
+            throw Exception("HTTP Error: " + response.code)
+        }
+        response.body?.string() ?: throw Exception("Empty chat-store response")
+    }
+
+
+
+ return a normal failure so
         // the periodic probe can never crash the app.
         val request = runCatching {
             Request.Builder().url("$cleanUrl/api/tags?refresh=$refresh").get().build()
