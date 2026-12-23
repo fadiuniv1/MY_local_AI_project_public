@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -227,10 +228,10 @@ fun ChatMessageItem(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                AssistChip(onClick = { onCopyClick(message.content) }, label = { Text(stringResource(R.string.chip_copy)) })
-                                AssistChip(onClick = { onShareMessage(message.content) }, label = { Text(stringResource(R.string.chip_share)) })
-                                AssistChip(onClick = { onReviewClick(message.id) }, label = { Text(stringResource(R.string.chip_review)) })
-                                AssistChip(onClick = onRegenerateClick, label = { Text(stringResource(R.string.chip_regenerate)) })
+                                AssistChip(modifier = Modifier.heightIn(min = 44.dp), onClick = { onCopyClick(message.content) }, label = { Text(stringResource(R.string.chip_copy)) })
+                                AssistChip(modifier = Modifier.heightIn(min = 44.dp), onClick = { onShareMessage(message.content) }, label = { Text(stringResource(R.string.chip_share)) })
+                                AssistChip(modifier = Modifier.heightIn(min = 44.dp), onClick = { onReviewClick(message.id) }, label = { Text(stringResource(R.string.chip_review)) })
+                                AssistChip(modifier = Modifier.heightIn(min = 44.dp), onClick = onRegenerateClick, label = { Text(stringResource(R.string.chip_regenerate)) })
                             }
                         }
 
@@ -375,14 +376,69 @@ fun ChatMessageItem(
                 }
 
                 if (!isUser && message.toolResults.isNotEmpty()) {
-                    message.toolResults.forEachIndexed { index, result ->
-                        ToolResultCard(
-                            result = result,
-                            key = "${message.id}-$index",
-                            onFileClick = onFileClick,
-                            onOpenInBrowser = onOpenInBrowser,
-                            onUndoWrite = onUndoWrite,
-                        )
+                    val toolList = message.toolResults
+                    if (toolList.size <= 2) {
+                        toolList.forEachIndexed { index, result ->
+                            ToolResultCard(
+                                result = result,
+                                key = "${message.id}-$index",
+                                onFileClick = onFileClick,
+                                onOpenInBrowser = onOpenInBrowser,
+                                onUndoWrite = onUndoWrite,
+                            )
+                        }
+                    } else {
+                        var toolsExpanded by rememberSaveable("${message.id}-tools-expanded") { mutableStateOf(false) }
+                        val distinctNames = remember(toolList) {
+                            toolList.map { it.tool.ifBlank { "tool" } }.distinct().take(3).joinToString(", ")
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = AppTokens.SurfaceRaised,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp)
+                                .heightIn(min = 44.dp)
+                                .clickable { toolsExpanded = !toolsExpanded },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Terminal,
+                                    contentDescription = null,
+                                    tint = AppTokens.Accent,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = "${toolList.size} tool calls ($distinctNames${if (toolList.map { it.tool }.distinct().size > 3) ", …" else ""})",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = AppMono),
+                                    color = AppTokens.TextBase,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Icon(
+                                    imageVector = if (toolsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    contentDescription = if (toolsExpanded) "Collapse tools" else "Expand tools",
+                                    tint = AppTokens.TextMuted,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                        AnimatedVisibility(visible = toolsExpanded) {
+                            Column {
+                                toolList.forEachIndexed { index, result ->
+                                    ToolResultCard(
+                                        result = result,
+                                        key = "${message.id}-$index",
+                                        onFileClick = onFileClick,
+                                        onOpenInBrowser = onOpenInBrowser,
+                                        onUndoWrite = onUndoWrite,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
