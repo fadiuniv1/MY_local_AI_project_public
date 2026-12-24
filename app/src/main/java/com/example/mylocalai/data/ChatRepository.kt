@@ -299,6 +299,23 @@ class ChatRepository(context: Context) {
         }
     }
 
+    suspend fun previewClearServerConversations(baseUrl: String): Result<String> = withContext(Dispatchers.IO) {
+        val cleanUrl = baseUrl.trim().removeSuffix("/")
+        val request = runCatching { Request.Builder().url("$cleanUrl/api/conversations/clear?dry_run=true").post("".toRequestBody(null)).build() }
+            .getOrElse { return@withContext Result.failure(it) }
+        try {
+            client.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                if (!response.isSuccessful) return@withContext Result.failure(Exception("HTTP ${response.code}: ${text.take(200)}"))
+                val obj = org.json.JSONObject(text.ifBlank { "{}" })
+                val msg = "Bridge will delete ${obj.optInt("messages_deleted")} messages, ${obj.optInt("chat_requests_deleted")} requests, ${obj.optInt("chat_request_events_deleted")} events, ${obj.optInt("session_state_deleted")} session states, ${obj.optInt("session_turns_deleted")} turns, ${obj.optInt("session_summaries_deleted")} summaries (${obj.optInt("active_requests_preserved")} active preserved)."
+                Result.success(msg)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun detectObjectsYolo(baseUrl: String, imagesBase64: List<String>): Result<String> = withContext(Dispatchers.IO) {
         val cleanUrl = baseUrl.trim().removeSuffix("/")
         val payload = org.json.JSONObject().apply {

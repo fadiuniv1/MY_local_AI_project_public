@@ -246,6 +246,7 @@ data class ChatUiState(
     val showClearConversationDialog: Boolean = false,
     val showClearAllChatsDialog: Boolean = false,
     val showClearServerConversationsDialog: Boolean = false,
+    val clearServerPreview: String? = null,
     val errorMessage: String? = null
 ) {
     val activeBaseUrl: String
@@ -4659,11 +4660,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun requestClearServerConversations() {
-        _uiState.update { it.copy(showClearServerConversationsDialog = true) }
+        _uiState.update { it.copy(showClearServerConversationsDialog = true, clearServerPreview = "Checking server history…") }
+        val baseUrl = _uiState.value.agentBaseUrl
+        viewModelScope.launch {
+            val preview = chatRepository.previewClearServerConversations(baseUrl).getOrNull()
+            _uiState.update { it.copy(clearServerPreview = preview ?: "Could not load preview (you can still confirm clear).") }
+        }
     }
 
     fun dismissClearServerConversationsDialog() {
-        _uiState.update { it.copy(showClearServerConversationsDialog = false) }
+        _uiState.update { it.copy(showClearServerConversationsDialog = false, clearServerPreview = null) }
     }
 
     fun dismissClearChatError() {

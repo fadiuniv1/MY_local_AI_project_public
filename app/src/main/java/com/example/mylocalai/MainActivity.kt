@@ -1017,7 +1017,12 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
         AlertDialog(
             onDismissRequest = viewModel::dismissClearServerConversationsDialog,
             title = { Text("Clear server conversations") },
-            text = { Text("Delete all past conversations from the server (bridge history and Command Center chat store) and clear local chats on this device? Running jobs are not deleted.") },
+            text = {
+                Text(
+                    "Delete all past conversations from the server (bridge history and Command Center chat store) and clear local chats on this device? Running jobs are not deleted."
+                        + (uiState.clearServerPreview?.let { "\n\n$it" } ?: "")
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.dismissClearServerConversationsDialog()
