@@ -2210,12 +2210,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             if (manual) _uiState.update { it.copy(errorMessage = "Command Center URL is empty. Set it in Settings.") }
             return
         }
+        val sessionId = state.sessionId
+        if (sessionId.isBlank()) return
+        val messagesSnapshot = state.messages.toList()
+        if (messagesSnapshot.isEmpty() && !manual) return
         val now = System.currentTimeMillis()
         if (!manual && now - lastChatStorePushMs < 15_000L) return
         lastChatStorePushMs = now
-        val sessionId = state.sessionId
         val title = state.sessions.firstOrNull { it.sessionId == sessionId }?.title ?: "Android chat"
-        val messagesSnapshot = state.messages.toList()
         viewModelScope.launch {
             val result = runCatching {
                 val store = chatRepository.fetchCommandCenterChatStore(ccUrl).getOrElse {
@@ -2315,6 +2317,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val keys = chats.keys()
                 while (keys.hasNext()) {
                     val sid = keys.next()
+                    if (sid.isBlank()) continue
                     if (deleted != null && deleted.has(sid)) continue
                     val obj = chats.optJSONObject(sid) ?: continue
                     val pending = obj.optJSONObject("pending")
