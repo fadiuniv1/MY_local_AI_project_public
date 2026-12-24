@@ -2295,6 +2295,22 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val store = chatRepository.fetchCommandCenterChatStore(ccUrl).getOrThrow()
                 val chats = store.optJSONObject("chats") ?: return@runCatching 0
                 val deleted = store.optJSONObject("deleted")
+                if (deleted != null) {
+                    val activeId = _uiState.value.sessionId
+                    val isStreamingNow = _uiState.value.isStreaming
+                    val delKeys = deleted.keys()
+                    while (delKeys.hasNext()) {
+                        val delId = delKeys.next()
+                        if (delId == activeId && isStreamingNow) continue
+                        val localSession = chatRepository.getSession(delId)
+                        if (localSession != null) {
+                            val delTs = deleted.optLong(delId, 0L)
+                            if (delTs == 0L || delTs >= localSession.lastUpdated) {
+                                chatRepository.deleteSession(delId)
+                            }
+                        }
+                    }
+                }
                 var mergedCount = 0
                 val keys = chats.keys()
                 while (keys.hasNext()) {
@@ -4563,6 +4579,26 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun syncDeletedToCommandCenter(sessionIds: List<String>) {
+        val ccUrl = _uiState.value.commandCenterUrl
+        if (ccUrl.isBlank() || sessionIds.isEmpty()) return
+        viewModelScope.launch {
+            runCatching {
+                val store = chatRepository.fetchCommandCenterChatStore(ccUrl).getOrNull() ?: return@runCatching
+                val chats = store.optJSONObject("chats") ?: org.json.JSONObject().also { store.put("chats", it) }
+                val deleted = store.optJSONObject("deleted") ?: org.json.JSONObject().also { store.put("deleted", it) }
+                val now = System.currentTimeMillis()
+                for (id in sessionIds) {
+                    chats.remove(id)
+                    deleted.put(id, now)
+                }
+                store.put("updated", now)
+                store.put("updated_at", java.time.Instant.now().toString())
+                chatRepository.pushCommandCenterChatStore(ccUrl, store)
+            }
+        }
+    }
+
     fun deleteSession(sessionId: String) {
         viewModelScope.launch {
             val wasActive = _uiState.value.sessionId == sessionId
@@ -4571,6 +4607,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 sessionMessagesJob?.cancel()
             }
             chatRepository.deleteSession(sessionId)
+            syncDeletedToCommandCenter(listOf(sessionId))
             if (wasActive) {
                 val fallback = chatRepository.getAllSessions().firstOrNull()
                 if (fallback != null) switchSession(fallback.sessionId) else createNewSession()
@@ -4614,6 +4651,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val response = chatRepository.resetServerSession(baseUrl, sessionId)
                 if (response.session_id == sessionId && response.status.equals("cleared", ignoreCase = true)) {
                     chatRepository.clearMessagesForSession(sessionId)
+                    syncDeletedToCommandCenter(listOf(sessionId))
                     _uiState.update { state ->
                         state.copy(
                             messages = if (state.sessionId == sessionId) emptyList() else state.messages,
@@ -4686,6 +4724,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             if (failedIds.isEmpty()) {
+                syncDeletedToCommandCenter(succeededIds)
                 _uiState.update { state ->
                     state.copy(
                         messages = emptyList(),
