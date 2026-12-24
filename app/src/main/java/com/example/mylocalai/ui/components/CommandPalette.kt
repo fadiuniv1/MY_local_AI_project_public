@@ -104,6 +104,7 @@ fun CommandPalette(
     onStopAgent: () -> Unit = {},
     onClearConversation: () -> Unit = {},
     onClearAllChats: () -> Unit = {},
+    onClearServerConversations: () -> Unit = {},
     onDeleteCurrentChat: () -> Unit = {},
 ) {
     var query by remember { mutableStateOf("") }
@@ -166,6 +167,9 @@ fun CommandPalette(
         },
         CommandAction("clear_all_chats", "Clear all chats", session, Icons.Default.DeleteForever) {
             onDismiss(); onClearAllChats()
+        },
+        CommandAction("clear_server_conversations", "Clear server conversations", session, Icons.Default.DeleteForever) {
+            onDismiss(); onClearServerConversations()
         },
         CommandAction("refresh_models", stringResource(R.string.refresh_models), system, Icons.Default.Refresh) {
             onDismiss(); onRefreshModels()

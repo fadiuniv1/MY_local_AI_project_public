@@ -410,6 +410,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 onAttachImageClick = { imagePickerLauncher.launch("image/*") },
                 pendingImageCount = uiState.pendingChatImages.size,
                 onClearImages = viewModel::clearChatImages,
+                onDetectObjectsClick = { viewModel.detectAttachedImagesWithYolo() },
                 onCommandPaletteClick = {
                     focusManager.clearFocus()
                     showCommandPalette = true
@@ -705,6 +706,8 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             onClearConversation = { viewModel.requestClearCurrentConversation() },
 
             onClearAllChats = { viewModel.requestClearAllChats() },
+
+            onClearServerConversations = { viewModel.requestClearServerConversations() },
 
             onDeleteCurrentChat = { viewModel.deleteSession(uiState.sessionId) },
 
@@ -1005,6 +1008,24 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             },
             dismissButton = {
                 TextButton(onClick = viewModel::dismissClearAllChatsDialog) { Text("Cancel") }
+            }
+        )
+    }
+
+    // Clear server conversations confirmation dialog
+    if (uiState.showClearServerConversationsDialog) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissClearServerConversationsDialog,
+            title = { Text("Clear server conversations") },
+            text = { Text("Delete all past conversations from the server (bridge history and Command Center chat store) and clear local chats on this device? Running jobs are not deleted.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.dismissClearServerConversationsDialog()
+                    viewModel.clearAllServerConversations()
+                }) { Text("Clear server") }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissClearServerConversationsDialog) { Text("Cancel") }
             }
         )
     }

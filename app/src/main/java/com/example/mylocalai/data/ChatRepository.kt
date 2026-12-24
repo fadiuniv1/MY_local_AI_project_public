@@ -267,6 +267,78 @@ class ChatRepository(context: Context) {
             Result.failure(e)
         }
     }
+
+    suspend fun clearCommandCenterChatStore(commandCenterUrl: String): Result<Unit> = withContext(Dispatchers.IO) {
+        val cleanUrl = commandCenterUrl.trim().removeSuffix("/")
+        val body = """{"confirm":true}""".toRequestBody("application/json".toMediaType())
+        val request = runCatching { Request.Builder().url("$cleanUrl/api/chat-store/clear").post(body).build() }
+            .getOrElse { return@withContext Result.failure(it) }
+        try {
+            client.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                if (!response.isSuccessful) return@withContext Result.failure(Exception("HTTP ${response.code}: ${text.take(200)}"))
+                Result.success(Unit)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun clearServerConversations(baseUrl: String): Result<Unit> = withContext(Dispatchers.IO) {
+        val cleanUrl = baseUrl.trim().removeSuffix("/")
+        val request = runCatching { Request.Builder().url("$cleanUrl/api/conversations/clear?confirm=true").post("".toRequestBody(null)).build() }
+            .getOrElse { return@withContext Result.failure(it) }
+        try {
+            client.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                if (!response.isSuccessful) return@withContext Result.failure(Exception("HTTP ${response.code}: ${text.take(200)}"))
+                Result.success(Unit)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun detectObjectsYolo(baseUrl: String, imagesBase64: List<String>): Result<String> = withContext(Dispatchers.IO) {
+        val cleanUrl = baseUrl.trim().removeSuffix("/")
+        val payload = org.json.JSONObject().apply {
+            put("images", org.json.JSONArray().apply { imagesBase64.forEach { put(it) } })
+            put("confidence", 0.35)
+            put("max_detections", 20)
+        }
+        val body = payload.toString().toRequestBody("application/json".toMediaType())
+        val request = runCatching { Request.Builder().url("$cleanUrl/api/vision/detect").post(body).build() }
+            .getOrElse { return@withContext Result.failure(it) }
+        try {
+            client.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                if (!response.isSuccessful) return@withContext Result.failure(Exception("HTTP ${response.code}: ${text.take(300)}"))
+                val obj = org.json.JSONObject(text.ifBlank { "{}" })
+                val lines = mutableListOf<String>()
+                val results = obj.optJSONArray("results") ?: org.json.JSONArray()
+                for (i in 0 until results.length()) {
+                    val r = results.optJSONObject(i) ?: continue
+                    val dets = r.optJSONArray("detections") ?: org.json.JSONArray()
+                    if (dets.length() == 0) {
+                        lines += "Image ${i + 1}: no confident COCO objects detected."
+                    } else {
+                        val parts = mutableListOf<String>()
+                        for (j in 0 until dets.length()) {
+                            val d = dets.optJSONObject(j) ?: continue
+                            val label = d.optString("label", "?")
+                            val conf = (d.optDouble("confidence", 0.0) * 100.0).toInt()
+                            parts += "$label ${conf}%"
+                        }
+                        lines += "Image ${i + 1}: ${parts.joinToString(", ")}"
+                    }
+                }
+                if (lines.isEmpty()) lines += "No detection result."
+                Result.success(lines.joinToString("\n"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
     suspend fun getLogs(baseUrl: String, lines: Int = 200): String = service(baseUrl).getLogs(lines.coerceIn(1, 200)).use { ServerLogsParser.extractLogText(it.string()) }
     suspend fun getTags(baseUrl: String, refresh: Boolean = false): String = service(baseUrl).getTags(refresh).use { BridgeToolResultFormatter.format(it.string()) }
     suspend fun getBridgeHelp(baseUrl: String): String = service(baseUrl).getBridgeHelp().use { it.string() }

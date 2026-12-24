@@ -245,6 +245,7 @@ data class ChatUiState(
     val failedClearSessionIds: List<String> = emptyList(),
     val showClearConversationDialog: Boolean = false,
     val showClearAllChatsDialog: Boolean = false,
+    val showClearServerConversationsDialog: Boolean = false,
     val errorMessage: String? = null
 ) {
     val activeBaseUrl: String
@@ -1251,6 +1252,35 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(pendingChatImages = emptyList()) }
     }
 
+    fun detectAttachedImagesWithYolo() {
+        val images = _uiState.value.pendingChatImages
+        if (images.isEmpty()) {
+            _uiState.update { it.copy(errorMessage = "Attach an image first.") }
+            return
+        }
+        if (_uiState.value.isStreaming) {
+            _uiState.update { it.copy(errorMessage = "Wait for the current response before running YOLO detection.") }
+            return
+        }
+        val baseUrl = _uiState.value.agentBaseUrl
+        val sessionId = _uiState.value.sessionId
+        viewModelScope.launch {
+            val result = chatRepository.detectObjectsYolo(baseUrl, images)
+            val text = result.fold(
+                onSuccess = { "YOLO detection (local, optional evidence)\n$it" },
+                onFailure = { "YOLO detection failed: ${it.displayMessage("request failed")}" }
+            )
+            val msg = ChatMessage(
+                role = "assistant",
+                content = text,
+            )
+            chatRepository.saveMessage(sessionId, msg)
+            _uiState.update { state ->
+                state.copy(messages = state.messages + msg, errorMessage = result.exceptionOrNull()?.displayMessage("YOLO detection failed"))
+            }
+        }
+    }
+
     fun openSystemStats() {
         _uiState.update { it.copy(showStatsDialog = true) }
         fetchSystemStats()
@@ -2248,20 +2278,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         put("ts", m.createdAt)
                     })
                 }
-                val chatObj = org.json.JSONObject().apply {
-                    put("id", sessionId)
-                    put("sessionId", sessionId)
-                    put("title", title)
-                    put("model", state.selectedModel)
-                    put("mode", "agent")
-                    put("messages", msgs)
-                    // Preserve existing pending/watch/queue from command center if present (do not overwrite active jobs).
-                    put("pending", existing.optJSONObject("pending") ?: org.json.JSONObject())
-                    put("watch", existing.optJSONObject("watch") ?: org.json.JSONObject())
-                    put("queue", existing.optJSONArray("queue") ?: org.json.JSONArray())
-                    put("updated", System.currentTimeMillis())
-                    put("source", "android")
-                }
+                val chatObj = com.example.mylocalai.util.CommandCenterChatStoreLogic.buildPushChatObject(
+                    sessionId = sessionId,
+                    title = title,
+                    model = state.selectedModel,
+                    messages = msgs,
+                    existing = existing,
+                    updated = System.currentTimeMillis(),
+                )
                 chats.put(sessionId, chatObj)
                 if (store.optString("activeId").isBlank()) store.put("activeId", sessionId)
                 store.put("updated", System.currentTimeMillis())
@@ -2307,7 +2331,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         val localSession = chatRepository.getSession(delId)
                         if (localSession != null) {
                             val delTs = deleted.optLong(delId, 0L)
-                            if (delTs == 0L || delTs >= localSession.lastUpdated) {
+                            if (com.example.mylocalai.util.CommandCenterChatStoreLogic.shouldDeleteLocalForTombstone(delTs, localSession.lastUpdated)) {
                                 chatRepository.deleteSession(delId)
                             }
                         }
@@ -2318,7 +2342,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 while (keys.hasNext()) {
                     val sid = keys.next()
                     if (sid.isBlank()) continue
-                    if (deleted != null && deleted.has(sid)) continue
+                    if (com.example.mylocalai.util.CommandCenterChatStoreLogic.shouldSkipRemoteDeleted(deleted, sid)) continue
                     val obj = chats.optJSONObject(sid) ?: continue
                     val pending = obj.optJSONObject("pending")
                     val watch = obj.optJSONObject("watch")
@@ -4634,6 +4658,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(showClearAllChatsDialog = false) }
     }
 
+    fun requestClearServerConversations() {
+        _uiState.update { it.copy(showClearServerConversationsDialog = true) }
+    }
+
+    fun dismissClearServerConversationsDialog() {
+        _uiState.update { it.copy(showClearServerConversationsDialog = false) }
+    }
+
     fun dismissClearChatError() {
         _uiState.update { it.copy(clearChatError = null, failedClearSessionId = null, failedClearSessionIds = emptyList()) }
     }
@@ -4751,6 +4783,53 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
             }
+        }
+    }
+
+    fun clearAllServerConversations() {
+        dismissClearServerConversationsDialog()
+        if (_uiState.value.isStreaming) {
+            _uiState.update { it.copy(clearChatError = "Wait for streaming to finish before clearing server conversations.") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isClearingChat = true, clearChatError = null, failedClearSessionIds = emptyList()) }
+            val baseUrl = _uiState.value.agentBaseUrl
+            val ccUrl = _uiState.value.commandCenterUrl
+            val errors = mutableListOf<String>()
+
+            val bridgeResult = chatRepository.clearServerConversations(baseUrl)
+            if (bridgeResult.isFailure) {
+                errors += "bridge: ${(bridgeResult.exceptionOrNull()?.displayMessage("clear failed") ?: "clear failed")}"
+            }
+            if (ccUrl.isNotBlank()) {
+                val ccResult = chatRepository.clearCommandCenterChatStore(ccUrl)
+                if (ccResult.isFailure) {
+                    errors += "Command Center: ${(ccResult.exceptionOrNull()?.displayMessage("clear failed") ?: "clear failed")}"
+                }
+            }
+
+            // Clear local chats so the device matches the server wipe.
+            val sessions = chatRepository.getAllSessions()
+            sessions.forEach { session ->
+                runCatching { chatRepository.clearMessagesForSession(session.sessionId) }
+                runCatching { chatRepository.deleteSession(session.sessionId) }
+            }
+            val newSession = java.util.UUID.randomUUID().toString()
+            chatRepository.createSession(newSession, "New chat")
+            _uiState.update { state ->
+                state.copy(
+                    sessionId = newSession,
+                    messages = emptyList(),
+                    isClearingChat = false,
+                    clearChatError = if (errors.isEmpty()) null else "Server clear partial: ${errors.joinToString("; ")}",
+                    failedClearSessionIds = emptyList(),
+                    agentChatRetryKey = null,
+                    agentChatRetryBaseUrl = null,
+                    showClearServerConversationsDialog = false
+                )
+            }
+            switchSession(newSession)
         }
     }
 

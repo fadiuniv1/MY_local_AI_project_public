@@ -109,6 +109,7 @@ fun BottomInputBar(
     onAttachImageClick: () -> Unit = {},
     pendingImageCount: Int = 0,
     onClearImages: () -> Unit = {},
+    onDetectObjectsClick: () -> Unit = {},
     onVoiceClick: () -> Unit = {},
     onCommandPaletteClick: () -> Unit = {},
     onPlanClick: () -> Unit = {},
@@ -154,6 +155,15 @@ fun BottomInputBar(
                         color = AppTokens.Accent,
                     )
                     Spacer(Modifier.weight(1f))
+                    Text(
+                        "Detect (YOLO)",
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .clickable(onClick = onDetectObjectsClick)
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        color = AppTokens.Accent,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                     Text(
                         stringResource(R.string.remove_image),
                         modifier = Modifier
