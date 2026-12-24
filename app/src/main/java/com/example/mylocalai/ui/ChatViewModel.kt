@@ -2279,12 +2279,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    @Volatile private var lastChatStorePullMs: Long = 0L
+
     fun pullFromCommandCenter(manual: Boolean = true) {
         val ccUrl = _uiState.value.commandCenterUrl
         if (ccUrl.isBlank()) {
             if (manual) _uiState.update { it.copy(errorMessage = "Command Center URL is empty. Set it in Settings.") }
             return
         }
+        val now = System.currentTimeMillis()
+        if (!manual && now - lastChatStorePullMs < 30_000L) return
+        lastChatStorePullMs = now
         viewModelScope.launch {
             val result = runCatching {
                 val store = chatRepository.fetchCommandCenterChatStore(ccUrl).getOrThrow()

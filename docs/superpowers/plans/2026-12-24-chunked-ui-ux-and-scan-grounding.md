@@ -23,6 +23,6 @@
 
 ---
 
-## Chunk 3 (Future): Command Center (`:8888`) + Android Sync Polish
-- [ ] **3.1 Command Center (`portal.py`):** Add a manual "Sync now" / refresh indicator in the sidebar header and verify `8888` vs `8899` parity.
-- [ ] **3.2 Android (`ChatViewModel.kt`):** Periodically pull Command Center updates when the app is foregrounded (`>= 30s` throttle) without interrupting active streaming jobs.
+## Chunk 3 (Completed): Command Center (`:8888`) + Android Sync Polish
+- [x] **3.1 Command Center (`portal.py`):** Add a manual "Sync" button (`#cc-syncnow`) in the sidebar header and verify `8888` vs `8899` parity.
+- [x] **3.2 Android (`ChatViewModel.kt`):** Throttle foreground `pullFromCommandCenter(manual = false)` (`>= 30s`) without interrupting active streaming jobs.
