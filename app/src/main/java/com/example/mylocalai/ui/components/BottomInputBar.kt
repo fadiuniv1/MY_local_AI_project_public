@@ -3,7 +3,6 @@ package com.example.mylocalai.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,7 +45,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,11 +55,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mylocalai.R
+import com.example.mylocalai.model.AgentEngine
 import com.example.mylocalai.model.ConnectionMode
 import com.example.mylocalai.ui.theme.AppMono
 import com.example.mylocalai.ui.theme.AppTokens
@@ -96,8 +98,14 @@ fun BottomInputBar(
     uploadProgress: Float? = null,
     connectionMode: ConnectionMode = ConnectionMode.AGENT,
     availableModels: List<String> = emptyList(),
+    modelSizes: Map<String, Long> = emptyMap(),
+    availableMemoryBytes: Long? = null,
+    isDetectingYolo: Boolean = false,
     selectedModel: String = "",
     isFetchingModels: Boolean = false,
+    agentEngine: AgentEngine = AgentEngine.HERMES,
+    hermesAvailable: Boolean = false,
+    hermesModel: String = "",
     queuedCount: Int = 0,
     onInputTextChange: (String) -> Unit,
     onSendClick: () -> Unit,
@@ -107,17 +115,20 @@ fun BottomInputBar(
     onAttachImageClick: () -> Unit = {},
     pendingImageCount: Int = 0,
     onClearImages: () -> Unit = {},
+    onDetectObjectsClick: () -> Unit = {},
     onVoiceClick: () -> Unit = {},
     onCommandPaletteClick: () -> Unit = {},
     onPlanClick: () -> Unit = {},
     onModeToggle: (ConnectionMode) -> Unit = {},
     onModelSelected: (String) -> Unit = {},
+    onAgentEngineSelected: (AgentEngine) -> Unit = {},
     onQueueClick: () -> Unit = {},
     macros: List<MacroShortcut> = defaultMacroShortcuts,
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
     var modelMenuOpen by remember { mutableStateOf(false) }
+    var engineMenuOpen by remember { mutableStateOf(false) }
     val isAgent = connectionMode == ConnectionMode.AGENT
 
     Surface(
@@ -151,8 +162,20 @@ fun BottomInputBar(
                     )
                     Spacer(Modifier.weight(1f))
                     Text(
+                        text = if (isDetectingYolo) stringResource(R.string.detecting_yolo) else stringResource(R.string.detect_yolo),
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .clickable(enabled = !isDetectingYolo && !isStreaming, onClick = onDetectObjectsClick)
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        color = if (isDetectingYolo || isStreaming) AppTokens.TextFaint else AppTokens.Accent,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    Text(
                         stringResource(R.string.remove_image),
-                        modifier = Modifier.clickable(onClick = onClearImages),
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .clickable(onClick = onClearImages)
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
                         color = AppTokens.Danger,
                         style = MaterialTheme.typography.labelMedium,
                     )
@@ -224,7 +247,7 @@ fun BottomInputBar(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 4.dp, end = 6.dp, top = 2.dp, bottom = 4.dp),
+                            .padding(start = 4.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ComposerIcon(
@@ -258,42 +281,107 @@ fun BottomInputBar(
                             onClick = onCommandPaletteClick,
                         )
 
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.weight(1f))
+
+                        if (isStreaming) {
+                            IconButton(
+                                onClick = onStopClick,
+                                modifier = Modifier.size(48.dp),
+                                colors = IconButtonDefaults.iconButtonColors(containerColor = AppTokens.Danger),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Stop,
+                                    contentDescription = stringResource(R.string.cd_stop),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        } else {
+                            IconButton(
+                                onClick = onSendClick,
+                                enabled = inputText.isNotBlank() || pendingImageCount > 0,
+                                modifier = Modifier.size(48.dp),
+                                colors = IconButtonDefaults.iconButtonColors(
+                                    containerColor = AppTokens.Accent,
+                                    disabledContainerColor = AppTokens.SurfaceRaised,
+                                    disabledContentColor = AppTokens.TextFaint,
+                                ),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Send,
+                                    contentDescription = stringResource(R.string.cd_send),
+                                    tint = if (inputText.isNotBlank() || pendingImageCount > 0) AppTokens.BgDeep else AppTokens.TextFaint,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
 
                         if (queuedCount > 0) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = AppTokens.Warning.copy(alpha = 0.12f),
                                 border = BorderStroke(1.dp, AppTokens.Warning.copy(alpha = 0.25f)),
-                                modifier = Modifier.clickable { onQueueClick() },
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .clickable { onQueueClick() },
                             ) {
-                                Text(
-                                    text = "$queuedCount",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
-                                    color = AppTokens.Warning,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "$queuedCount",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                                        color = AppTokens.Warning,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    )
+                                }
                             }
                             Spacer(Modifier.width(4.dp))
                         }
 
+                        val selectedSizeGib = modelSizes[selectedModel]?.let { it / 1073741824.0 }
+                        val freeGib = availableMemoryBytes?.let { it / 1073741824.0 }
+                        if (selectedSizeGib != null && freeGib != null && selectedSizeGib >= 4.5 && freeGib < 1.2) {
+                            Text(
+                                text = stringResource(
+                                    R.string.low_ram_model,
+                                    selectedModel.substringBefore(":"),
+                                    String.format("%.1f", selectedSizeGib),
+                                    String.format("%.1f", freeGib),
+                                ),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                                color = AppTokens.Warning,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp)
+                                    .semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
                         Box(modifier = Modifier.weight(1f)) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = Color.Transparent,
-                                modifier = Modifier.clickable { modelMenuOpen = true },
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .clickable { modelMenuOpen = true },
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = selectedModel.ifBlank { stringResource(R.string.cd_model) },
+                                        text = selectedModel.ifBlank { "Select model" },
                                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
-                                        color = AppTokens.TextMuted,
+                                        color = if (selectedModel.isBlank()) AppTokens.Warning else AppTokens.TextMuted,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.widthIn(max = 110.dp),
+                                        modifier = Modifier.widthIn(max = 140.dp),
                                     )
                                     if (isFetchingModels) {
                                         Spacer(Modifier.width(4.dp))
@@ -316,14 +404,43 @@ fun BottomInputBar(
                                 expanded = modelMenuOpen,
                                 onDismissRequest = { modelMenuOpen = false },
                             ) {
+                                DropdownMenuItem(
+                                    text = { Text("Model (${availableModels.size})", style = MaterialTheme.typography.labelSmall, color = AppTokens.TextFaint) },
+                                    onClick = {},
+                                    enabled = false,
+                                )
+                                if (availableModels.isEmpty()) {
+                                    DropdownMenuItem(
+                                        text = { Text("No models loaded — open Settings and tap Refresh", style = MaterialTheme.typography.bodySmall) },
+                                        onClick = { modelMenuOpen = false },
+                                        enabled = false,
+                                    )
+                                }
                                 for (model in availableModels) {
                                     DropdownMenuItem(
                                         text = {
-                                            Text(
-                                                text = model,
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AppMono),
-                                                fontWeight = if (model == selectedModel) FontWeight.SemiBold else FontWeight.Normal,
-                                            )
+                                            Column {
+                                                Text(
+                                                    text = model,
+                                                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AppMono),
+                                                    fontWeight = if (model == selectedModel) FontWeight.SemiBold else FontWeight.Normal,
+                                                )
+                                                modelSizes[model]?.let { sizeBytes ->
+                                                    val sizeGib = sizeBytes / 1073741824.0
+                                                    val freeGib = availableMemoryBytes?.let { it / 1073741824.0 }
+                                                    val fit = when {
+                                                        freeGib == null -> ""
+                                                        sizeGib + 1.0 <= freeGib -> stringResource(R.string.model_fit_fits)
+                                                        sizeGib <= freeGib -> stringResource(R.string.model_fit_tight)
+                                                        else -> stringResource(R.string.model_fit_no_fit)
+                                                    }
+                                                    Text(
+                                                        text = String.format("%.1f GB", sizeGib) + if (fit.isNotBlank()) " · $fit" else "",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = AppTokens.TextMuted,
+                                                    )
+                                                }
+                                            }
                                         },
                                         onClick = {
                                             onModelSelected(model)
@@ -336,6 +453,100 @@ fun BottomInputBar(
 
                         Spacer(Modifier.width(2.dp))
 
+                        if (isAgent) {
+                            Box {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = if (agentEngine == AgentEngine.HERMES && hermesAvailable) {
+                                        AppTokens.Accent.copy(alpha = 0.14f)
+                                    } else {
+                                        AppTokens.SurfaceRaised
+                                    },
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (agentEngine == AgentEngine.HERMES && hermesAvailable) {
+                                            AppTokens.Accent.copy(alpha = 0.25f)
+                                        } else {
+                                            AppTokens.BorderSubtle
+                                        },
+                                    ),
+                                    modifier = Modifier
+                                        .heightIn(min = 44.dp)
+                                        .clickable { engineMenuOpen = true },
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = if (agentEngine == AgentEngine.HERMES) "Hermes" else "Bridge",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                                            color = if (agentEngine == AgentEngine.HERMES) AppTokens.Accent else AppTokens.TextMuted,
+                                        )
+                                        if (agentEngine == AgentEngine.HERMES && !hermesAvailable) {
+                                            Text(
+                                                text = " off",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                                                color = AppTokens.Warning,
+                                            )
+                                        }
+                                        Icon(
+                                            imageVector = Icons.Default.ArrowDropDown,
+                                            contentDescription = null,
+                                            tint = AppTokens.TextFaint,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    }
+                                }
+                                DropdownMenu(expanded = engineMenuOpen, onDismissRequest = { engineMenuOpen = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Engine (not the model)", style = MaterialTheme.typography.labelSmall, color = AppTokens.TextFaint) },
+                                        onClick = {},
+                                        enabled = false,
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(
+                                                    text = "Hermes Agent",
+                                                    fontWeight = if (agentEngine == AgentEngine.HERMES) FontWeight.SemiBold else FontWeight.Normal,
+                                                )
+                                                Text(
+                                                    text = hermesModel.ifBlank { "agent" } + if (hermesAvailable) " · available" else " · unavailable",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = AppTokens.TextMuted,
+                                                )
+                                            }
+                                        },
+                                        onClick = {
+                                            onAgentEngineSelected(AgentEngine.HERMES)
+                                            engineMenuOpen = false
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(
+                                                    text = "Bridge / Ollama",
+                                                    fontWeight = if (agentEngine == AgentEngine.BRIDGE) FontWeight.SemiBold else FontWeight.Normal,
+                                                )
+                                                Text(
+                                                    text = "Uses selected model + tools",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = AppTokens.TextMuted,
+                                                )
+                                            }
+                                        },
+                                        onClick = {
+                                            onAgentEngineSelected(AgentEngine.BRIDGE)
+                                            engineMenuOpen = false
+                                        },
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(2.dp))
+                        }
+
                         Surface(
                             shape = RoundedCornerShape(6.dp),
                             color = if (isAgent) AppTokens.Accent.copy(alpha = 0.14f) else AppTokens.SurfaceRaised,
@@ -343,12 +554,14 @@ fun BottomInputBar(
                                 1.dp,
                                 if (isAgent) AppTokens.Accent.copy(alpha = 0.25f) else AppTokens.BorderSubtle,
                             ),
-                            modifier = Modifier.clickable {
-                                onModeToggle(if (isAgent) ConnectionMode.PURE_CHAT else ConnectionMode.AGENT)
-                            },
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .clickable {
+                                    onModeToggle(if (isAgent) ConnectionMode.PURE_CHAT else ConnectionMode.AGENT)
+                                },
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
@@ -359,44 +572,13 @@ fun BottomInputBar(
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 Text(
-                                    text = (if (isAgent) stringResource(R.string.agent_mode) else stringResource(R.string.pure_chat)).uppercase(),
+                                    text = (if (isAgent) stringResource(R.string.agent_mode) else stringResource(R.string.pure_chat))
+                                        .replace("⚡", "")
+                                        .trim()
+                                        .uppercase(),
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
                                     color = if (isAgent) AppTokens.Accent else AppTokens.TextMuted,
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.width(6.dp))
-
-                        if (isStreaming) {
-                            IconButton(
-                                onClick = onStopClick,
-                                modifier = Modifier.size(34.dp),
-                                colors = IconButtonDefaults.iconButtonColors(containerColor = AppTokens.Danger),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Stop,
-                                    contentDescription = stringResource(R.string.cd_stop),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        } else {
-                            IconButton(
-                                onClick = onSendClick,
-                                enabled = inputText.isNotBlank() || pendingImageCount > 0,
-                                modifier = Modifier.size(34.dp),
-                                colors = IconButtonDefaults.iconButtonColors(
-                                    containerColor = AppTokens.Accent,
-                                    disabledContainerColor = AppTokens.SurfaceRaised,
-                                    disabledContentColor = AppTokens.TextFaint,
-                                ),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Send,
-                                    contentDescription = stringResource(R.string.cd_send),
-                                    tint = if (inputText.isNotBlank() || pendingImageCount > 0) AppTokens.BgDeep else AppTokens.TextFaint,
-                                    modifier = Modifier.size(18.dp),
+                                    maxLines = 1,
                                 )
                             }
                         }
@@ -462,11 +644,11 @@ private fun ComposerIcon(
     IconButton(
         onClick = onClick,
         enabled = enabled && !loading,
-        modifier = Modifier.size(32.dp),
+        modifier = Modifier.size(44.dp),
     ) {
         if (loading) {
             CircularProgressIndicator(
-                modifier = Modifier.size(14.dp),
+                modifier = Modifier.size(18.dp),
                 strokeWidth = 1.5.dp,
                 color = AppTokens.Accent,
             )
@@ -475,7 +657,7 @@ private fun ComposerIcon(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = if (enabled) AppTokens.TextMuted else AppTokens.TextDisabled,
-                modifier = Modifier.size(17.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
     }

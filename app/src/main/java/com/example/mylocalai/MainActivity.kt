@@ -113,6 +113,9 @@ import com.example.mylocalai.model.DesktopRequest
 import com.example.mylocalai.notification.AppVisibility
 import com.example.mylocalai.ui.theme.MYLocalAITheme
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.example.mylocalai.R
 import kotlinx.coroutines.launch
 
@@ -386,6 +389,8 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 isFetchingModels = uiState.isFetchingModels,
                 currentTaskGoal = uiState.sessionTaskInfo[uiState.sessionId]?.goal,
                 sessionTitle = uiState.sessions.firstOrNull { it.sessionId == uiState.sessionId }?.title,
+                runningJobCount = uiState.runningJobCount,
+                queuedJobCount = uiState.queuedJobCount,
                 onNewChatClick = { viewModel.createNewSession() },
                 onStatsClick = { viewModel.openSystemStats() },
                 onLogsClick = { viewModel.openServerLogs() },
@@ -410,7 +415,13 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 availableModels = uiState.availableModels,
                 selectedModel = uiState.selectedModel,
                 isFetchingModels = uiState.isFetchingModels,
+                agentEngine = uiState.agentEngine,
+                hermesAvailable = uiState.hermesAvailable,
+                hermesModel = uiState.hermesModel,
                 queuedCount = uiState.queuedCount,
+                modelSizes = uiState.modelSizes,
+                availableMemoryBytes = uiState.serverHealthMetrics?.availableMemoryBytes,
+                isDetectingYolo = uiState.isDetectingYolo,
                 onInputTextChange = { viewModel.updateInputText(it) },
                 onSendClick = {
                     focusManager.clearFocus()
@@ -430,6 +441,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 onAttachImageClick = { imagePickerLauncher.launch("image/*") },
                 pendingImageCount = uiState.pendingChatImages.size,
                 onClearImages = viewModel::clearChatImages,
+                onDetectObjectsClick = { viewModel.detectAttachedImagesWithYolo() },
                 onCommandPaletteClick = {
                     focusManager.clearFocus()
                     showCommandPalette = true
@@ -448,6 +460,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 },
                 onModeToggle = { viewModel.setConnectionMode(it) },
                 onModelSelected = { viewModel.selectModel(it) },
+                onAgentEngineSelected = { viewModel.selectAgentEngine(it) },
                 onQueueClick = { viewModel.openQueueDialog() },
                 modifier = Modifier,
             )
@@ -463,7 +476,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 (!uiState.isConnected && uiState.isStreaming)) {
                 Surface(
                     color = MaterialTheme.colorScheme.tertiaryContainer,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
                 ) {
                     Text(
                         text = stringResource(
@@ -511,13 +524,14 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             }
 
             val health = uiState.serverHealthMetrics
-            val lowMemory = health?.availableMemoryBytes?.let { it < 1_073_741_824L } == true
+            val lowMemory = health?.availableMemoryBytes?.let { it < 1_288_490_188L } == true
             val stuck = (health?.staleTaskHeartbeats ?: 0) > 0
             if (lowMemory || stuck) {
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .semantics { liveRegion = LiveRegionMode.Polite }
                         .clickable { viewModel.openSystemStats() }
                 ) {
                     val lowRamText = stringResource(R.string.low_ram)
@@ -605,6 +619,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                             onRunCode = { submitPrompt(it) },
                             onResendPrompt = { viewModel.updateInputText(it) },
                             terminalTheme = uiState.terminalTheme,
+                            modelName = uiState.selectedModel,
                             onToggleThinking = { messageId ->
                                 viewModel.toggleThinkingExpanded(messageId)
                             },
@@ -712,6 +727,23 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
 
             onOpenAudit = { viewModel.openAuditHistory() },
 
+            agentEngine = uiState.agentEngine,
+
+            onAgentEngineSelected = { viewModel.selectAgentEngine(it) },
+
+            onStopAgent = {
+                uiState.lastChatJobId?.let { viewModel.cancelAgentChatJobById(it) }
+                viewModel.stopStreaming()
+            },
+
+            onClearConversation = { viewModel.requestClearCurrentConversation() },
+
+            onClearAllChats = { viewModel.requestClearAllChats() },
+
+            onClearServerConversations = { viewModel.requestClearServerConversations() },
+
+            onDeleteCurrentChat = { viewModel.deleteSession(uiState.sessionId) },
+
         )
 
     }
@@ -730,6 +762,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             currentMode = uiState.connectionMode,
             currentAgentUrl = uiState.agentBaseUrl,
             currentPureChatUrl = uiState.pureChatBaseUrl,
+            currentCommandCenterUrl = uiState.commandCenterUrl,
             currentSystemPrompt = uiState.systemPrompt,
             currentModel = uiState.selectedModel,
             currentTerminalTheme = uiState.terminalTheme,
@@ -757,6 +790,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 viewModel.closeSettings()
                 showAboutDialog = true
             },
+            onCommandCenterUrlSave = { viewModel.saveCommandCenterUrl(it) },
             onSave = { mode, agentUrl, pureChatUrl, systemPrompt, model, terminalTheme ->
                 viewModel.saveSettings(mode, agentUrl, pureChatUrl, systemPrompt, model, terminalTheme)
             }
@@ -958,9 +992,15 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             stats = uiState.systemStats,
             selectedModel = uiState.selectedModel,
             agentBaseUrl = uiState.agentBaseUrl,
+            commandCenterUrl = uiState.commandCenterUrl,
+            lastCommandCenterSyncAt = uiState.lastCommandCenterSyncAt,
             availableModels = uiState.availableModels,
+            runningJobCount = uiState.runningJobCount,
+            queuedJobCount = uiState.queuedJobCount,
             lastRequestId = uiState.lastChatJobId,
             lastChatDebug = uiState.lastChatDebug,
+            onPushToCommandCenter = { viewModel.pushCurrentChatToCommandCenter() },
+            onPullFromCommandCenter = { viewModel.pullFromCommandCenter() },
             onRefresh = {
                 viewModel.fetchHealth()
                 viewModel.fetchSystemStats()
@@ -1001,6 +1041,32 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             },
             dismissButton = {
                 TextButton(onClick = viewModel::dismissClearAllChatsDialog) { Text("Cancel") }
+            }
+        )
+    }
+
+    // Clear server conversations confirmation dialog
+    if (uiState.showClearServerConversationsDialog) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissClearServerConversationsDialog,
+            title = { Text("Clear server conversations") },
+            text = {
+                Text(
+                    "Delete all past conversations from the server (bridge history and Command Center chat store) and clear local chats on this device? Running jobs are not deleted."
+                        + (uiState.clearServerPreview?.let { "\n\n$it" } ?: "")
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = uiState.clearServerPreview?.startsWith("Checking") != true,
+                    onClick = {
+                        viewModel.dismissClearServerConversationsDialog()
+                        viewModel.clearAllServerConversations()
+                    }
+                ) { Text("Clear server") }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissClearServerConversationsDialog) { Text("Cancel") }
             }
         )
     }

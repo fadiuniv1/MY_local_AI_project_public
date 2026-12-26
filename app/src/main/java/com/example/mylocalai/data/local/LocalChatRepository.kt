@@ -53,6 +53,9 @@ class LocalChatRepository(context: Context) {
                 createdAt = createdAt,
                 jobStatus = message.jobStatus,
                 elapsedSeconds = message.elapsedSeconds,
+                modelUsed = message.modelUsed,
+                tokenCount = message.tokenCount,
+                verifiedByTool = message.verifiedByTool,
                 isJobFailure = message.isJobFailure,
                 latestEvent = message.latestEvent,
                 delegatedTaskId = message.delegatedTaskId,
@@ -60,6 +63,46 @@ class LocalChatRepository(context: Context) {
             )
         )
         dao.touchSession(sessionId, System.currentTimeMillis())
+    }
+
+    suspend fun upsertSessionPreservingTimestamp(sessionId: String, title: String, updatedAt: Long) {
+        val existing = dao.getSession(sessionId)
+        if (existing == null) {
+            dao.insertSession(ChatSessionEntity(sessionId, title.ifBlank { "New chat" }, updatedAt))
+        } else if (updatedAt > existing.lastUpdated) {
+            dao.updateSessionTitleAndTimestamp(sessionId, title.ifBlank { existing.title }, updatedAt)
+        }
+    }
+
+    suspend fun mergeRemoteMessagesPreservingTimestamps(sessionId: String, messages: List<ChatMessage>) {
+        if (messages.isEmpty()) return
+        val existingTimestamps = dao.getMessageTimestampsForSession(sessionId).toHashSet()
+        for (msg in messages) {
+            val ts = msg.createdAt
+            if (ts in existingTimestamps) continue
+            existingTimestamps.add(ts)
+            dao.insertMessageIgnore(
+                ChatMessageEntity(
+                    id = msg.id.ifBlank { UUID.randomUUID().toString() },
+                    sessionId = sessionId,
+                    role = msg.role,
+                    content = msg.content,
+                    thinking = msg.thinking,
+                    actionSummary = msg.actionSummary,
+                    toolResultsJson = gson.toJson(msg.toolResults),
+                    createdAt = ts,
+                    jobStatus = msg.jobStatus,
+                    elapsedSeconds = msg.elapsedSeconds,
+                    modelUsed = msg.modelUsed,
+                    tokenCount = msg.tokenCount,
+                    verifiedByTool = msg.verifiedByTool,
+                    isJobFailure = msg.isJobFailure,
+                    latestEvent = msg.latestEvent,
+                    delegatedTaskId = msg.delegatedTaskId,
+                    delegatedSummary = msg.delegatedSummary
+                )
+            )
+        }
     }
 
     suspend fun deleteMessage(messageId: String) = dao.deleteMessage(messageId)
@@ -88,6 +131,9 @@ class LocalChatRepository(context: Context) {
         isStreaming = false,
         jobStatus = jobStatus,
         elapsedSeconds = elapsedSeconds,
+        modelUsed = modelUsed,
+        tokenCount = tokenCount,
+        verifiedByTool = verifiedByTool,
         isJobFailure = isJobFailure,
         latestEvent = latestEvent,
         delegatedTaskId = delegatedTaskId,

@@ -7,6 +7,8 @@ import com.google.gson.JsonObject
 data class ChatRequest(
     val session_id: String,
     val model: String = "qwen3.5:4b",
+    // Optional Agent engine: "hermes" routes the Bridge job to Hermes; null keeps Ollama.
+    val backend: String? = null,
     val prompt: String,
     // "direct" keeps work in the conversation; "full" allows durable task delegation.
     val tool_mode: String = "direct",
@@ -278,12 +280,25 @@ data class PersistedChatJob(
     val prompt: String = "",
     // "agent" for Bridge tool jobs, "pure_chat" for durable chat without tools.
     val jobKind: String = "agent",
+    // Optional agent backend ("hermes") so a resumed job keeps its engine.
+    val backend: String? = null,
 )
 
 data class SessionResetResponse(
     val session_id: String = "",
     val status: String = "",
 )
+
+data class AgentInfo(
+    val id: String = "",
+    val name: String = "",
+    val model: String = "",
+    val available: Boolean = false,
+    val backend: String = "",
+    val status: String = "",
+)
+
+data class AgentsResponse(val agents: List<AgentInfo> = emptyList())
 
 data class SearchResultDto(val title: String = "", val url: String = "", val snippet: String = "")
 data class SearchResponse(val query: String = "", val results: List<SearchResultDto> = emptyList(), val error: String? = null)

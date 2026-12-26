@@ -122,6 +122,16 @@
     <string name="agent_mode">⚡ Agent Mode</string>
     <string name="pure_chat">💬 Pure Chat</string>
     <string name="images_attached">%1$d image(s) attached</string>
+    <string name="detect_yolo">Detect (YOLO)</string>
+    <string name="verified_by_tool">Verified by tool result</string>
+    <string name="working_agent">Agent is executing tools on PC…</string>
+    <string name="working_status">Working…</string>
+    <string name="waiting_status">Waiting…</string>
+    <string name="detecting_yolo">Detecting…</string>
+    <string name="model_fit_fits">fits RAM</string>
+    <string name="model_fit_tight">tight on RAM</string>
+    <string name="model_fit_no_fit">too big for RAM</string>
+    <string name="low_ram_model">%1$s (approx %2$s GB) may swap with only ~%3$s GB free on the PC.</string>
     <string name="remove_image">Remove</string>
     <string name="attach_image">Attach image to chat</string>
     <string name="dictate">Dictate command</string>

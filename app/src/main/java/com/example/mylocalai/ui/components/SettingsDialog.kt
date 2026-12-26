@@ -1,7 +1,6 @@
 package com.example.mylocalai.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +25,6 @@ import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -87,6 +85,7 @@ fun SettingsDialog(
     currentMode: ConnectionMode,
     currentAgentUrl: String,
     currentPureChatUrl: String,
+    currentCommandCenterUrl: String = "",
     currentSystemPrompt: String,
     currentModel: String,
     currentTerminalTheme: String,
@@ -108,11 +107,13 @@ fun SettingsDialog(
     onRefreshModels: () -> Unit = {},
     onDismiss: () -> Unit,
     onOpenAbout: () -> Unit = {},
+    onCommandCenterUrlSave: (String) -> Unit = {},
     onSave: (mode: ConnectionMode, agentUrl: String, pureChatUrl: String, systemPrompt: String, model: String, terminalTheme: String) -> Unit
 ) {
     var mode by remember { mutableStateOf(currentMode) }
     var agentUrl by remember { mutableStateOf(currentAgentUrl) }
     var pureChatUrl by remember { mutableStateOf(currentPureChatUrl) }
+    var commandCenterUrl by remember { mutableStateOf(currentCommandCenterUrl) }
     var systemPrompt by remember { mutableStateOf(currentSystemPrompt) }
     var model by remember { mutableStateOf(currentModel) }
     var terminalTheme by remember { mutableStateOf(currentTerminalTheme) }
@@ -123,7 +124,7 @@ fun SettingsDialog(
     val displayModels = remember(availableModels, model) {
         val list = mutableListOf<String>()
         if (availableModels.isNotEmpty()) list.addAll(availableModels)
-        else list.addAll(listOf("qwen3.5:4b", "llama3.2:3b", "qwen2.5-coder:1.5b", "qwen2.5-coder:32b"))
+        else list.addAll(listOf("qwen3.5:4b", "hf.co/mradermacher/Qwen3.5-4B-EmperoAI-Qwen3.8-Distill-Heretic-Abliterated-GGUF:Q4_K_M", "huihui-qwen3.5-4b-abliterated:latest", "llama3.2:3b", "qwen2.5-coder:1.5b", "qwen2.5-coder:32b"))
         if (model.isNotBlank() && model !in list) list.add(0, model)
         list.distinct()
     }
@@ -299,6 +300,12 @@ fun SettingsDialog(
                     label = "Pure chat base URL · 11434",
                     placeholder = "http://<tailscale-ip>:11434",
                 )
+                SettingsTextField(
+                    value = commandCenterUrl,
+                    onValueChange = { commandCenterUrl = it; urlError = null },
+                    label = "Command Center URL · 8888",
+                    placeholder = "http://<tailscale-ip>:8888",
+                )
                 urlError?.let { message ->
                     Text(
                         text = message,
@@ -390,7 +397,10 @@ fun SettingsDialog(
                     "language", "english", "hebrew", "arabic", "rtl",
                 ),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     listOf(
                         "system" to R.string.lang_system,
                         "en" to R.string.lang_en,
@@ -598,12 +608,14 @@ fun SettingsDialog(
                 onClick = {
                     val normalizedAgentUrl = BaseUrl.normalize(agentUrl)
                     val normalizedPureChatUrl = BaseUrl.normalize(pureChatUrl)
+                    val normalizedCommandCenterUrl = BaseUrl.normalize(commandCenterUrl)
                     if (normalizedAgentUrl == null || normalizedPureChatUrl == null) {
                         urlError = "Enter a valid http:// or https:// URL, for example http://100.67.146.29:8081."
                         activeTab = SettingsTab.GENERAL
                         query = ""
                     } else {
                         urlError = null
+                        if (normalizedCommandCenterUrl != null) onCommandCenterUrlSave(normalizedCommandCenterUrl)
                         onSave(mode, normalizedAgentUrl, normalizedPureChatUrl, systemPrompt, model, terminalTheme)
                     }
                 },

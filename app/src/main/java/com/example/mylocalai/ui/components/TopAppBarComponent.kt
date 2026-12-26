@@ -66,6 +66,8 @@ fun TopAppBarComponent(
     isFetchingModels: Boolean = false,
     currentTaskGoal: String? = null,
     sessionTitle: String? = null,
+    runningJobCount: Int = 0,
+    queuedJobCount: Int = 0,
     onNewChatClick: () -> Unit,
     onStatsClick: () -> Unit,
     onLogsClick: () -> Unit,
@@ -95,7 +97,7 @@ fun TopAppBarComponent(
                 .padding(start = 2.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onNavigationClick, modifier = Modifier.size(40.dp)) {
+            IconButton(onClick = onNavigationClick, modifier = Modifier.size(44.dp)) {
                 Icon(
                     imageVector = Icons.Default.Menu,
                     contentDescription = stringResource(R.string.cd_sessions),
@@ -134,6 +136,15 @@ fun TopAppBarComponent(
                     )
                     Spacer(Modifier.width(8.dp))
                     StatusPill(isConnected)
+                    if (runningJobCount > 0 || queuedJobCount > 0) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "R:$runningJobCount Q:$queuedJobCount",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                            color = if (runningJobCount > 0) AppTokens.Accent else AppTokens.TextMuted,
+                            maxLines = 1,
+                        )
+                    }
                 }
                 val subtitle = when {
                     !currentTaskGoal.isNullOrBlank() -> stringResource(R.string.continuing, currentTaskGoal.orEmpty())
@@ -156,7 +167,7 @@ fun TopAppBarComponent(
                 }
             }
 
-            IconButton(onClick = onCommandPaletteClick, modifier = Modifier.size(38.dp)) {
+            IconButton(onClick = onCommandPaletteClick, modifier = Modifier.size(44.dp)) {
                 Icon(
                     imageVector = Icons.Default.Search,
                     contentDescription = stringResource(R.string.search_hint),
@@ -164,7 +175,7 @@ fun TopAppBarComponent(
                     modifier = Modifier.size(20.dp),
                 )
             }
-            IconButton(onClick = onNewChatClick, modifier = Modifier.size(38.dp)) {
+            IconButton(onClick = onNewChatClick, modifier = Modifier.size(44.dp)) {
                 Icon(
                     imageVector = Icons.Default.AddComment,
                     contentDescription = stringResource(R.string.cd_new_chat),
@@ -173,7 +184,7 @@ fun TopAppBarComponent(
                 )
             }
             Box {
-                IconButton(onClick = { overflowOpen = true }, modifier = Modifier.size(38.dp)) {
+                IconButton(onClick = { overflowOpen = true }, modifier = Modifier.size(44.dp)) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
                         contentDescription = stringResource(R.string.more_actions),

@@ -34,7 +34,7 @@ object AppTokens {
     // Text
     val TextBase = Color(0xFFCDD6F4)
     val TextMuted = Color(0xFFA6ADC8)
-    val TextFaint = Color(0xFF7F849C)
+    val TextFaint = Color(0xFF9399B2)
     val TextDisabled = Color(0xFF585B70)
 
     // Semantic

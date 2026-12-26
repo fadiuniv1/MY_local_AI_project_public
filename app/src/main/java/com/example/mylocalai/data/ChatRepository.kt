@@ -2,9 +2,9 @@ package com.example.mylocalai.data
 
 import android.content.Context
 import com.example.mylocalai.data.local.LocalChatRepository
-import com.example.mylocalai.data.local.ChatSessionSummary
 import com.example.mylocalai.model.ChatMessage
 import com.example.mylocalai.model.ChatRequest
+import com.example.mylocalai.model.AgentsResponse
 import com.example.mylocalai.model.ConnectionMode
 import com.example.mylocalai.model.AsyncChatJobCreated
 import com.example.mylocalai.model.AsyncChatJobStatus
@@ -17,10 +17,10 @@ import com.example.mylocalai.model.RemoteFileEntry
 import com.example.mylocalai.model.RemoteFileListing
 import com.example.mylocalai.model.FileTransferRequest
 import com.example.mylocalai.model.RemoteFileDownload
+import com.example.mylocalai.model.ServerHealthMetrics
 import com.example.mylocalai.model.CommandRequest
 import com.example.mylocalai.model.CommandResponse
 import com.example.mylocalai.model.JobDto
-import com.example.mylocalai.model.JobEnvelope
 import com.example.mylocalai.model.SearchResponse
 import com.example.mylocalai.model.ServiceRequest
 import com.example.mylocalai.model.PackageRequest
@@ -58,9 +58,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.RequestBody
 import okhttp3.MediaType
 import okio.BufferedSink
-import okhttp3.Response
-import okhttp3.WebSocket
-import okhttp3.WebSocketListener
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -98,6 +95,10 @@ class ChatRepository(context: Context) {
     suspend fun renameSession(sessionId: String, title: String) = localHistory.renameSession(sessionId, title)
     suspend fun pinSession(sessionId: String, pinned: Boolean) = localHistory.pinSession(sessionId, pinned)
     suspend fun saveMessage(sessionId: String, message: ChatMessage) = localHistory.saveMessage(sessionId, message)
+    suspend fun upsertSessionPreservingTimestamp(sessionId: String, title: String, updatedAt: Long) =
+        localHistory.upsertSessionPreservingTimestamp(sessionId, title, updatedAt)
+    suspend fun mergeRemoteMessagesPreservingTimestamps(sessionId: String, messages: List<ChatMessage>) =
+        localHistory.mergeRemoteMessagesPreservingTimestamps(sessionId, messages)
     suspend fun deleteSession(sessionId: String) = localHistory.deleteSession(sessionId)
     suspend fun deleteMessage(messageId: String) = localHistory.deleteMessage(messageId)
     suspend fun clearMessagesForSession(sessionId: String) = localHistory.clearMessagesForSession(sessionId)
@@ -217,6 +218,144 @@ class ChatRepository(context: Context) {
     suspend fun desktopDiagnostics(baseUrl: String): String = service(baseUrl).desktopDiagnostics().use { BridgeToolResultFormatter.format(it.string()) }
     suspend fun getHealthRaw(baseUrl: String): String = service(baseUrl).getHealth().use { it.string() }
     suspend fun getHealth(baseUrl: String): String = HealthParser.extractHealthText(getHealthRaw(baseUrl))
+
+    suspend fun fetchHealth(baseUrl: String): ServerHealthMetrics = withContext(Dispatchers.IO) {
+        val raw = getHealthRaw(baseUrl)
+        val json = org.json.JSONObject(raw)
+        val jobs = json.optJSONObject("jobs") ?: throw Exception("No jobs in health response")
+        val chatJobs = json.optJSONObject("chat_jobs") ?: throw Exception("No chat_jobs in health response")
+        val system = json.optJSONObject("system") ?: throw Exception("No system in health response")
+        val memory = json.optJSONObject("memory") ?: throw Exception("No memory in health response")
+        val workers = json.optJSONObject("workers") ?: throw Exception("No workers in health response")
+        ServerHealthMetrics(
+            availableMemoryBytes = memory.optLong("available_bytes"),
+            diskFreeBytes = system.optLong("disk_free_bytes"),
+            diskFreePercent = system.optDouble("disk_free_percent", 0.0).toFloat(),
+            chatJobsPending = chatJobs.optInt("running", 0),
+            staleTaskHeartbeats = workers.optInt("stale_task_heartbeats", 0),
+            chatJobsRunning = chatJobs.optInt("running", 0),
+            chatJobsQueued = chatJobs.optInt("queued", 0),
+        )
+    }
+
+    suspend fun fetchCommandCenterChatStore(commandCenterUrl: String): Result<org.json.JSONObject> = withContext(Dispatchers.IO) {
+        val cleanUrl = commandCenterUrl.trim().removeSuffix("/")
+        val request = runCatching { Request.Builder().url("$cleanUrl/api/chat-store").get().build() }
+            .getOrElse { return@withContext Result.failure(it) }
+        try {
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) return@withContext Result.failure(Exception("HTTP ${response.code}"))
+                Result.success(org.json.JSONObject(body.ifBlank { "{}" }))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun pushCommandCenterChatStore(commandCenterUrl: String, store: org.json.JSONObject): Result<Unit> = withContext(Dispatchers.IO) {
+        val cleanUrl = commandCenterUrl.trim().removeSuffix("/")
+        val body = store.toString().toRequestBody("application/json".toMediaType())
+        val request = runCatching { Request.Builder().url("$cleanUrl/api/chat-store").post(body).build() }
+            .getOrElse { return@withContext Result.failure(it) }
+        try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext Result.failure(Exception("HTTP ${response.code}"))
+                Result.success(Unit)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun clearCommandCenterChatStore(commandCenterUrl: String): Result<Unit> = withContext(Dispatchers.IO) {
+        val cleanUrl = commandCenterUrl.trim().removeSuffix("/")
+        val body = """{"confirm":true}""".toRequestBody("application/json".toMediaType())
+        val request = runCatching { Request.Builder().url("$cleanUrl/api/chat-store/clear").post(body).build() }
+            .getOrElse { return@withContext Result.failure(it) }
+        try {
+            client.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                if (!response.isSuccessful) return@withContext Result.failure(Exception("HTTP ${response.code}: ${text.take(200)}"))
+                Result.success(Unit)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun clearServerConversations(baseUrl: String): Result<Unit> = withContext(Dispatchers.IO) {
+        val cleanUrl = baseUrl.trim().removeSuffix("/")
+        val request = runCatching { Request.Builder().url("$cleanUrl/api/conversations/clear?confirm=true").post("".toRequestBody(null)).build() }
+            .getOrElse { return@withContext Result.failure(it) }
+        try {
+            client.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                if (!response.isSuccessful) return@withContext Result.failure(Exception("HTTP ${response.code}: ${text.take(200)}"))
+                Result.success(Unit)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun previewClearServerConversations(baseUrl: String): Result<String> = withContext(Dispatchers.IO) {
+        val cleanUrl = baseUrl.trim().removeSuffix("/")
+        val request = runCatching { Request.Builder().url("$cleanUrl/api/conversations/clear?dry_run=true").post("".toRequestBody(null)).build() }
+            .getOrElse { return@withContext Result.failure(it) }
+        try {
+            client.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                if (!response.isSuccessful) return@withContext Result.failure(Exception("HTTP ${response.code}: ${text.take(200)}"))
+                val obj = org.json.JSONObject(text.ifBlank { "{}" })
+                val msg = "Bridge will delete ${obj.optInt("messages_deleted")} messages, ${obj.optInt("chat_requests_deleted")} requests, ${obj.optInt("chat_request_events_deleted")} events, ${obj.optInt("session_state_deleted")} session states, ${obj.optInt("session_turns_deleted")} turns, ${obj.optInt("session_summaries_deleted")} summaries (${obj.optInt("active_requests_preserved")} active preserved)."
+                Result.success(msg)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun detectObjectsYolo(baseUrl: String, imagesBase64: List<String>): Result<String> = withContext(Dispatchers.IO) {
+        val cleanUrl = baseUrl.trim().removeSuffix("/")
+        val payload = org.json.JSONObject().apply {
+            put("images", org.json.JSONArray().apply { imagesBase64.forEach { put(it) } })
+            put("confidence", 0.35)
+            put("max_detections", 20)
+        }
+        val body = payload.toString().toRequestBody("application/json".toMediaType())
+        val request = runCatching { Request.Builder().url("$cleanUrl/api/vision/detect").post(body).build() }
+            .getOrElse { return@withContext Result.failure(it) }
+        try {
+            client.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                if (!response.isSuccessful) return@withContext Result.failure(Exception("HTTP ${response.code}: ${text.take(300)}"))
+                val obj = org.json.JSONObject(text.ifBlank { "{}" })
+                val lines = mutableListOf<String>()
+                val results = obj.optJSONArray("results") ?: org.json.JSONArray()
+                for (i in 0 until results.length()) {
+                    val r = results.optJSONObject(i) ?: continue
+                    val dets = r.optJSONArray("detections") ?: org.json.JSONArray()
+                    if (dets.length() == 0) {
+                        lines += "Image ${i + 1}: no confident COCO objects detected."
+                    } else {
+                        val parts = mutableListOf<String>()
+                        for (j in 0 until dets.length()) {
+                            val d = dets.optJSONObject(j) ?: continue
+                            val label = d.optString("label", "?")
+                            val conf = (d.optDouble("confidence", 0.0) * 100.0).toInt()
+                            parts += "$label ${conf}%"
+                        }
+                        lines += "Image ${i + 1}: ${parts.joinToString(", ")}"
+                    }
+                }
+                if (lines.isEmpty()) lines += "No detection result."
+                Result.success(lines.joinToString("\n"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
     suspend fun getLogs(baseUrl: String, lines: Int = 200): String = service(baseUrl).getLogs(lines.coerceIn(1, 200)).use { ServerLogsParser.extractLogText(it.string()) }
     suspend fun getTags(baseUrl: String, refresh: Boolean = false): String = service(baseUrl).getTags(refresh).use { BridgeToolResultFormatter.format(it.string()) }
     suspend fun getBridgeHelp(baseUrl: String): String = service(baseUrl).getBridgeHelp().use { it.string() }
@@ -291,8 +430,6 @@ class ChatRepository(context: Context) {
             ).use { it.string() }
         }
     }
-
-    private fun shellQuote(value: String): String = "'${value.replace("'", "'\\''")}'"
 
     private fun responseDetail(raw: String): String {
         if (raw.isBlank()) return "The server returned no additional detail."
@@ -431,6 +568,8 @@ class ChatRepository(context: Context) {
         .retryOnConnectionFailure(true)
         .build()
 
+    suspend fun getAgents(baseUrl: String): AgentsResponse = service(baseUrl).getAgents()
+
     suspend fun fetchModels(baseUrl: String, refresh: Boolean = false): Result<List<String>> = withContext(Dispatchers.IO) {
         val cleanUrl = baseUrl.trim().removeSuffix("/")
         // Invalid URLs throw from Request.Builder;
@@ -498,10 +637,37 @@ class ChatRepository(context: Context) {
                 }
 
                 if (modelNames.isEmpty()) {
-                    Result.success(listOf("qwen2.5-coder:1.5b", "qwen3.5:4b", "llama3.2:3b"))
+                    Result.success(PreferencesRepository.DEFAULT_MODEL_CHAIN)
                 } else {
                     Result.success(modelNames)
                 }
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun fetchModelSizes(baseUrl: String, refresh: Boolean = false): Result<Map<String, Long>> = withContext(Dispatchers.IO) {
+        val cleanUrl = baseUrl.trim().removeSuffix("/")
+        val request = runCatching {
+            Request.Builder().url("$cleanUrl/api/tags?refresh=$refresh").get().build()
+        }.getOrElse { return@withContext Result.failure(it) }
+        try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@withContext Result.failure(Exception("HTTP Error: ${response.code}"))
+                }
+                val bodyString = response.body?.string()
+                    ?: return@withContext Result.failure(Exception("Empty response body"))
+                val modelsArray = JSONObject(bodyString).optJSONArray("models") ?: JSONArray()
+                val sizes = mutableMapOf<String, Long>()
+                for (i in 0 until modelsArray.length()) {
+                    val modelObj = modelsArray.optJSONObject(i) ?: continue
+                    val name = modelObj.optString("name", "").ifBlank { modelObj.optString("model", "") }
+                    val size = modelObj.optLong("size", 0L)
+                    if (name.isNotBlank() && size > 0) sizes[name] = size
+                }
+                Result.success(sizes)
             }
         } catch (e: Exception) {
             Result.failure(e)
