@@ -156,7 +156,7 @@ fun BottomInputBar(
                     )
                     Spacer(Modifier.weight(1f))
                     Text(
-                        "Detect (YOLO)",
+                        stringResource(R.string.detect_yolo),
                         modifier = Modifier
                             .heightIn(min = 44.dp)
                             .clickable(onClick = onDetectObjectsClick)

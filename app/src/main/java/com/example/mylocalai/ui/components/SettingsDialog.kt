@@ -124,7 +124,7 @@ fun SettingsDialog(
     val displayModels = remember(availableModels, model) {
         val list = mutableListOf<String>()
         if (availableModels.isNotEmpty()) list.addAll(availableModels)
-        else list.addAll(listOf("qwen3.5:4b", "llama3.2:3b", "qwen2.5-coder:1.5b", "qwen2.5-coder:32b"))
+        else list.addAll(listOf("qwen3.5:4b", "hf.co/mradermacher/Qwen3.5-4B-EmperoAI-Qwen3.8-Distill-Heretic-Abliterated-GGUF:Q4_K_M", "huihui-qwen3.5-4b-abliterated:latest", "llama3.2:3b", "qwen2.5-coder:1.5b", "qwen2.5-coder:32b"))
         if (model.isNotBlank() && model !in list) list.add(0, model)
         list.distinct()
     }

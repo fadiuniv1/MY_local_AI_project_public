@@ -122,6 +122,8 @@
     <string name="agent_mode">⚡ מצב סוכן</string>
     <string name="pure_chat">💬 צ\'אט נקי</string>
     <string name="images_attached">מצורפות %1$d תמונות</string>
+    <string name="detect_yolo">זהה (YOLO)</string>
+    <string name="verified_by_tool">אומת על ידי תוצאת כלי</string>
     <string name="remove_image">הסרה</string>
     <string name="attach_image">צירוף תמונה לשיחה</string>
     <string name="dictate">הכתבת פקודה</string>

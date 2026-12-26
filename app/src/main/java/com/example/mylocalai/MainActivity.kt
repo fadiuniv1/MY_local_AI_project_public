@@ -1024,10 +1024,13 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.dismissClearServerConversationsDialog()
-                    viewModel.clearAllServerConversations()
-                }) { Text("Clear server") }
+                TextButton(
+                    enabled = uiState.clearServerPreview?.startsWith("Checking") != true,
+                    onClick = {
+                        viewModel.dismissClearServerConversationsDialog()
+                        viewModel.clearAllServerConversations()
+                    }
+                ) { Text("Clear server") }
             },
             dismissButton = {
                 TextButton(onClick = viewModel::dismissClearServerConversationsDialog) { Text("Cancel") }

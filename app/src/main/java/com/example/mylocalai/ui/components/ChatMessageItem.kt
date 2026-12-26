@@ -351,13 +351,13 @@ fun ChatMessageItem(
                                     )
                                     IconButton(
                                         onClick = { onCopyClick(path) },
-                                        modifier = Modifier.size(24.dp)
+                                        modifier = Modifier.size(40.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.ContentCopy,
                                             contentDescription = "Copy file path",
                                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            modifier = Modifier.size(12.dp)
+                                            modifier = Modifier.size(16.dp)
                                         )
                                     }
                                     if (path.endsWith(".html", true) || path.endsWith(".htm", true)) {
@@ -466,6 +466,7 @@ private fun MessageTimestamp(message: ChatMessage, isUser: Boolean) {
         color = if (isUser) Color.White.copy(alpha = 0.65f) else AppTokens.TextFaint,
         modifier = Modifier
             .padding(top = 6.dp)
+            .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(6.dp))
             .clickable { showRelative = !showRelative }
             .padding(horizontal = 2.dp, vertical = 2.dp),
@@ -785,7 +786,7 @@ fun AgentTerminalBlock(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
                     onClick = { onCopyLogs(actionSummaryText) },
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(40.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.ContentCopy,
@@ -935,11 +936,9 @@ private fun ChatDebugChips(actionSummaryText: String) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        grounded?.let {
-            val label = if (it) "grounded" else "ungrounded"
-            val color = if (it) AppTokens.Success else AppTokens.Warning
-            Surface(shape = RoundedCornerShape(999.dp), color = color.copy(alpha = 0.14f)) {
-                Text(label, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono), color = color)
+        if (grounded == true) {
+            Surface(shape = RoundedCornerShape(999.dp), color = AppTokens.Success.copy(alpha = 0.14f)) {
+                Text(stringResource(R.string.verified_by_tool), modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono), color = AppTokens.Success)
             }
         }
         val meta = listOfNotNull(route, model).joinToString(" · ").takeIf { it.isNotBlank() }

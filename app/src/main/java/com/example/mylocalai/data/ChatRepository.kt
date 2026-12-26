@@ -604,7 +604,7 @@ class ChatRepository(context: Context) {
                 }
 
                 if (modelNames.isEmpty()) {
-                    Result.success(listOf("qwen2.5-coder:1.5b", "qwen3.5:4b", "llama3.2:3b"))
+                    Result.success(PreferencesRepository.DEFAULT_MODEL_CHAIN)
                 } else {
                     Result.success(modelNames)
                 }

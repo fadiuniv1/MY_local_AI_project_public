@@ -122,6 +122,8 @@
     <string name="agent_mode">⚡ وضع الوكيل</string>
     <string name="pure_chat">💬 دردشة نقية</string>
     <string name="images_attached">تم إرفاق %1$d صورة</string>
+    <string name="detect_yolo">اكتشف (YOLO)</string>
+    <string name="verified_by_tool">تم التحقق بواسطة نتيجة الأداة</string>
     <string name="remove_image">إزالة</string>
     <string name="attach_image">إرفاق صورة بالمحادثة</string>
     <string name="dictate">إملاء أمر</string>

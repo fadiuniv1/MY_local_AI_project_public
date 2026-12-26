@@ -61,7 +61,14 @@ class PreferencesRepository(private val context: Context) {
         val DEFAULT_PURE_CHAT_BASE_URL = BuildConfig.REMOTE_API_BASE_URL.trimEnd('/').replace(Regex(":\\d+$"), ":11434")
         val DEFAULT_COMMAND_CENTER_URL = BuildConfig.REMOTE_API_BASE_URL.trimEnd('/').replace(Regex(":\\d+$"), ":8888")
         const val DEFAULT_SYSTEM_PROMPT = "You are a concise, expert coding & creation assistant."
-        const val DEFAULT_SELECTED_MODEL = "qwen2.5-coder:1.5b"
+        const val DEFAULT_SELECTED_MODEL = "qwen3.5:4b"
+        val DEFAULT_MODEL_CHAIN = listOf(
+            "qwen3.5:4b",
+            "hf.co/mradermacher/Qwen3.5-4B-EmperoAI-Qwen3.8-Distill-Heretic-Abliterated-GGUF:Q4_K_M",
+            "huihui-qwen3.5-4b-abliterated:latest",
+            "qwen2.5-coder:1.5b",
+            "llama3.2:3b",
+        )
     }
 
     val connectionModeFlow: Flow<ConnectionMode> = context.dataStore.data.map { preferences ->

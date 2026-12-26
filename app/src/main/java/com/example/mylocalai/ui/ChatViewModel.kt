@@ -122,8 +122,8 @@ data class ChatUiState(
     val sessions: List<ChatSessionSummary> = emptyList(),
     val sessionSearchQuery: String = "",
     val messages: List<ChatMessage> = emptyList(),
-    val availableModels: List<String> = listOf("qwen2.5-coder:1.5b", "qwen3.5:4b", "llama3.2:3b"),
-    val selectedModel: String = "qwen2.5-coder:1.5b",
+    val availableModels: List<String> = listOf("qwen3.5:4b", "huihui-qwen3.5-4b-abliterated:latest", "qwen2.5-coder:1.5b", "llama3.2:3b"),
+    val selectedModel: String = "qwen3.5:4b",
     val agentEngine: AgentEngine = AgentEngine.HERMES,
     val availableAgents: List<AgentInfo> = emptyList(),
     val hermesAvailable: Boolean = false,
@@ -992,18 +992,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val result = chatRepository.fetchModels(targetUrl, refresh)
             result.onSuccess { modelsList ->
                 _uiState.update { state ->
-                    val defaultFallback = listOf("qwen2.5-coder:1.5b", "qwen3.5:4b", "llama3.2:3b")
+                    val defaultFallback = PreferencesRepository.DEFAULT_MODEL_CHAIN
                     val finalModelsList = if (modelsList.isNotEmpty()) modelsList else defaultFallback
                     cachedModels = finalModelsList
                     lastTagsFetchMs = System.currentTimeMillis()
 
-                    val defaultModel = PreferencesRepository.DEFAULT_SELECTED_MODEL
+                    val chainPick = PreferencesRepository.DEFAULT_MODEL_CHAIN.firstOrNull { it in finalModelsList }
                     val preselected = when {
-                        finalModelsList.contains("qwen3.5:4b") &&
-                            (state.selectedModel == defaultModel || !finalModelsList.contains(state.selectedModel)) -> "qwen3.5:4b"
-                        finalModelsList.contains(state.selectedModel) -> state.selectedModel
-                        finalModelsList.contains("qwen2.5-coder:1.5b") -> "qwen2.5-coder:1.5b"
-                        else -> finalModelsList.firstOrNull() ?: "qwen2.5-coder:1.5b"
+                        !finalModelsList.contains(state.selectedModel) ->
+                            chainPick ?: finalModelsList.firstOrNull() ?: PreferencesRepository.DEFAULT_SELECTED_MODEL
+                        state.selectedModel == "qwen2.5-coder:1.5b" && finalModelsList.contains("qwen3.5:4b") -> "qwen3.5:4b"
+                        else -> state.selectedModel
                     }
 
                     state.copy(
