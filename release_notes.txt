@@ -1,0 +1,30 @@
+# Release Notes - v1.0.1 (2026-12-26)
+
+## Android Client
+- **Typed meta fields**: Added `modelUsed`, `tokenCount`, `verifiedByTool` on `ChatMessage` with Room v5 migration; populated from agent and job responses.
+- **Working pill**: Progress ticker with polite TalkBack live region; localized strings for English, Hebrew, and Arabic.
+- **RAM-fit model picker**: Shows size indicators (`2.5 GB · fits RAM / tight / too big`) and a 1.2 GiB low‑RAM warning banner when a ≥4.5 GB model is selected under 1.2 GiB free.
+- **YOLO detection**: Shows “Detecting…” busy state while scanning or streaming; disables button interaction during busy periods.
+- **Semantics**: Tools/thinking expanders expose button role and expanded state for TalkBack; improved accessibility.
+
+## Portal UI
+- **Dead CSS removed**: `.row2`, `.bubble.widthauto`, and unused CSS variables.
+- **Regenerate button**: Fixed visibility using `hidden` class instead of `display:none`.
+- **Search refocus & scroll preservation**: Maintains focus across thread rebuilds and scrolls appropriately.
+- **Accessibility**: Focus preservation, ARIA attributes, and contrast improvements.
+
+## Bridge Hardening
+- **Single scan policy**: Computed once after target inheritance and reused across routing, prefetch, dispatch, caps, and status logic.
+- **Summary helper**: Extracted `_force_evidence_summary()` replacing seven copy‑pasted call sites.
+- **Parallel prefetch**: Both target URLs fetched in parallel using `asyncio.gather`.
+- **Pinned DNS fetch**: Resolves IPs, validates them, then connects to pinned IP with Host header and SNI, closing DNS‑rebinding window; redirects are revalidated and re‑pinned per hop.
+- **TLS verdict**: Included in scan responses for example.com and jawlany.com.
+
+## Server Compatibility
+- Requires bridge exposing `/api/chat/jobs`, `/api/session-state`, `/api/plan`, `/api/review`, `/api/stats`, `/api/db/integrity` and optionally `/v1/chat/completions`.
+
+## General
+- All unit tests pass; build and APK installation successful.
+- Phone device `JNGYUOHU49N7D6JV` connected and app installed.
+- Bridge health: 200 OK.
+- Portal health: 200 OK; regression tests pass.

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased (2026-12-26, meta fields, working pill, RAM-fit, YOLO busy, semantics, portal cleanup, bridge hardening)
+- Typed meta fields (modelUsed, tokenCount, verifiedByTool) added with Room v5 migration; populated from agent and job responses.
+- Working pill with progress ticker and polite TalkBack live region; localized strings for EN/HE/AR.
+- RAM-fit model picker showing size indicators and a 1.2 GiB low‑RAM warning banner.
+- YOLO detection with "busy" state during active scanning or streaming.
+- Semantics: tools/thinking expanders expose button role and expanded state for TalkBack.
+
 All notable changes to the Android client. Server changes are in the
 `agent-bridge` repository.
 
@@ -18,9 +25,7 @@ All notable changes to the Android client. Server changes are in the
 ## Unreleased (2026-11-29, second pass)
 - Fixed a queue stall: rejecting an invalid image prompt now drains the remaining queue.
 - Error messages no longer render "null" for exceptions without a message.
-- Localized toasts, destructive-action confirmations, health banners, top-bar chrome,
-  attachment controls, Bridge Tools / task dialogs and session-goal status in English,
-  Hebrew and Arabic (+49 strings per locale).
+- Localized toasts, destructive-action confirmations, health banners, top-bar chrome, attachment controls, Bridge Tools / task dialogs and session-goal status in English, Hebrew and Arabic (+49 strings per locale).
 
 ## Unreleased (2026-11-29)
 - Fixed a queue state bug where an image prompt could leave the app permanently "streaming".
@@ -30,16 +35,11 @@ All notable changes to the Android client. Server changes are in the
 - 46 UI strings localized across English, Hebrew and Arabic (approval dialog, settings, drawer, status pills, quick actions, accessibility labels).
 
 ## 1.0.0 (2026-11-26)
-- Async chat jobs with idempotent sends, live token streaming, SSE reconnect and
-  WorkManager completion.
-- Session continuity: server-backed per-tab goal/workspace/files, compact turn history,
-  referential follow-ups, queue persistence and auto-resume.
-- Chat queue with reorder/cancel, plan preview, review sub-agent, undo, per-tool
-  permissions and notification preferences.
+- Async chat jobs with idempotent sends, live token streaming, SSE reconnect and WorkManager completion.
+- Session continuity: server-backed per-tab goal/workspace/files, compact turn history, referential follow-ups, queue persistence and auto-resume.
+- Chat queue with reorder/cancel, plan preview, review sub-agent, undo, per-tool permissions and notification preferences.
 - File browser, download notifications, inline diffs, file chips and browser action.
-- Publish-ready: `.env` config, MIT LICENSE, SECURITY.md, CONTRIBUTING.md, CI workflow,
-  optional bridge-token auth, `PUBLISHING.md` and `NEEDS.md`.
+- Publish-ready: `.env` config, MIT LICENSE, SECURITY.md, CONTRIBUTING.md, CI workflow, optional bridge-token auth, `PUBLISHING.md` and `NEEDS.md`.
 
-## Server compatibility
-Requires a bridge exposing `/api/chat/jobs`, `/api/session-state`, `/api/plan`,
-`/api/review`, `/api/stats`, `/api/db/integrity` and optionally `/v1/chat/completions`.
+Server compatibility
+Requires a bridge exposing `/api/chat/jobs`, `/api/session-state`, `/api/plan`, `/api/review`, `/api/stats`, `/api/db/integrity` and optionally `/v1/chat/completions`.
