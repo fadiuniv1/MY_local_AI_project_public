@@ -124,6 +124,14 @@
     <string name="images_attached">מצורפות %1$d תמונות</string>
     <string name="detect_yolo">זהה (YOLO)</string>
     <string name="verified_by_tool">אומת על ידי תוצאת כלי</string>
+    <string name="working_agent">הסוכן מבצע כלים במחשב…</string>
+    <string name="working_status">עובד…</string>
+    <string name="waiting_status">ממתין…</string>
+    <string name="detecting_yolo">מזהה…</string>
+    <string name="model_fit_fits">מתאים לזיכרון</string>
+    <string name="model_fit_tight">צפוף בזיכרון</string>
+    <string name="model_fit_no_fit">גדול מדי לזיכרון</string>
+    <string name="low_ram_model">%1$s (כ־%2$s GB) עלול להחליף נתונים כשפנויים רק ~%3$s GB במחשב.</string>
     <string name="remove_image">הסרה</string>
     <string name="attach_image">צירוף תמונה לשיחה</string>
     <string name="dictate">הכתבת פקודה</string>

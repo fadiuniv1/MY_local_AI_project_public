@@ -62,6 +62,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -85,6 +91,26 @@ internal fun extractMentionedFilePaths(text: String): List<String> {
         .toList()
 }
 
+@Composable
+private fun WorkingPill(modelName: String?, elapsedSeconds: Long, queued: Boolean) {
+    val modelShort = modelName?.takeIf { it.isNotBlank() }?.removePrefix("hf.co/mradermacher/")?.removeSuffix(":latest")?.take(40)
+    val label = listOfNotNull(modelShort, if (elapsedSeconds > 0) "${elapsedSeconds}s" else null)
+        .joinToString(" · ")
+        .ifBlank { if (queued) "Waiting…" else "Working…" }
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = AppTokens.SurfaceOverlay,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Text(
+            text = "● $label",
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+            color = AppTokens.Info,
+        )
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChatMessageItem(
@@ -93,6 +119,7 @@ fun ChatMessageItem(
     onRunCode: (String) -> Unit = {},
     onResendPrompt: (String) -> Unit = {},
     terminalTheme: String = "Dracula",
+    modelName: String? = null,
     onToggleThinking: (String) -> Unit,
     onToggleAction: (String) -> Unit,
     onFileClick: (String) -> Unit = {},
@@ -113,6 +140,14 @@ fun ChatMessageItem(
     // Only real job/HTTP failures set this flag — ordinary prose containing "error"
     // must not turn into a retry/diagnose prompt.
     val hasError = message.isJobFailure
+    var tickNow by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(message.isStreaming) {
+        while (message.isStreaming) {
+            tickNow = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
+    val liveElapsedSeconds = ((tickNow - message.createdAt) / 1000).coerceAtLeast(0)
 
     // Absolute PC paths mentioned in the final answer become tappable preview chips.
     val mentionedFiles = remember(message.content) { extractMentionedFilePaths(message.content) }
@@ -275,12 +310,18 @@ fun ChatMessageItem(
                                 color = AppTokens.Info,
                             )
                             Text(
-                                text = "Agent is executing tools on PC...",
+                                text = stringResource(R.string.working_agent),
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontStyle = FontStyle.Italic,
                                     fontWeight = FontWeight.Medium,
                                 ),
                                 color = AppTokens.Info,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            WorkingPill(
+                                modelName = modelName ?: message.modelUsed,
+                                elapsedSeconds = maxOf(liveElapsedSeconds, message.elapsedSeconds ?: 0L),
+                                queued = false,
                             )
                         }
                     } else if (message.content.isBlank() && !message.isStreaming) {
@@ -313,9 +354,14 @@ fun ChatMessageItem(
                     }
                     // Single authoritative job progress — rendered even while the content is empty.
                     if (message.isStreaming && message.jobStatus != null) {
+                        WorkingPill(
+                            modelName = modelName ?: message.modelUsed,
+                            elapsedSeconds = maxOf(liveElapsedSeconds, message.elapsedSeconds ?: 0L),
+                            queued = message.jobStatus.equals("queued", true),
+                        )
                         Text(
                             text = buildString {
-                                append(if (message.jobStatus.equals("queued", true)) "Waiting…" else "Working…")
+                                append(if (message.jobStatus.equals("queued", true)) stringResource(R.string.waiting_status) else stringResource(R.string.working_status))
                                 message.elapsedSeconds?.let { append(" · ").append(it).append("s") }
                                 val event = message.latestEvent?.trim()
                                 if (!event.isNullOrBlank() && !event.startsWith("Working", ignoreCase = true)) {
@@ -399,7 +445,11 @@ fun ChatMessageItem(
                                 .fillMaxWidth()
                                 .padding(top = 6.dp)
                                 .heightIn(min = 44.dp)
-                                .clickable { toolsExpanded = !toolsExpanded },
+                                .clickable { toolsExpanded = !toolsExpanded }
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Button
+                                    stateDescription = if (toolsExpanded) "Expanded" else "Collapsed"
+                                },
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -590,6 +640,30 @@ private fun AssistantMeta(message: ChatMessage) {
             Spacer(Modifier.width(8.dp))
             Text(
                 text = "took " + formatDuration(seconds),
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                color = AppTokens.TextFaint,
+            )
+        }
+        message.modelUsed?.takeIf { it.isNotBlank() }?.let { model ->
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = model.removePrefix("hf.co/mradermacher/").removeSuffix(":latest").take(40),
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                color = AppTokens.TextFaint,
+            )
+        }
+        if (message.toolResults.isNotEmpty()) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "${message.toolResults.size} ${if (message.toolResults.size == 1) "tool" else "tools"}",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                color = AppTokens.TextFaint,
+            )
+        }
+        message.tokenCount?.takeIf { it > 0 }?.let { tokens ->
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "$tokens tok",
                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
                 color = AppTokens.TextFaint,
             )
@@ -875,7 +949,11 @@ fun ThinkingBlock(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onToggle() },
+                .clickable { onToggle() }
+                .semantics(mergeDescendants = true) {
+                    role = Role.Button
+                    stateDescription = if (isExpanded) "Expanded" else "Collapsed"
+                },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {

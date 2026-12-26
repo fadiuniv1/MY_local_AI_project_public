@@ -113,6 +113,9 @@ import com.example.mylocalai.model.DesktopRequest
 import com.example.mylocalai.notification.AppVisibility
 import com.example.mylocalai.ui.theme.MYLocalAITheme
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.example.mylocalai.R
 import kotlinx.coroutines.launch
 
@@ -391,6 +394,9 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 hermesAvailable = uiState.hermesAvailable,
                 hermesModel = uiState.hermesModel,
                 queuedCount = uiState.queuedCount,
+                modelSizes = uiState.modelSizes,
+                availableMemoryBytes = uiState.serverHealthMetrics?.availableMemoryBytes,
+                isDetectingYolo = uiState.isDetectingYolo,
                 onInputTextChange = { viewModel.updateInputText(it) },
                 onSendClick = {
                     focusManager.clearFocus()
@@ -445,7 +451,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 (!uiState.isConnected && uiState.isStreaming)) {
                 Surface(
                     color = MaterialTheme.colorScheme.tertiaryContainer,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
                 ) {
                     Text(
                         text = stringResource(
@@ -493,13 +499,14 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
             }
 
             val health = uiState.serverHealthMetrics
-            val lowMemory = health?.availableMemoryBytes?.let { it < 1_073_741_824L } == true
+            val lowMemory = health?.availableMemoryBytes?.let { it < 1_288_490_188L } == true
             val stuck = (health?.staleTaskHeartbeats ?: 0) > 0
             if (lowMemory || stuck) {
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .semantics { liveRegion = LiveRegionMode.Polite }
                         .clickable { viewModel.openSystemStats() }
                 ) {
                     val lowRamText = stringResource(R.string.low_ram)
@@ -587,6 +594,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                             onRunCode = { submitPrompt(it) },
                             onResendPrompt = { viewModel.updateInputText(it) },
                             terminalTheme = uiState.terminalTheme,
+                            modelName = uiState.selectedModel,
                             onToggleThinking = { messageId ->
                                 viewModel.toggleThinkingExpanded(messageId)
                             },

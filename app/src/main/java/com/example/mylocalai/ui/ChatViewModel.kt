@@ -123,6 +123,7 @@ data class ChatUiState(
     val sessionSearchQuery: String = "",
     val messages: List<ChatMessage> = emptyList(),
     val availableModels: List<String> = listOf("qwen3.5:4b", "huihui-qwen3.5-4b-abliterated:latest", "qwen2.5-coder:1.5b", "llama3.2:3b"),
+    val modelSizes: Map<String, Long> = emptyMap(),
     val selectedModel: String = "qwen3.5:4b",
     val agentEngine: AgentEngine = AgentEngine.HERMES,
     val availableAgents: List<AgentInfo> = emptyList(),
@@ -161,6 +162,7 @@ data class ChatUiState(
     val canRetryUpload: Boolean = false,
     val inputText: String = "",
     val pendingChatImages: List<String> = emptyList(),
+    val isDetectingYolo: Boolean = false,
     val systemPrompt: String = PreferencesRepository.DEFAULT_SYSTEM_PROMPT,
     val showSettingsDialog: Boolean = false,
     val showStatsDialog: Boolean = false,
@@ -1011,6 +1013,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         isFetchingModels = false
                     )
                 }
+                val sizes = chatRepository.fetchModelSizes(targetUrl, refresh).getOrDefault(emptyMap())
+                if (sizes.isNotEmpty()) _uiState.update { it.copy(modelSizes = sizes) }
                 recordBridgeResult(true)
                 _uiState.update { it.copy(isCheckingConnection = false) }
                 preferencesRepository.saveSelectedModel(_uiState.value.selectedModel)
@@ -1262,8 +1266,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { it.copy(errorMessage = "Wait for the current response before running YOLO detection.") }
             return
         }
+        if (_uiState.value.isDetectingYolo) return
         val baseUrl = _uiState.value.agentBaseUrl
         val sessionId = _uiState.value.sessionId
+        _uiState.update { it.copy(isDetectingYolo = true) }
         viewModelScope.launch {
             val result = chatRepository.detectObjectsYolo(baseUrl, images)
             val text = result.fold(
@@ -1276,7 +1282,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             )
             chatRepository.saveMessage(sessionId, msg)
             _uiState.update { state ->
-                state.copy(messages = state.messages + msg, errorMessage = result.exceptionOrNull()?.displayMessage("YOLO detection failed"))
+                state.copy(messages = state.messages + msg, isDetectingYolo = false, errorMessage = result.exceptionOrNull()?.displayMessage("YOLO detection failed"))
             }
         }
     }
@@ -2276,6 +2282,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         put("r", r)
                         put("t", text)
                         put("ts", m.createdAt)
+                        val metaText = listOfNotNull(
+                            m.modelUsed?.takeIf { it.isNotBlank() }?.let { it.removePrefix("hf.co/mradermacher/").removeSuffix(":latest").take(40) },
+                            m.elapsedSeconds?.takeIf { it > 0 }?.let { "${it}s" },
+                            if (m.toolResults.isNotEmpty()) "${m.toolResults.size} ${if (m.toolResults.size == 1) "tool" else "tools"}" else null,
+                            m.tokenCount?.takeIf { it > 0 }?.let { "$it tok" },
+                        ).joinToString(" · ")
+                        if (metaText.isNotBlank()) put("meta", metaText)
+                        m.modelUsed?.takeIf { it.isNotBlank() }?.let { put("modelUsed", it) }
+                        m.tokenCount?.takeIf { it > 0 }?.let { put("tokenCount", it) }
+                        m.verifiedByTool?.let { put("verifiedByTool", it) }
+                        m.elapsedSeconds?.takeIf { it > 0 }?.let { put("elapsedSeconds", it) }
                     })
                 }
                 val chatObj = com.example.mylocalai.util.CommandCenterChatStoreLogic.buildPushChatObject(
@@ -2365,7 +2382,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 else -> "assistant"
                             }
                             val ts = m.optLong("ts", updated + i)
-                            add(ChatMessage(role = role, content = text, createdAt = ts))
+                            add(ChatMessage(
+                                role = role, content = text, createdAt = ts,
+                                modelUsed = m.optString("modelUsed").takeIf { it.isNotBlank() },
+                                tokenCount = m.optInt("tokenCount").takeIf { it > 0 },
+                                verifiedByTool = if (m.has("verifiedByTool")) m.optBoolean("verifiedByTool") else null,
+                                elapsedSeconds = m.optLong("elapsedSeconds").takeIf { it > 0 },
+                            ))
                         }
                     }
                     if (mapped.isNotEmpty()) {
@@ -3551,7 +3574,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val queueWait = response.ollama?.get("ollama_queue_wait_ms")
                 ?.takeUnless { it.isJsonNull } ?: response.ollama_queue_wait_ms?.takeUnless { it.isJsonNull }
             queueWait?.let { add("Ollama queue wait: ${it.asString} ms") }
-            response.ollama?.takeIf { it.size() > 0 }?.let { add("Ollama metrics: $it") }
+            ollamaTokenCount(response.ollama)?.let { add("Tokens: $it") }
         }.joinToString("\n")
         val chatDebug = listOfNotNull(
             response.model_used?.takeIf { it.isNotBlank() }?.let { "model=$it" },
@@ -3578,6 +3601,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         delegatedSummary = primaryTaskOffer?.let { offer ->
                             "Status: ${offer.status} · Phase: ${offer.phase.ifBlank { "—" }}"
                         },
+                        modelUsed = response.model_used?.takeIf { it.isNotBlank() },
+                        tokenCount = ollamaTokenCount(response.ollama),
+                        verifiedByTool = response.grounded_by_tool,
                     ) else message
                 },
                 isStreaming = if (requestGeneration == null || requestGeneration == activeRequestGeneration)
@@ -3586,6 +3612,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 agentChatRetryBaseUrl = null,
             )
         }
+    }
+
+    private fun ollamaTokenCount(ollama: com.google.gson.JsonObject?): Int? {
+        if (ollama == null) return null
+        val prompt = runCatching { ollama.get("prompt_eval_count")?.asInt }.getOrNull() ?: 0
+        val eval = runCatching { ollama.get("eval_count")?.asInt }.getOrNull() ?: 0
+        return (prompt + eval).takeIf { it > 0 }
     }
 
     private suspend fun runAgentChatJobFlow(
@@ -4069,6 +4102,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                             isJobFailure = false,
                                             jobStatus = null,
                                             elapsedSeconds = effectiveElapsed?.toLong(),
+                                            modelUsed = status.response?.model_used?.takeIf { it.isNotBlank() },
+                                            tokenCount = ollamaTokenCount(status.response?.ollama),
+                                            verifiedByTool = status.response?.grounded_by_tool,
                                             actionSummary = appendLine(msg.actionSummary, "Cached on the PC as job $requestId"),
                                         ) else msg
                                     },

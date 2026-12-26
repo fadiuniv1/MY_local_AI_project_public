@@ -124,6 +124,14 @@
     <string name="images_attached">تم إرفاق %1$d صورة</string>
     <string name="detect_yolo">اكتشف (YOLO)</string>
     <string name="verified_by_tool">تم التحقق بواسطة نتيجة الأداة</string>
+    <string name="working_agent">الوكيل ينفّذ الأدوات على الحاسوب…</string>
+    <string name="working_status">جارٍ العمل…</string>
+    <string name="waiting_status">في الانتظار…</string>
+    <string name="detecting_yolo">جارٍ الاكتشاف…</string>
+    <string name="model_fit_fits">يناسب الذاكرة</string>
+    <string name="model_fit_tight">ضيق على الذاكرة</string>
+    <string name="model_fit_no_fit">كبير جدًا على الذاكرة</string>
+    <string name="low_ram_model">%1$s (حوالي %2$s GB) قد يبدّل البيانات مع توفّر ~%3$s GB فقط على الحاسوب.</string>
     <string name="remove_image">إزالة</string>
     <string name="attach_image">إرفاق صورة بالمحادثة</string>
     <string name="dictate">إملاء أمر</string>

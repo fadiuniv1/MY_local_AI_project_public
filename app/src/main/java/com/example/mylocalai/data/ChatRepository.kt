@@ -614,6 +614,33 @@ class ChatRepository(context: Context) {
         }
     }
 
+    suspend fun fetchModelSizes(baseUrl: String, refresh: Boolean = false): Result<Map<String, Long>> = withContext(Dispatchers.IO) {
+        val cleanUrl = baseUrl.trim().removeSuffix("/")
+        val request = runCatching {
+            Request.Builder().url("$cleanUrl/api/tags?refresh=$refresh").get().build()
+        }.getOrElse { return@withContext Result.failure(it) }
+        try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@withContext Result.failure(Exception("HTTP Error: ${response.code}"))
+                }
+                val bodyString = response.body?.string()
+                    ?: return@withContext Result.failure(Exception("Empty response body"))
+                val modelsArray = JSONObject(bodyString).optJSONArray("models") ?: JSONArray()
+                val sizes = mutableMapOf<String, Long>()
+                for (i in 0 until modelsArray.length()) {
+                    val modelObj = modelsArray.optJSONObject(i) ?: continue
+                    val name = modelObj.optString("name", "").ifBlank { modelObj.optString("model", "") }
+                    val size = modelObj.optLong("size", 0L)
+                    if (name.isNotBlank() && size > 0) sizes[name] = size
+                }
+                Result.success(sizes)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun probeBaseUrl(baseUrl: String): Result<Unit> = withContext(Dispatchers.IO) {
         val cleanUrl = baseUrl.trim().removeSuffix("/")
         val request = runCatching {

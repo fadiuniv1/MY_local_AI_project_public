@@ -55,6 +55,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,6 +98,9 @@ fun BottomInputBar(
     uploadProgress: Float? = null,
     connectionMode: ConnectionMode = ConnectionMode.AGENT,
     availableModels: List<String> = emptyList(),
+    modelSizes: Map<String, Long> = emptyMap(),
+    availableMemoryBytes: Long? = null,
+    isDetectingYolo: Boolean = false,
     selectedModel: String = "",
     isFetchingModels: Boolean = false,
     agentEngine: AgentEngine = AgentEngine.HERMES,
@@ -156,12 +162,12 @@ fun BottomInputBar(
                     )
                     Spacer(Modifier.weight(1f))
                     Text(
-                        stringResource(R.string.detect_yolo),
+                        text = if (isDetectingYolo) stringResource(R.string.detecting_yolo) else stringResource(R.string.detect_yolo),
                         modifier = Modifier
                             .heightIn(min = 44.dp)
-                            .clickable(onClick = onDetectObjectsClick)
+                            .clickable(enabled = !isDetectingYolo && !isStreaming, onClick = onDetectObjectsClick)
                             .padding(horizontal = 8.dp, vertical = 10.dp),
-                        color = AppTokens.Accent,
+                        color = if (isDetectingYolo || isStreaming) AppTokens.TextFaint else AppTokens.Accent,
                         style = MaterialTheme.typography.labelMedium,
                     )
                     Text(
@@ -339,6 +345,24 @@ fun BottomInputBar(
                             Spacer(Modifier.width(4.dp))
                         }
 
+                        val selectedSizeGib = modelSizes[selectedModel]?.let { it / 1073741824.0 }
+                        val freeGib = availableMemoryBytes?.let { it / 1073741824.0 }
+                        if (selectedSizeGib != null && freeGib != null && selectedSizeGib >= 4.5 && freeGib < 1.2) {
+                            Text(
+                                text = stringResource(
+                                    R.string.low_ram_model,
+                                    selectedModel.substringBefore(":"),
+                                    String.format("%.1f", selectedSizeGib),
+                                    String.format("%.1f", freeGib),
+                                ),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                                color = AppTokens.Warning,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp)
+                                    .semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
                         Box(modifier = Modifier.weight(1f)) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
@@ -395,11 +419,28 @@ fun BottomInputBar(
                                 for (model in availableModels) {
                                     DropdownMenuItem(
                                         text = {
-                                            Text(
-                                                text = model,
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AppMono),
-                                                fontWeight = if (model == selectedModel) FontWeight.SemiBold else FontWeight.Normal,
-                                            )
+                                            Column {
+                                                Text(
+                                                    text = model,
+                                                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AppMono),
+                                                    fontWeight = if (model == selectedModel) FontWeight.SemiBold else FontWeight.Normal,
+                                                )
+                                                modelSizes[model]?.let { sizeBytes ->
+                                                    val sizeGib = sizeBytes / 1073741824.0
+                                                    val freeGib = availableMemoryBytes?.let { it / 1073741824.0 }
+                                                    val fit = when {
+                                                        freeGib == null -> ""
+                                                        sizeGib + 1.0 <= freeGib -> stringResource(R.string.model_fit_fits)
+                                                        sizeGib <= freeGib -> stringResource(R.string.model_fit_tight)
+                                                        else -> stringResource(R.string.model_fit_no_fit)
+                                                    }
+                                                    Text(
+                                                        text = String.format("%.1f GB", sizeGib) + if (fit.isNotBlank()) " · $fit" else "",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = AppTokens.TextMuted,
+                                                    )
+                                                }
+                                            }
                                         },
                                         onClick = {
                                             onModelSelected(model)
