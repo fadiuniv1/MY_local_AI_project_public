@@ -1,4 +1,4 @@
-successfully downloaded text file (SHA: 9aea3a6e8c2671946b58d1e0b55ab6cd2fbdfc04)# Local Inference Runtime Comparison Design
+# Local Inference Runtime Comparison Design
 
 ## Intent
 

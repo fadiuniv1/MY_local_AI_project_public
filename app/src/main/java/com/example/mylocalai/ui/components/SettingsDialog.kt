@@ -1,4 +1,4 @@
-successfully downloaded text file (SHA: 92bea86869cf4a9c55e8b089933f31e675a14787)package com.example.mylocalai.ui.components
+package com.example.mylocalai.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement

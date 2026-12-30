@@ -1,4 +1,4 @@
-successfully downloaded text file (SHA: e7f44861d2fcd059ae9669ee6ddf10b31b402a2e)package com.example.mylocalai.util
+package com.example.mylocalai.util
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
