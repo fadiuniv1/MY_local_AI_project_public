@@ -1,4 +1,4 @@
-# Inputs still needed from the user (2026-12-03)
+successfully downloaded text file (SHA: 5765b881aee584c505462cfc33d651c144449433)# Inputs still needed from the user (2026-12-03)
 
 Code-side items are implemented, tested, and published where noted. Remaining items need you.
 
@@ -17,7 +17,7 @@ Both old repos are archived, so the original names are effectively free. Renamin
 Account-level setting, not repo-level. Confirm in GitHub Settings -> Security.
 
 ## 4. Host ops: reconcile live agent-bridge clone
-Live Ubuntu server `100.67.146.29:8081` was redeployed with the minimal disk-total
+Live Ubuntu server `100.64.0.1:8081` was redeployed with the minimal disk-total
 `/api/health` fix and verified healthy. The host clone at `/home/snow/agent-bridge`
 is `fadiuniv1/agent-bridge` (not the public repo), on `main` ahead 1 with local
 modifications/untracked files. Sync or clean it deliberately without discarding local work.
