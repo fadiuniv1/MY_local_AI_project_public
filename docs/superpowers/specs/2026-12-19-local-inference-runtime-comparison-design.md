@@ -1,4 +1,4 @@
-# Local Inference Runtime Comparison Design
+successfully downloaded text file (SHA: 9aea3a6e8c2671946b58d1e0b55ab6cd2fbdfc04)# Local Inference Runtime Comparison Design
 
 ## Intent
 
@@ -29,10 +29,10 @@ Determine whether Edge0 or smolmaxxing improves MYlocalAI's existing Ollama setu
 
 ## Current evidence
 
-- Bridge `http://100.67.146.29:8081` returns healthy `/api/health` and `/api/diagnostics`; Ollama check returns HTTP 200.
+- Bridge `http://100.64.0.1:8081` returns healthy `/api/health` and `/api/diagnostics`; Ollama check returns HTTP 200.
 - Ollama catalog lists 17 installed entries, including Gemma 4, Qwen 3.5, Ministral, Llama 3.x, and Qwen 2.5 Coder models.
 - Bridge host diagnostics report 7.65 GB total RAM, about 5.6 GB available at inspection, 116.7 GB free on root/home filesystem, 8 logical CPUs, and no active Bridge workers. GPU and CPU model are not yet known.
-- SSH public-key auth from workstation currently fails for `fadiu@100.67.146.29`; user is restoring access.
+- SSH public-key auth from workstation currently fails for `fadiu@100.64.0.1`; user is restoring access.
 - Edge0's latest 120B/145B models are unsuitable for this host-class pilot. Its legacy `edge0-35b` has a CPU build and OpenAI-compatible local server. Upstream docs state roughly 18 GB original weights and 20 GB converted assets, plus temporary conversion space; published CPU reference is a different 32 GB Windows machine, not this host.
 - smolmaxxing is a patched `llama.cpp`; documented performance work centers on ARM NEON devices. x86_64 benefit on this host is unproven and must be a low-cost compatibility probe before any large model transfer.
 
