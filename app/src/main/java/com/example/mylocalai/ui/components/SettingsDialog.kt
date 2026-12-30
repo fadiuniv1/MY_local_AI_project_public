@@ -1,4 +1,4 @@
-package com.example.mylocalai.ui.components
+successfully downloaded text file (SHA: 92bea86869cf4a9c55e8b089933f31e675a14787)package com.example.mylocalai.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -610,7 +610,7 @@ fun SettingsDialog(
                     val normalizedPureChatUrl = BaseUrl.normalize(pureChatUrl)
                     val normalizedCommandCenterUrl = BaseUrl.normalize(commandCenterUrl)
                     if (normalizedAgentUrl == null || normalizedPureChatUrl == null) {
-                        urlError = "Enter a valid http:// or https:// URL, for example http://100.67.146.29:8081."
+                        urlError = "Enter a valid http:// or https:// URL, for example http://100.64.0.1:8081."
                         activeTab = SettingsTab.GENERAL
                         query = ""
                     } else {
