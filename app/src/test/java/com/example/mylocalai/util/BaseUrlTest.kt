@@ -1,4 +1,4 @@
-package com.example.mylocalai.util
+successfully downloaded text file (SHA: e7f44861d2fcd059ae9669ee6ddf10b31b402a2e)package com.example.mylocalai.util
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -8,7 +8,7 @@ class BaseUrlTest {
 
     @Test
     fun missingScheme_getsHttpPrefix() {
-        assertEquals("http://100.67.146.29:8081", BaseUrl.normalize("100.67.146.29:8081"))
+        assertEquals("http://100.64.0.1:8081", BaseUrl.normalize("100.64.0.1:8081"))
     }
 
     @Test
