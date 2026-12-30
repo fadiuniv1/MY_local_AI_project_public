@@ -26,7 +26,7 @@
   - Scratch worktree `/tmp/ab-test` and temp scripts removed.
 
 ## Blocked / manual
-- [~] **P6 - Android device install & smoke test:** device connected (`JNGYUOHU49N7D6JV`) and latest debug APK installed/launched. Still needs manual on-device tap smoke: run `"check jawlany.com security headers"` in app, test image attach + vision answer, test `Detect (YOLO)`, and cross-test Clear/Delete propagation both ways.
+- [~] **P6 - Android device install & smoke test:** device connected (`<android-device-id>`) and latest debug APK installed/launched. Still needs manual on-device tap smoke: run `"check jawlany.com security headers"` in app, test image attach + vision answer, test `Detect (YOLO)`, and cross-test Clear/Delete propagation both ways.
 
 ## Follow-up plans (next)
 - [x] **P8 - Bridge scan latency:** optimized live. Simple header/status scans now reuse server-side prefetch evidence, skip tool loop, use compact prompt and lower predict budget. Real smoke `"check jawlany.com security headers"`: ~57s end-to-end (down from ~243.7s), one prefetch fetch, no extra model re-fetch. Evidence remained live/observed.

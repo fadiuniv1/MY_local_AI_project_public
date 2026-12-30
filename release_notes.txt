@@ -25,6 +25,6 @@
 
 ## General
 - All unit tests pass; build and APK installation successful.
-- Phone device `JNGYUOHU49N7D6JV` connected and app installed.
+- Phone device `<android-device-id>` connected and app installed.
 - Bridge health: 200 OK.
 - Portal health: 200 OK; regression tests pass.

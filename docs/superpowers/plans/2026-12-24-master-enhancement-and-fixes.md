@@ -6,7 +6,7 @@
 
 **Architecture:** Treat `agent-bridge` (`:8081`) as execution truth, Command Center (`:8888`) `/api/chat-store` as thread mirror, and `MYlocalAI` Android Room DB as local client state with timestamp-preserving merges. Every fix is grounded in live log/runtime evidence collected on `2026-12-24`.
 
-**Tech Stack:** Python/FastAPI (`server.py`, `portal.py`), Kotlin/Jetpack Compose/Room (`MYlocalAI`), ADB (`JNGYUOHU49N7D6JV`).
+**Tech Stack:** Python/FastAPI (`server.py`, `portal.py`), Kotlin/Jetpack Compose/Room (`MYlocalAI`), ADB (`<android-device-id>`).
 
 ## Global Constraints
 - Keep `8888` canonical and `8899` (`portal-test.service`) running for comparison.
@@ -50,7 +50,7 @@
 - [ ] **Step 1:** Lighten `AppTokens.TextFaint` from `0xFF7F849C` to `0xFF9399B2` (achieves >= `5.1:1` on `SurfaceRaised` `0xFF26263A` and `5.8:1` on `SurfaceBase` `0xFF1E1E2E`).
 - [ ] **Step 2:** In `BottomInputBar.kt`, add `heightIn(min = 44.dp)` to clickable chips (`Clear images`, `Queue`, `Model`, `Engine`, `Clear`) so every interactive target meets >= `44dp`.
 - [ ] **Step 3:** Add a lightweight `lastCommandCenterSyncAt` / `syncStatusText` indicator in `ChatUiState` + `HealthDiagnosticsDialog` so users see when the chat was last mirrored to `:8888`.
-- [ ] **Step 4:** Build (`.\gradlew.bat :app:assembleDebug`), install on `JNGYUOHU49N7D6JV`, launch `MainActivity`, and verify clean `logcat` (no `AndroidRuntime` errors).
+- [ ] **Step 4:** Build (`.\gradlew.bat :app:assembleDebug`), install on `<android-device-id>`, launch `MainActivity`, and verify clean `logcat` (no `AndroidRuntime` errors).
 
 ---
 
@@ -63,7 +63,7 @@
 
 - [ ] **Step 1:** Add `upsertSessionPreservingTimestamps` and `insertMessagesIgnoreDuplicates` in `ChatDao.kt` / `LocalChatRepository.kt` (never calling `saveMessage()` which overwrites `createdAt`).
 - [ ] **Step 2:** Add `pullFromCommandCenter()` in `ChatViewModel.kt` that skips any session with an active/pending/queued bridge job (`pending`/`watch`/`queue` non-empty) and merges only newer/missing messages.
-- [ ] **Step 3:** Build, install on `JNGYUOHU49N7D6JV`, smoke-test prompt send + Command Center visibility + app rotation/reopen, then commit & push `feat/agent-engine-selector`.
+- [ ] **Step 3:** Build, install on `<android-device-id>`, smoke-test prompt send + Command Center visibility + app rotation/reopen, then commit & push `feat/agent-engine-selector`.
 
 ---
 
