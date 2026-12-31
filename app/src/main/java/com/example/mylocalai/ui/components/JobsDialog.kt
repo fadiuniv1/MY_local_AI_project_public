@@ -328,7 +328,7 @@ private fun JobItemCard(
 
             if (outputText.isNotBlank()) {
                 Surface(
-                    color = Color(0xFF0F111A), // Sleek terminal dark
+                    color = AppTokens.BgDeep, // Sleek terminal dark
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -343,7 +343,7 @@ private fun JobItemCard(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF7982A9)
+                                    color = AppTokens.TextFaint
                                 )
                             )
                             if (job.exit_code != null) {
@@ -358,7 +358,7 @@ private fun JobItemCard(
                             }
                         }
                         HorizontalDivider(
-                            color = Color(0xFF23283B),
+                            color = AppTokens.BorderSubtle,
                             modifier = Modifier.padding(vertical = 4.dp)
                         )
                         Box(
@@ -374,7 +374,7 @@ private fun JobItemCard(
                                     fontFamily = AppMono,
                                     fontSize = 11.sp,
                                     lineHeight = 15.sp,
-                                    color = Color(0xFFCDD6F4)
+                                    color = AppTokens.TextBase
                                 )
                             )
                         }

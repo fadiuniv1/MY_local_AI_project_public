@@ -18,6 +18,14 @@ object CommandCenterChatStoreLogic {
         return deleted != null && deleted.has(sessionId)
     }
 
+    /** Command Center stores reasoning in the `th` field on assistant messages. */
+    fun putThinking(message: JSONObject, thinking: String) {
+        val clean = thinking.trim()
+        if (clean.isNotBlank()) message.put("th", clean)
+    }
+
+    fun getThinking(message: JSONObject): String = message.optString("th", "").trim()
+
     fun buildPushChatObject(
         sessionId: String,
         title: String,

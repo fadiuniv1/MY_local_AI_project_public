@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,6 +43,8 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
@@ -142,22 +145,6 @@ class MainActivity : ComponentActivity() {
         AppVisibility.isForeground = true
     }
 
-    override fun onSaveInstanceState(outBundle: Bundle) {
-        // Save pending job state so it can survive configuration changes and restarts
-        val uiState = appViewModel.uiState.value
-        if (uiState.isStreaming || uiState.messages.isNotEmpty()) {
-            // Save the current request ID if we have an active chat job
-            val requestId = uiState.lastChatJobId
-            val sessionId = uiState.sessionId
-            if (requestId != null && sessionId != null) {
-                outBundle.putString("pending_request_id", requestId)
-                outBundle.putString("pending_session_id", sessionId)
-                outBundle.putString("pending_base_url", uiState.agentBaseUrl)
-            }
-        }
-        super.onSaveInstanceState(outBundle)
-    }
-
     override fun onStop() {
         AppVisibility.isForeground = false
         super.onStop()
@@ -171,15 +158,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Restore pending job state from previous configuration or restart
-        savedInstanceState?.let { bundle ->
-            val requestId = bundle.getString("pending_request_id")
-            val sessionId = bundle.getString("pending_session_id")
-            val baseUrl = bundle.getString("pending_base_url")
-            if (requestId != null && sessionId != null) {
-                viewModel.onRestorePendingJob(requestId, sessionId, baseUrl)
-            }
-        }
         NotificationTarget.setFrom(intent)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         enableEdgeToEdge()
@@ -253,6 +231,28 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 viewModel.sendMessage()
             }
         }
+    }
+
+    val pairQrLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val data = result.data ?: return@rememberLauncherForActivityResult
+            val bridge = data.getStringExtra(com.example.mylocalai.ui.components.PairingScannerActivity.EXTRA_BRIDGE).orEmpty()
+            val portal = data.getStringExtra(com.example.mylocalai.ui.components.PairingScannerActivity.EXTRA_PORTAL).orEmpty()
+            val pure = data.getStringExtra(com.example.mylocalai.ui.components.PairingScannerActivity.EXTRA_PURE_CHAT).orEmpty()
+            if (com.example.mylocalai.util.PairingQrParser.isAllowedUrl(bridge)) {
+                viewModel.applyPairing(bridge, pure.ifBlank { bridge.replace(Regex(":\\d+$"), ":11434") }, portal)
+            }
+        }
+    }
+    val launchPairScanner = {
+        pairQrLauncher.launch(Intent(context, com.example.mylocalai.ui.components.PairingScannerActivity::class.java).apply {
+            putExtra(
+                com.example.mylocalai.ui.components.PairingScannerActivity.EXTRA_INITIAL_BRIDGE,
+                uiState.agentBaseUrl,
+            )
+        })
     }
 
     // System File Picker Launcher
@@ -391,6 +391,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 sessionTitle = uiState.sessions.firstOrNull { it.sessionId == uiState.sessionId }?.title,
                 runningJobCount = uiState.runningJobCount,
                 queuedJobCount = uiState.queuedJobCount,
+                lastCommandCenterSyncAt = uiState.lastCommandCenterSyncAt,
                 onNewChatClick = { viewModel.createNewSession() },
                 onStatsClick = { viewModel.openSystemStats() },
                 onLogsClick = { viewModel.openServerLogs() },
@@ -418,8 +419,10 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 agentEngine = uiState.agentEngine,
                 hermesAvailable = uiState.hermesAvailable,
                 hermesModel = uiState.hermesModel,
+                thinkEffort = uiState.thinkEffort,
                 queuedCount = uiState.queuedCount,
                 modelSizes = uiState.modelSizes,
+                modelCatalog = uiState.modelCatalog,
                 availableMemoryBytes = uiState.serverHealthMetrics?.availableMemoryBytes,
                 isDetectingYolo = uiState.isDetectingYolo,
                 onInputTextChange = { viewModel.updateInputText(it) },
@@ -461,6 +464,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 onModeToggle = { viewModel.setConnectionMode(it) },
                 onModelSelected = { viewModel.selectModel(it) },
                 onAgentEngineSelected = { viewModel.selectAgentEngine(it) },
+                onThinkEffortSelected = { viewModel.selectThinkEffort(it) },
                 onQueueClick = { viewModel.openQueueDialog() },
                 modifier = Modifier,
             )
@@ -509,17 +513,28 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                             viewModel.clearFileDownloadStatus()
                         }
                 ) {
-                    Text(
-                        text = when {
-                            uiState.isDownloadingRemoteFile -> "↓ Downloading ${uiState.downloadingFileName ?: "file"}…"
-                            isError -> "⚠ ${uiState.fileDownloadError}"
-                            else -> "✓ ${uiState.fileDownloadMessage}"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isError) MaterialTheme.colorScheme.onErrorContainer
-                                else MaterialTheme.colorScheme.onTertiaryContainer,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    )
+                    ) {
+                        val statusIcon = when {
+                            uiState.isDownloadingRemoteFile -> Icons.Default.ArrowDownward
+                            isError -> Icons.Default.WarningAmber
+                            else -> Icons.Default.CheckCircle
+                        }
+                        Icon(statusIcon, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = when {
+                                uiState.isDownloadingRemoteFile -> "Downloading ${uiState.downloadingFileName ?: "file"}…"
+                                isError -> uiState.fileDownloadError.orEmpty()
+                                else -> uiState.fileDownloadMessage.orEmpty()
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isError) MaterialTheme.colorScheme.onErrorContainer
+                                    else MaterialTheme.colorScheme.onTertiaryContainer,
+                        )
+                    }
                 }
             }
 
@@ -537,18 +552,27 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                     val lowRamText = stringResource(R.string.low_ram)
                     val stuckText = stringResource(R.string.stuck_worker)
                     val detailsText = stringResource(R.string.health_warning, "")
-                    Text(
-                        text = buildString {
-                            append("⚠ ")
-                            if (lowMemory) append(lowRamText)
-                            if (lowMemory && stuck) append(" · ")
-                            if (stuck) append(stuckText)
-                            append(detailsText)
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.WarningAmber,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = buildString {
+                                if (lowMemory) append(lowRamText)
+                                if (lowMemory && stuck) append(" · ")
+                                if (stuck) append(stuckText)
+                                append(detailsText)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                    }
                 }
             }
             Box(modifier = Modifier.fillMaxSize().weight(1f)) {
@@ -563,6 +587,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                     onOpenStatsClick = { viewModel.openSystemStats() },
                     onOpenPaletteClick = { showCommandPalette = true },
                     onOpenSettingsClick = { viewModel.openSettings() },
+                    onScanPairQr = launchPairScanner,
                     onContinueTask = { viewModel.continueLastTask() },
                     canContinueTask = uiState.sessionTaskInfo[uiState.sessionId]?.goal?.isNotBlank() == true
                 )
@@ -620,6 +645,8 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                             onResendPrompt = { viewModel.updateInputText(it) },
                             terminalTheme = uiState.terminalTheme,
                             modelName = uiState.selectedModel,
+                            effectiveCtx = uiState.modelCatalog[uiState.selectedModel]?.effectiveCtx ?: 8192,
+                            thinkOpen = uiState.thinkOpen,
                             onToggleThinking = { messageId ->
                                 viewModel.toggleThinkingExpanded(messageId)
                             },
@@ -637,6 +664,9 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                             },
                             onRetryStrongClick = { messageId ->
                                 viewModel.retryOnStrong(messageId)
+                            },
+                            onDeepRetryClick = {
+                                viewModel.retryWithHighReasoning(message.id)
                             },
                             onDeleteClick = { messageId ->
                                 viewModel.deleteChatMessage(messageId)
@@ -791,6 +821,7 @@ fun MainScreen(viewModel: ChatViewModel = viewModel()) {
                 showAboutDialog = true
             },
             onCommandCenterUrlSave = { viewModel.saveCommandCenterUrl(it) },
+            onScanPairQr = launchPairScanner,
             onSave = { mode, agentUrl, pureChatUrl, systemPrompt, model, terminalTheme ->
                 viewModel.saveSettings(mode, agentUrl, pureChatUrl, systemPrompt, model, terminalTheme)
             }

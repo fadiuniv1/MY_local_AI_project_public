@@ -11,7 +11,7 @@ import com.example.mylocalai.model.ChatMessage
  * so both call sites and the JVM tests agree on the exact payload.
  */
 object ChatHistoryBudget {
-    const val DEFAULT_MAX_CHARS = 6000
+    const val DEFAULT_MAX_CHARS = 8000
     const val USER_MESSAGE_CAP = 2000
     const val ASSISTANT_MESSAGE_CAP = 1200
 

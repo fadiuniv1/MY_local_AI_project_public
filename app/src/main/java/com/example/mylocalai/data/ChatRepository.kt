@@ -268,6 +268,33 @@ class ChatRepository(context: Context) {
         }
     }
 
+    suspend fun verifyPairingCode(baseUrl: String, code: String): Result<com.example.mylocalai.util.PairingInfo> = withContext(Dispatchers.IO) {
+        val cleanUrl = baseUrl.trim().removeSuffix("/")
+        if (!com.example.mylocalai.util.PairingQrParser.isAllowedUrl(cleanUrl)) {
+            return@withContext Result.failure(IllegalArgumentException("Bridge URL is not a private or Tailscale address"))
+        }
+        val body = org.json.JSONObject().put("code", code.trim().uppercase()).toString()
+            .toRequestBody("application/json".toMediaType())
+        val request = runCatching {
+            Request.Builder().url("$cleanUrl/api/pair/verify").post(body).apply {
+                com.example.mylocalai.data.remote.RetrofitClient.tokenFor(cleanUrl)?.let { header("X-Bridge-Token", it) }
+            }.build()
+        }.getOrElse { return@withContext Result.failure(it) }
+        try {
+            client.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    return@withContext Result.failure(Exception("HTTP ${response.code}: ${text.take(160)}"))
+                }
+                val info = com.example.mylocalai.util.PairingQrParser.parseVerifyResponse(text, code)
+                if (info == null) Result.failure(Exception("Invalid pairing response"))
+                else Result.success(info)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun clearCommandCenterChatStore(commandCenterUrl: String): Result<Unit> = withContext(Dispatchers.IO) {
         val cleanUrl = commandCenterUrl.trim().removeSuffix("/")
         val body = """{"confirm":true}""".toRequestBody("application/json".toMediaType())
@@ -572,40 +599,7 @@ class ChatRepository(context: Context) {
 
     suspend fun fetchModels(baseUrl: String, refresh: Boolean = false): Result<List<String>> = withContext(Dispatchers.IO) {
         val cleanUrl = baseUrl.trim().removeSuffix("/")
-        // Invalid URLs throw from Request.Builder;
-
-    suspend fun fetchHealth(baseUrl: String): ServerHealthMetrics = withContext(Dispatchers.IO) {
-        val raw = getHealthRaw(baseUrl)
-        val json = org.json.JSONObject(raw)
-        val jobs = json.optJSONObject("jobs") ?: throw Exception("No jobs in health response")
-        val chatJobs = json.optJSONObject("chat_jobs") ?: throw Exception("No chat_jobs in health response")
-        val system = json.optJSONObject("system") ?: throw Exception("No system in health response")
-        val memory = json.optJSONObject("memory") ?: throw Exception("No memory in health response")
-        val workers = json.optJSONObject("workers") ?: throw Exception("No workers in health response")
-        Result.success(ServerHealthMetrics(
-            availableMemoryBytes = memory.optLong("available_bytes"),
-            diskFreeBytes = system.optLong("disk_free_bytes"),
-            diskFreePercent = system.optFloat("disk_free_percent", 0f),
-            chatJobsPending = chatJobs.optInt("running", 0),
-            staleTaskHeartbeats = workers.optInt("stale_task_heartbeats", 0),
-            chatJobsRunning = chatJobs.optInt("running", 0),
-            chatJobsQueued = chatJobs.optInt("queued", 0),
-        ))
-    }
-
-    suspend fun fetchChatStore(baseUrl: String): String = withContext(Dispatchers.IO) {
-        val cleanUrl = baseUrl.trim().removeSuffix("/")
-        val request = Request.Builder().url("$cleanUrl/api/chat-store").get().build()
-        val response = client.newCall(request).execute()
-        if (!response.isSuccessful) {
-            throw Exception("HTTP Error: " + response.code)
-        }
-        response.body?.string() ?: throw Exception("Empty chat-store response")
-    }
-
-
-
- return a normal failure so
+        // Invalid URLs throw from Request.Builder; return a normal failure so
         // the periodic probe can never crash the app.
         val request = runCatching {
             Request.Builder().url("$cleanUrl/api/tags?refresh=$refresh").get().build()
@@ -668,6 +662,40 @@ class ChatRepository(context: Context) {
                     if (name.isNotBlank() && size > 0) sizes[name] = size
                 }
                 Result.success(sizes)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun fetchModelCatalog(baseUrl: String, refresh: Boolean = false): Result<Map<String, com.example.mylocalai.model.ModelCatalogInfo>> = withContext(Dispatchers.IO) {
+        val cleanUrl = baseUrl.trim().removeSuffix("/")
+        val request = runCatching {
+            Request.Builder().url("$cleanUrl/api/tags?refresh=$refresh").get().build()
+        }.getOrElse { return@withContext Result.failure(it) }
+        try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@withContext Result.failure(Exception("HTTP Error: ${response.code}"))
+                }
+                val bodyString = response.body?.string()
+                    ?: return@withContext Result.failure(Exception("Empty response body"))
+                val modelsArray = JSONObject(bodyString).optJSONArray("models") ?: JSONArray()
+                val catalog = mutableMapOf<String, com.example.mylocalai.model.ModelCatalogInfo>()
+                for (i in 0 until modelsArray.length()) {
+                    val obj = modelsArray.optJSONObject(i) ?: continue
+                    val name = obj.optString("name", "").ifBlank { obj.optString("model", "") }
+                    if (name.isBlank()) continue
+                    val capsArray = obj.optJSONArray("capabilities")
+                    val caps = mutableSetOf<String>()
+                    if (capsArray != null) for (c in 0 until capsArray.length()) caps += capsArray.optString(c, "")
+                    catalog[name] = com.example.mylocalai.model.ModelCatalogInfo(
+                        sizeBytes = obj.optLong("size", obj.optLong("size_bytes", 0L)),
+                        effectiveCtx = obj.optInt("effective_ctx", 0),
+                        capabilities = caps.filter { it.isNotBlank() }.toSet(),
+                    )
+                }
+                Result.success(catalog)
             }
         } catch (e: Exception) {
             Result.failure(e)

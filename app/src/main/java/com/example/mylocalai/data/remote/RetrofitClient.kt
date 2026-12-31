@@ -3,6 +3,7 @@ package com.example.mylocalai.data.remote
 import com.example.mylocalai.BuildConfig
 import okhttp3.ConnectionPool
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -50,6 +51,12 @@ object RetrofitClient {
                 chain.proceed(builder.build())
             }
             .build()
+    }
+
+    /** Returns the bridge token for direct OkHttp callers (e.g. pairing), only for allowed hosts. */
+    fun tokenFor(rawUrl: String): String? {
+        val url = rawUrl.toHttpUrlOrNull() ?: return null
+        return BuildConfig.BRIDGE_TOKEN.takeIf { it.isNotBlank() && tokenAllowedFor(url) }
     }
 
     val apiService: ApiService by lazy { createApiService(BuildConfig.REMOTE_API_BASE_URL) }

@@ -13,12 +13,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowOutward
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -96,8 +99,18 @@ fun BridgeToolsDialog(
                 ToolSection(stringResource(R.string.bt_cmd_title), stringResource(R.string.bt_cmd_sub)) {
                     OutlinedTextField(command, { command = it }, label = { Text(stringResource(R.string.bash_command)) }, modifier = Modifier.fillMaxWidth(), minLines = 1, maxLines = 3)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        AssistChip(onClick = { dispatch { onDirectCommand(command) } }, label = { Text(stringResource(R.string.run_now)) }, enabled = command.isNotBlank() && !busy)
-                        AssistChip(onClick = { dispatch { onBackgroundCommand(command) } }, label = { Text(stringResource(R.string.start_job)) }, enabled = command.isNotBlank() && !busy)
+                        AssistChip(
+                            onClick = { dispatch { onDirectCommand(command) } },
+                            label = { Text(stringResource(R.string.run_now)) },
+                            leadingIcon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
+                            enabled = command.isNotBlank() && !busy,
+                        )
+                        AssistChip(
+                            onClick = { dispatch { onBackgroundCommand(command) } },
+                            label = { Text(stringResource(R.string.start_job)) },
+                            leadingIcon = { Icon(Icons.Default.ArrowOutward, contentDescription = null) },
+                            enabled = command.isNotBlank() && !busy,
+                        )
                         AssistChip(onClick = { dispatch(onOpenJobs) }, label = { Text(stringResource(R.string.jobs)) })
                     }
                 }

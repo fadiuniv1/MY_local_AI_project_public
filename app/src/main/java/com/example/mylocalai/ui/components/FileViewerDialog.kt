@@ -41,10 +41,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import com.example.mylocalai.ui.theme.AppMono
+import com.example.mylocalai.ui.theme.AppTokens
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -176,7 +176,7 @@ fun FileViewerDialog(
                         .fillMaxWidth()
                         .heightIn(max = 420.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF0D1117))
+                        .background(AppTokens.BgDeep)
                         .padding(12.dp)
                 ) {
                     Box(modifier = Modifier.horizontalScroll(scrollState).verticalScroll(rememberScrollState())) {
@@ -188,7 +188,7 @@ fun FileViewerDialog(
                                     fontSize = 12.sp,
                                     lineHeight = 16.sp
                                 ),
-                                color = Color(0xFFA6E3A1)
+                                color = AppTokens.AccentSoft
                             )
                         }
                     }

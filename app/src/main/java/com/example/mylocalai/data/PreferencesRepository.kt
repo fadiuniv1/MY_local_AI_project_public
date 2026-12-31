@@ -56,19 +56,16 @@ class PreferencesRepository(private val context: Context) {
         private val KEY_NOTIFY_TASKS = booleanPreferencesKey("notify_tasks")
         private val KEY_FORCE_LEGACY_CHAT = booleanPreferencesKey("force_legacy_chat")
         private val KEY_DELEGATE_LONG_WORK = booleanPreferencesKey("delegate_long_work")
+        val KEY_THINK_OPEN = booleanPreferencesKey("think_open")
+        val KEY_THINK_EFFORT = stringPreferencesKey("think_effort")
+        const val DEFAULT_THINK_EFFORT = "low"
 
         val DEFAULT_AGENT_BASE_URL = BuildConfig.REMOTE_API_BASE_URL.trimEnd('/')
         val DEFAULT_PURE_CHAT_BASE_URL = BuildConfig.REMOTE_API_BASE_URL.trimEnd('/').replace(Regex(":\\d+$"), ":11434")
-        val DEFAULT_COMMAND_CENTER_URL = BuildConfig.REMOTE_API_BASE_URL.trimEnd('/').replace(Regex(":\\d+$"), ":8888")
+        val DEFAULT_COMMAND_CENTER_URL = BuildConfig.COMMAND_CENTER_BASE_URL.trimEnd('/')
         const val DEFAULT_SYSTEM_PROMPT = "You are a concise, expert coding & creation assistant."
-        const val DEFAULT_SELECTED_MODEL = "qwen3.5:4b"
-        val DEFAULT_MODEL_CHAIN = listOf(
-            "qwen3.5:4b",
-            "hf.co/mradermacher/Qwen3.5-4B-EmperoAI-Qwen3.8-Distill-Heretic-Abliterated-GGUF:Q4_K_M",
-            "huihui-qwen3.5-4b-abliterated:latest",
-            "qwen2.5-coder:1.5b",
-            "llama3.2:3b",
-        )
+        val DEFAULT_SELECTED_MODEL = com.example.mylocalai.util.ChatModelSelection.PREFERRED_CHAIN.first()
+        val DEFAULT_MODEL_CHAIN = com.example.mylocalai.util.ChatModelSelection.PREFERRED_CHAIN
     }
 
     val connectionModeFlow: Flow<ConnectionMode> = context.dataStore.data.map { preferences ->
@@ -317,6 +314,20 @@ class PreferencesRepository(private val context: Context) {
 
     val forceLegacyChatFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_FORCE_LEGACY_CHAT] ?: false }
     val delegateLongWorkFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_DELEGATE_LONG_WORK] ?: false }
+    val thinkOpenFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_THINK_OPEN] ?: false }
+    val thinkEffortFlow: Flow<String> = context.dataStore.data.map {
+        it[KEY_THINK_EFFORT] ?: DEFAULT_THINK_EFFORT
+    }
+
+    suspend fun saveThinkOpen(open: Boolean) {
+        context.dataStore.edit { it[KEY_THINK_OPEN] = open }
+    }
+
+    suspend fun saveThinkEffort(effort: String) {
+        val clean = effort.trim().lowercase().takeIf { it in setOf("auto", "low", "medium", "high", "off") }
+            ?: DEFAULT_THINK_EFFORT
+        context.dataStore.edit { it[KEY_THINK_EFFORT] = clean }
+    }
 
     suspend fun saveForceLegacyChat(enabled: Boolean) {
         context.dataStore.edit { it[KEY_FORCE_LEGACY_CHAT] = enabled }

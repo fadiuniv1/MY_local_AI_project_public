@@ -2,6 +2,7 @@ package com.example.mylocalai.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,9 +11,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,7 +58,7 @@ fun ChatQueueDialog(
         SheetHeader(
             title = stringResource(R.string.queue_title, items.size),
             subtitle = stringResource(R.string.queue_info),
-            icon = Icons.Default.List,
+            icon = Icons.AutoMirrored.Filled.List,
             onClose = onDismiss,
         )
         Column(
@@ -88,33 +95,48 @@ fun ChatQueueDialog(
                             overflow = TextOverflow.Ellipsis,
                         )
                         if (item.imageCount > 0) {
-                            Text(
-                                text = stringResource(R.string.queue_attachments, item.imageCount),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = AppTokens.Accent,
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.AttachFile,
+                                    contentDescription = null,
+                                    tint = AppTokens.AccentSoft,
+                                    modifier = Modifier.size(12.dp),
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.queue_attachments, item.imageCount),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = AppTokens.AccentText,
+                                )
+                            }
                         }
                     }
-                    TextButton(
+                    IconButton(
                         onClick = { onMoveUp(item.assistantId) },
                         enabled = index > 0,
-                        modifier = Modifier.semantics {
+                        modifier = Modifier.size(48.dp).semantics {
                             contentDescription = context.getString(R.string.cd_move_up)
                         },
-                    ) { Text("↑") }
-                    TextButton(
+                    ) {
+                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = null, tint = AppTokens.TextBase)
+                    }
+                    IconButton(
                         onClick = { onMoveDown(item.assistantId) },
                         enabled = index < items.lastIndex,
-                        modifier = Modifier.semantics {
+                        modifier = Modifier.size(48.dp).semantics {
                             contentDescription = context.getString(R.string.cd_move_down)
                         },
-                    ) { Text("↓") }
-                    TextButton(
+                    ) {
+                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, tint = AppTokens.TextBase)
+                    }
+                    IconButton(
                         onClick = { onCancel(item.assistantId) },
-                        modifier = Modifier.semantics {
+                        modifier = Modifier.size(48.dp).semantics {
                             contentDescription = context.getString(R.string.cd_cancel_prompt)
                         },
-                    ) { Text("✕") }
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = null, tint = AppTokens.Danger)
+                    }
                 }
             }
         }

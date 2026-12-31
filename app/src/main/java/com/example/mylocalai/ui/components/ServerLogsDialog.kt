@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import com.example.mylocalai.ui.theme.AppMono
+import com.example.mylocalai.ui.theme.AppTokens
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -95,7 +96,7 @@ fun ServerLogsDialog(
                     Icon(
                         imageVector = Icons.Default.Terminal,
                         contentDescription = "Server Logs",
-                        tint = Color(0xFF7EE787),
+                        tint = AppTokens.AccentSoft,
                         modifier = Modifier.size(24.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -238,7 +239,7 @@ fun ServerLogsDialog(
                     }
                 } else if (filteredLines.isNotEmpty()) {
                     Surface(
-                        color = Color(0xFF0D1117),
+                        color = AppTokens.BgDeep,
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -259,7 +260,7 @@ fun ServerLogsDialog(
                                     },
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontSize = 10.sp,
-                                        color = Color(0xFF8B949E),
+                                        color = AppTokens.TextFaint,
                                         fontFamily = AppMono
                                     )
                                 )
@@ -267,13 +268,13 @@ fun ServerLogsDialog(
                                     text = "tail -n $currentLines",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontSize = 10.sp,
-                                        color = Color(0xFF58A6FF),
+                                        color = AppTokens.AccentText,
                                         fontFamily = AppMono
                                     )
                                 )
                             }
                             HorizontalDivider(
-                                color = Color(0xFF21262D),
+                                color = AppTokens.BorderSubtle,
                                 modifier = Modifier.padding(vertical = 4.dp)
                             )
                             Box(
@@ -288,10 +289,10 @@ fun ServerLogsDialog(
                                         filteredLines.forEach { line ->
                                             val lineLower = line.lowercase()
                                             val lineColor = when {
-                                                "error" in lineLower || "exception" in lineLower || "fatal" in lineLower -> Color(0xFFFF7B72)
-                                                "warn" in lineLower -> Color(0xFFD29922)
-                                                "http" in lineLower || "get /" in lineLower || "post /" in lineLower -> Color(0xFF79C0FF)
-                                                else -> Color(0xFFA6E3A1)
+                                                "error" in lineLower || "exception" in lineLower || "fatal" in lineLower -> AppTokens.Danger
+                                                "warn" in lineLower -> AppTokens.Warning
+                                                "http" in lineLower || "get /" in lineLower || "post /" in lineLower -> AppTokens.Info
+                                                else -> AppTokens.TextBase
                                             }
                                             Text(
                                                 text = line,

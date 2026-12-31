@@ -29,6 +29,10 @@ android {
             ?: envValues["REMOTE_API_BASE_URL"]
             ?: "http://localhost:8081/"
         buildConfigField("String", "REMOTE_API_BASE_URL", "\"$remoteUrl\"")
+        val commandCenterUrl = System.getenv("COMMAND_CENTER_BASE_URL")
+            ?: envValues["COMMAND_CENTER_BASE_URL"]
+            ?: remoteUrl.replace(Regex(":\\d+$"), ":8888")
+        buildConfigField("String", "COMMAND_CENTER_BASE_URL", "\"$commandCenterUrl\"")
         val bridgeToken = System.getenv("BRIDGE_TOKEN") ?: envValues["BRIDGE_TOKEN"] ?: ""
         // Compiled into the APK; treat it as extractable and rotate shared builds.
         buildConfigField("String", "BRIDGE_TOKEN", "\"$bridgeToken\"")
@@ -117,6 +121,12 @@ dependencies {
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.0")
+
+    // QR pairing (CameraX + ZXing)
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("androidx.camera:camera-camera2:1.3.4")
+    implementation("androidx.camera:camera-lifecycle:1.3.4")
+    implementation("androidx.camera:camera-view:1.3.4")
 
     // Testing
     testImplementation(libs.junit)

@@ -5,6 +5,7 @@ import androidx.compose.ui.res.stringResource
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.Card
@@ -27,13 +29,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import com.example.mylocalai.ui.theme.AppMono
+import com.example.mylocalai.util.RichTextParser
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mylocalai.ui.theme.AppTokens
 import com.example.mylocalai.ui.theme.CodeBlockHeader
 
 private sealed class MessageSegment {
@@ -60,12 +67,29 @@ fun MarkdownCodeMessageView(
             when (segment) {
                 is MessageSegment.TextSegment -> {
                     if (segment.content.isNotBlank()) {
+                        val context = LocalContext.current
+                        val baseColor = MaterialTheme.colorScheme.onSurface
+                        val rich = remember(segment.content, baseColor) {
+                            RichTextParser.parse(segment.content, baseColor = baseColor)
+                        }
                         SelectionContainer {
-                            Text(
-                                text = segment.content.trim(),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                lineHeight = 22.sp
+                            ClickableText(
+                                text = rich,
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    color = baseColor,
+                                    lineHeight = 22.sp,
+                                ),
+                                onClick = { offset ->
+                                    rich.getStringAnnotations(RichTextParser.URL_TAG, offset, offset)
+                                        .firstOrNull()?.let { annotation ->
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(Intent.ACTION_VIEW, Uri.parse(annotation.item))
+                                                )
+                                            }
+                                        }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                     }
@@ -100,19 +124,19 @@ fun CodeBlockCard(
 ) {
     val scrollState = rememberScrollState()
     val terminalBackground = when (terminalTheme) {
-        "Catppuccin" -> Color(0xFF1E1E2E)
-        "Classic Matrix Green" -> Color(0xFF000900)
-        else -> Color(0xFF282A36)
+        "Catppuccin" -> AppTokens.SurfaceBase
+        "Classic Matrix Green" -> AppTokens.BgDeep
+        else -> AppTokens.SurfaceOverlay
     }
     val terminalHeader = when (terminalTheme) {
-        "Catppuccin" -> Color(0xFF313244)
-        "Classic Matrix Green" -> Color(0xFF002B00)
-        else -> Color(0xFF44475A)
+        "Catppuccin" -> AppTokens.SurfaceRaised
+        "Classic Matrix Green" -> AppTokens.Accent.copy(alpha = 0.16f)
+        else -> AppTokens.Border
     }
     val terminalForeground = when (terminalTheme) {
-        "Catppuccin" -> Color(0xFFA6E3A1)
-        "Classic Matrix Green" -> Color(0xFF00FF41)
-        else -> Color(0xFFF8F8F2)
+        "Catppuccin" -> AppTokens.AccentSoft.copy(alpha = 0.85f)
+        "Classic Matrix Green" -> AppTokens.AccentSoft
+        else -> AppTokens.TextBase
     }
 
     Card(
@@ -174,10 +198,15 @@ fun CodeBlockCard(
                 modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                AssistChip(onClick = { onCopyCode(code) }, label = { Text("📋 Copy Code") })
+                AssistChip(
+                    onClick = { onCopyCode(code) },
+                    label = { Text("Copy Code") },
+                    leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                )
                 AssistChip(
                     onClick = { onRunCode("Run command: ${code.trim()}") },
                     label = { Text(stringResource(R.string.code_run_pc)) },
+                    leadingIcon = { Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
                 )
             }

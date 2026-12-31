@@ -68,6 +68,7 @@ fun TopAppBarComponent(
     sessionTitle: String? = null,
     runningJobCount: Int = 0,
     queuedJobCount: Int = 0,
+    lastCommandCenterSyncAt: Long? = null,
     onNewChatClick: () -> Unit,
     onStatsClick: () -> Unit,
     onLogsClick: () -> Unit,
@@ -136,20 +137,30 @@ fun TopAppBarComponent(
                     )
                     Spacer(Modifier.width(8.dp))
                     StatusPill(isConnected)
-                    if (runningJobCount > 0 || queuedJobCount > 0) {
+                    val syncAt = lastCommandCenterSyncAt
+                    if (syncAt != null && System.currentTimeMillis() - syncAt < 300_000L) {
                         Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "R:$runningJobCount Q:$queuedJobCount",
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
-                            color = if (runningJobCount > 0) AppTokens.Accent else AppTokens.TextMuted,
-                            maxLines = 1,
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = AppTokens.Success.copy(alpha = 0.12f),
+                        ) {
+                            Text(
+                                text = "● CC",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                                color = AppTokens.Success,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
                     }
                 }
+                val jobCounts = if (runningJobCount > 0 || queuedJobCount > 0) {
+                    " · R:$runningJobCount Q:$queuedJobCount"
+                } else ""
                 val subtitle = when {
-                    !currentTaskGoal.isNullOrBlank() -> stringResource(R.string.continuing, currentTaskGoal.orEmpty())
-                    !sessionTitle.isNullOrBlank() -> stringResource(R.string.app_name)
-                    !isConnected -> stringResource(R.string.nav_offline)
+                    !currentTaskGoal.isNullOrBlank() -> stringResource(R.string.continuing, currentTaskGoal.orEmpty()) + jobCounts
+                    !sessionTitle.isNullOrBlank() -> stringResource(R.string.app_name) + jobCounts
+                    !isConnected -> stringResource(R.string.nav_offline) + jobCounts
+                    runningJobCount > 0 || queuedJobCount > 0 -> jobCounts.trimStart(' ', '·')
                     else -> null
                 }
                 if (subtitle != null) {

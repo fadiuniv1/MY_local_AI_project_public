@@ -60,6 +60,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.mylocalai.ui.theme.AppMono
+import com.example.mylocalai.ui.theme.AppTokens
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -473,17 +474,17 @@ private fun RemoteFileRowItem(
 
 private fun getFileIconAndBadge(entry: RemoteFileEntry): Triple<ImageVector, Color, String?> {
     if (entry.isDirectory) {
-        return Triple(Icons.Default.Folder, Color(0xFFE5A93C), null) // Amber folder
+        return Triple(Icons.Default.Folder, AppTokens.Warning, null) // Amber folder
     }
 
     val ext = entry.name.substringAfterLast('.', "").lowercase()
     return when (ext) {
-        "py" -> Triple(Icons.Default.Code, Color(0xFF388E3C), "PY")
-        "sh", "bash" -> Triple(Icons.Default.Terminal, Color(0xFF7B1FA2), "SH")
-        "md" -> Triple(Icons.Default.Description, Color(0xFF0288D1), "MD")
-        "log", "txt" -> Triple(Icons.Default.Description, Color(0xFF546E7A), ext.uppercase())
-        "json", "yaml", "yml", "toml", "env", "conf" -> Triple(Icons.Default.Code, Color(0xFFE65100), ext.uppercase())
-        "png", "jpg", "jpeg", "webp", "gif" -> Triple(Icons.Default.Image, Color(0xFF00897B), "IMG")
-        else -> Triple(Icons.AutoMirrored.Filled.InsertDriveFile, Color(0xFF78909C), ext.take(4).uppercase().ifBlank { "FILE" })
+        "py" -> Triple(Icons.Default.Code, AppTokens.Accent, "PY")
+        "sh", "bash" -> Triple(Icons.Default.Terminal, AppTokens.Danger.copy(alpha = 0.85f), "SH")
+        "md" -> Triple(Icons.Default.Description, AppTokens.Info.copy(alpha = 0.72f), "MD")
+        "log", "txt" -> Triple(Icons.Default.Description, AppTokens.BorderStrong, ext.uppercase())
+        "json", "yaml", "yml", "toml", "env", "conf" -> Triple(Icons.Default.Code, AppTokens.Warning.copy(alpha = 0.72f), ext.uppercase())
+        "png", "jpg", "jpeg", "webp", "gif" -> Triple(Icons.Default.Image, AppTokens.AccentSoft, "IMG")
+        else -> Triple(Icons.AutoMirrored.Filled.InsertDriveFile, AppTokens.TextFaint.copy(alpha = 0.75f), ext.take(4).uppercase().ifBlank { "FILE" })
     }
 }

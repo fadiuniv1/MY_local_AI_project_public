@@ -25,11 +25,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,6 +45,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -56,8 +61,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,17 +78,17 @@ import com.example.mylocalai.ui.theme.AppMono
 import com.example.mylocalai.ui.theme.AppTokens
 
 data class MacroShortcut(
-    val icon: String,
+    val icon: ImageVector,
     val label: String,
     val prompt: String,
 )
 
 val defaultMacroShortcuts = listOf(
-    MacroShortcut("🔄", "Restart Ollama", "Run command: sudo systemctl restart ollama"),
-    MacroShortcut("🐳", "Prune Docker", "Run command: docker system prune -f"),
-    MacroShortcut("📊", "Check Disk", "Run command: df -h /"),
-    MacroShortcut("🧹", "Clear Temp Files", "Run command: rm -rf ~/agent-bridge/tmp/*"),
-    MacroShortcut("⚡", "Restart Agent Bridge", "Run command: sudo systemctl restart agent-bridge.service"),
+    MacroShortcut(Icons.Default.Refresh, "Restart Ollama", "Run command: sudo systemctl restart ollama"),
+    MacroShortcut(Icons.Default.Storage, "Prune Docker", "Run command: docker system prune -f"),
+    MacroShortcut(Icons.Default.BarChart, "Check Disk", "Run command: df -h /"),
+    MacroShortcut(Icons.Default.CleaningServices, "Clear Temp Files", "Run command: rm -rf ~/agent-bridge/tmp/*"),
+    MacroShortcut(Icons.Default.Bolt, "Restart Agent Bridge", "Run command: sudo systemctl restart agent-bridge.service"),
 )
 
 fun dispatchKeyboardSend(
@@ -99,6 +108,7 @@ fun BottomInputBar(
     connectionMode: ConnectionMode = ConnectionMode.AGENT,
     availableModels: List<String> = emptyList(),
     modelSizes: Map<String, Long> = emptyMap(),
+    modelCatalog: Map<String, com.example.mylocalai.model.ModelCatalogInfo> = emptyMap(),
     availableMemoryBytes: Long? = null,
     isDetectingYolo: Boolean = false,
     selectedModel: String = "",
@@ -106,6 +116,7 @@ fun BottomInputBar(
     agentEngine: AgentEngine = AgentEngine.HERMES,
     hermesAvailable: Boolean = false,
     hermesModel: String = "",
+    thinkEffort: String = "low",
     queuedCount: Int = 0,
     onInputTextChange: (String) -> Unit,
     onSendClick: () -> Unit,
@@ -122,6 +133,7 @@ fun BottomInputBar(
     onModeToggle: (ConnectionMode) -> Unit = {},
     onModelSelected: (String) -> Unit = {},
     onAgentEngineSelected: (AgentEngine) -> Unit = {},
+    onThinkEffortSelected: (String) -> Unit = {},
     onQueueClick: () -> Unit = {},
     macros: List<MacroShortcut> = defaultMacroShortcuts,
     modifier: Modifier = Modifier,
@@ -129,6 +141,7 @@ fun BottomInputBar(
     val scrollState = rememberScrollState()
     var modelMenuOpen by remember { mutableStateOf(false) }
     var engineMenuOpen by remember { mutableStateOf(false) }
+    var thinkMenuOpen by remember { mutableStateOf(false) }
     val isAgent = connectionMode == ConnectionMode.AGENT
 
     Surface(
@@ -164,7 +177,7 @@ fun BottomInputBar(
                     Text(
                         text = if (isDetectingYolo) stringResource(R.string.detecting_yolo) else stringResource(R.string.detect_yolo),
                         modifier = Modifier
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = 48.dp)
                             .clickable(enabled = !isDetectingYolo && !isStreaming, onClick = onDetectObjectsClick)
                             .padding(horizontal = 8.dp, vertical = 10.dp),
                         color = if (isDetectingYolo || isStreaming) AppTokens.TextFaint else AppTokens.Accent,
@@ -173,7 +186,7 @@ fun BottomInputBar(
                     Text(
                         stringResource(R.string.remove_image),
                         modifier = Modifier
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = 48.dp)
                             .clickable(onClick = onClearImages)
                             .padding(horizontal = 8.dp, vertical = 10.dp),
                         color = AppTokens.Danger,
@@ -201,6 +214,16 @@ fun BottomInputBar(
                         Spacer(Modifier.width(6.dp))
                     }
                 }
+            }
+
+            val selectedCtx = modelCatalog[selectedModel]?.effectiveCtx?.takeIf { it > 0 }
+            if (selectedCtx != null) {
+                Text(
+                    text = stringResource(R.string.context_window, selectedCtx),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                    color = AppTokens.TextFaint,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp),
+                )
             }
 
             Surface(
@@ -238,7 +261,7 @@ fun BottomInputBar(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = 48.dp)
                             .padding(horizontal = 2.dp, vertical = 2.dp),
                     )
 
@@ -330,7 +353,7 @@ fun BottomInputBar(
                                 color = AppTokens.Warning.copy(alpha = 0.12f),
                                 border = BorderStroke(1.dp, AppTokens.Warning.copy(alpha = 0.25f)),
                                 modifier = Modifier
-                                    .heightIn(min = 44.dp)
+                                    .heightIn(min = 48.dp)
                                     .clickable { onQueueClick() },
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -368,7 +391,7 @@ fun BottomInputBar(
                                 shape = RoundedCornerShape(6.dp),
                                 color = Color.Transparent,
                                 modifier = Modifier
-                                    .heightIn(min = 44.dp)
+                                    .heightIn(min = 48.dp)
                                     .clickable { modelMenuOpen = true },
                             ) {
                                 Row(
@@ -376,12 +399,13 @@ fun BottomInputBar(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = selectedModel.ifBlank { "Select model" },
+                                        text = selectedModel.ifBlank { "Select model" }
+                                            .let { com.example.mylocalai.util.ChatModelSelection.shortName(it) },
                                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
                                         color = if (selectedModel.isBlank()) AppTokens.Warning else AppTokens.TextMuted,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.widthIn(max = 140.dp),
+                                        modifier = Modifier.widthIn(max = 160.dp),
                                     )
                                     if (isFetchingModels) {
                                         Spacer(Modifier.width(4.dp))
@@ -425,7 +449,9 @@ fun BottomInputBar(
                                                     style = MaterialTheme.typography.bodyMedium.copy(fontFamily = AppMono),
                                                     fontWeight = if (model == selectedModel) FontWeight.SemiBold else FontWeight.Normal,
                                                 )
-                                                modelSizes[model]?.let { sizeBytes ->
+                                                val info = modelCatalog[model]
+                                                val sizeBytes = info?.sizeBytes ?: modelSizes[model]
+                                                if (sizeBytes != null && sizeBytes > 0) {
                                                     val sizeGib = sizeBytes / 1073741824.0
                                                     val freeGib = availableMemoryBytes?.let { it / 1073741824.0 }
                                                     val fit = when {
@@ -434,8 +460,16 @@ fun BottomInputBar(
                                                         sizeGib <= freeGib -> stringResource(R.string.model_fit_tight)
                                                         else -> stringResource(R.string.model_fit_no_fit)
                                                     }
+                                                    val ctx = info?.effectiveCtx?.takeIf { it > 0 }?.let { "${it / 1024}k ctx" }
+                                                    val caps = info?.capabilities?.filter { it in setOf("tools", "thinking", "vision") }
+                                                        ?.joinToString("+").orEmpty()
                                                     Text(
-                                                        text = String.format("%.1f GB", sizeGib) + if (fit.isNotBlank()) " · $fit" else "",
+                                                        text = listOfNotNull(
+                                                            String.format("%.1f GB", sizeGib),
+                                                            ctx,
+                                                            caps.ifBlank { null },
+                                                            fit.ifBlank { null },
+                                                        ).joinToString(" · "),
                                                         style = MaterialTheme.typography.bodySmall,
                                                         color = AppTokens.TextMuted,
                                                     )
@@ -471,7 +505,7 @@ fun BottomInputBar(
                                         },
                                     ),
                                     modifier = Modifier
-                                        .heightIn(min = 44.dp)
+                                        .heightIn(min = 48.dp)
                                         .clickable { engineMenuOpen = true },
                                 ) {
                                     Row(
@@ -481,15 +515,12 @@ fun BottomInputBar(
                                         Text(
                                             text = if (agentEngine == AgentEngine.HERMES) "Hermes" else "Bridge",
                                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
-                                            color = if (agentEngine == AgentEngine.HERMES) AppTokens.Accent else AppTokens.TextMuted,
+                                            color = when {
+                                                agentEngine == AgentEngine.HERMES && !hermesAvailable -> AppTokens.Warning
+                                                agentEngine == AgentEngine.HERMES -> AppTokens.Accent
+                                                else -> AppTokens.TextMuted
+                                            },
                                         )
-                                        if (agentEngine == AgentEngine.HERMES && !hermesAvailable) {
-                                            Text(
-                                                text = " off",
-                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
-                                                color = AppTokens.Warning,
-                                            )
-                                        }
                                         Icon(
                                             imageVector = Icons.Default.ArrowDropDown,
                                             contentDescription = null,
@@ -545,6 +576,72 @@ fun BottomInputBar(
                                 }
                             }
                             Spacer(Modifier.width(2.dp))
+                            Box {
+                                val effortLabelRes = when (thinkEffort) {
+                                    "auto" -> R.string.think_auto
+                                    "low" -> R.string.think_low
+                                    "medium" -> R.string.think_medium
+                                    "high" -> R.string.think_high
+                                    "off" -> R.string.think_off
+                                    else -> R.string.think_effort_title
+                                }
+                                val effortCd = stringResource(
+                                    R.string.cd_think_effort,
+                                    stringResource(effortLabelRes),
+                                )
+                                val effortState = stringResource(effortLabelRes)
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = if (thinkEffort == "high") AppTokens.Mauve.copy(alpha = 0.16f) else AppTokens.SurfaceRaised,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (thinkEffort == "high") AppTokens.Mauve.copy(alpha = 0.3f) else AppTokens.BorderSubtle,
+                                    ),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .semantics {
+                                            role = Role.Button
+                                            contentDescription = effortCd
+                                            stateDescription = effortState
+                                        }
+                                        .clickable { thinkMenuOpen = true },
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = "THINK:" + thinkEffort.uppercase(),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                                            color = if (thinkEffort == "high") AppTokens.Mauve else AppTokens.TextMuted,
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Default.ArrowDropDown,
+                                            contentDescription = null,
+                                            tint = AppTokens.TextFaint,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    }
+                                }
+                                DropdownMenu(expanded = thinkMenuOpen, onDismissRequest = { thinkMenuOpen = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.think_effort_title), style = MaterialTheme.typography.labelSmall, color = AppTokens.TextFaint) },
+                                        onClick = {},
+                                        enabled = false,
+                                    )
+                                    listOf("auto" to R.string.think_auto, "low" to R.string.think_low,
+                                        "medium" to R.string.think_medium, "high" to R.string.think_high,
+                                        "off" to R.string.think_off).forEach { (value, label) ->
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(label), fontWeight = if (thinkEffort == value) FontWeight.SemiBold else FontWeight.Normal) },
+                                            onClick = {
+                                                onThinkEffortSelected(value)
+                                                thinkMenuOpen = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
                         }
 
                         Surface(
@@ -555,7 +652,7 @@ fun BottomInputBar(
                                 if (isAgent) AppTokens.Accent.copy(alpha = 0.25f) else AppTokens.BorderSubtle,
                             ),
                             modifier = Modifier
-                                .heightIn(min = 44.dp)
+                                .heightIn(min = 48.dp)
                                 .clickable {
                                     onModeToggle(if (isAgent) ConnectionMode.PURE_CHAT else ConnectionMode.AGENT)
                                 },
@@ -572,10 +669,8 @@ fun BottomInputBar(
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 Text(
-                                    text = (if (isAgent) stringResource(R.string.agent_mode) else stringResource(R.string.pure_chat))
-                                        .replace("⚡", "")
-                                        .trim()
-                                        .uppercase(),
+                                    text = if (isAgent) stringResource(R.string.agent_mode_short)
+                                    else stringResource(R.string.pure_chat_short),
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
                                     color = if (isAgent) AppTokens.Accent else AppTokens.TextMuted,
                                     maxLines = 1,
@@ -618,18 +713,32 @@ fun BottomInputBar(
 private fun MacroChip(macro: MacroShortcut, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(8.dp),
         color = AppTokens.SurfaceRaised,
         border = BorderStroke(1.dp, AppTokens.BorderSubtle),
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .heightIn(min = 48.dp),
     ) {
-        Text(
-            text = "${macro.icon} ${macro.label}",
-            style = MaterialTheme.typography.labelSmall,
-            color = AppTokens.TextMuted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = macro.icon,
+                contentDescription = null,
+                tint = AppTokens.AccentSoft,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = macro.label,
+                style = MaterialTheme.typography.labelSmall,
+                color = AppTokens.TextBase,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

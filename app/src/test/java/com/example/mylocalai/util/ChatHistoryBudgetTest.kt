@@ -23,7 +23,8 @@ class ChatHistoryBudgetTest {
         val trimmed = ChatHistoryBudget.trimForApi(history)
 
         val totalChars = trimmed.sumOf { it.content.length }
-        assertTrue("total chars $totalChars should be <= 6000", totalChars <= 6000)
+        assertTrue("total chars $totalChars should be <= ${ChatHistoryBudget.DEFAULT_MAX_CHARS}",
+            totalChars <= ChatHistoryBudget.DEFAULT_MAX_CHARS)
         assertEquals("hey", trimmed.last().content)
         assertEquals("user", trimmed.last().role)
         assertFalse(trimmed.any { it.content.startsWith("question 0 ") })

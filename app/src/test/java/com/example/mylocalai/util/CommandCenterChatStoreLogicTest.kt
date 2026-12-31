@@ -62,6 +62,19 @@ class CommandCenterChatStoreLogicTest {
     }
 
     @Test
+    fun thinkingRoundTripsThroughCommandCenterStoreMessage() {
+        val msg = JSONObject().put("r", "a").put("t", "The answer")
+        CommandCenterChatStoreLogic.putThinking(msg, "  step 1 then step 2  ")
+        assertEquals("step 1 then step 2", msg.getString("th"))
+        assertEquals("step 1 then step 2", CommandCenterChatStoreLogic.getThinking(msg))
+
+        val noThinking = JSONObject().put("r", "a").put("t", "answer")
+        CommandCenterChatStoreLogic.putThinking(noThinking, "   ")
+        assertFalse(noThinking.has("th"))
+        assertEquals("", CommandCenterChatStoreLogic.getThinking(noThinking))
+    }
+
+    @Test
     fun buildPushChatObject_keepsNullWhenNoInFlightFields() {
         val existing = JSONObject().put("title", "old")
         val out = CommandCenterChatStoreLogic.buildPushChatObject(

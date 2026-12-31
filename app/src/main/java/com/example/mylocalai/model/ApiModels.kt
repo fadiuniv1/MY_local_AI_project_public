@@ -6,7 +6,7 @@ import com.google.gson.JsonObject
 
 data class ChatRequest(
     val session_id: String,
-    val model: String = "qwen3.5:4b",
+    val model: String = "maternion/spark-x2.5-heretic:4b",
     // Optional Agent engine: "hermes" routes the Bridge job to Hermes; null keeps Ollama.
     val backend: String? = null,
     val prompt: String,
@@ -16,6 +16,8 @@ data class ChatRequest(
     val allowed_tools: List<String>? = null,
     val plan_approved: Boolean = false,
     val language: String? = null,
+    // Optional reasoning effort: "low"/"medium"/"high" (or null for bridge auto).
+    val think: String? = null,
     // Pure-chat jobs only: the app owns the system prompt and conversation history.
     val system_prompt: String? = null,
     val messages: List<Map<String, String>>? = null,
@@ -65,6 +67,8 @@ data class ChatResponse(
     val request_id: String? = null,
     val session_id: String? = null,
     val assistant_text: String? = null,
+    val thinking: String? = null,
+    val think_used: Boolean? = null,
     val message: MessageDto? = null,
     val actions: List<JsonElement> = emptyList(),
     val tool_results: List<ToolResultDto> = emptyList(),
@@ -87,6 +91,7 @@ data class ChatResponse(
 data class MessageDto(
     val role: String,
     val content: String,
+    val thinking: String? = null,
 )
 
 data class AsyncChatJobCreated(
@@ -125,6 +130,12 @@ data class AsyncChatJobEventsPage(
     val request_id: String = "",
     val events: List<AsyncChatJobEvent> = emptyList(),
     val next_after_id: Long = 0,
+)
+
+data class ModelCatalogInfo(
+    val sizeBytes: Long = 0L,
+    val effectiveCtx: Int = 0,
+    val capabilities: Set<String> = emptySet(),
 )
 
 data class ServerHealthMetrics(

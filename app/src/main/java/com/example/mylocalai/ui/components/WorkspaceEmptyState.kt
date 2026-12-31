@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,8 +22,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.Icon
@@ -35,6 +40,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,6 +66,7 @@ fun WorkspaceEmptyState(
     onOpenStatsClick: () -> Unit,
     onOpenPaletteClick: () -> Unit,
     onOpenSettingsClick: () -> Unit,
+    onScanPairQr: () -> Unit = {},
     onContinueTask: () -> Unit = {},
     canContinueTask: Boolean = false,
     modifier: Modifier = Modifier,
@@ -96,19 +106,88 @@ fun WorkspaceEmptyState(
                 color = AppTokens.TextBase,
             )
             Spacer(Modifier.height(6.dp))
-            Text(
-                text = if (isConnected) {
-                    if (connectionMode == ConnectionMode.AGENT) {
-                        stringResource(R.string.status_agent_active)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val statusIcon = when {
+                    !isConnected -> Icons.Default.CloudOff
+                    connectionMode == ConnectionMode.AGENT -> Icons.Default.Bolt
+                    else -> Icons.AutoMirrored.Filled.Chat
+                }
+                Icon(
+                    imageVector = statusIcon,
+                    contentDescription = null,
+                    tint = if (isConnected) AppTokens.AccentSoft else AppTokens.Danger,
+                    modifier = Modifier.size(15.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = if (isConnected) {
+                        if (connectionMode == ConnectionMode.AGENT) {
+                            stringResource(R.string.status_agent_active)
+                        } else {
+                            stringResource(R.string.status_chat_active)
+                        }
                     } else {
-                        stringResource(R.string.status_chat_active)
+                        stringResource(R.string.status_offline_detail)
+                    },
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMono),
+                    color = if (isConnected) AppTokens.TextMuted else AppTokens.Danger,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            if (!isConnected) {
+                val pairCd = stringResource(R.string.empty_pair_cd)
+                Spacer(Modifier.height(16.dp))
+                Surface(
+                    color = AppTokens.Accent.copy(alpha = 0.10f),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, AppTokens.Accent.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = pairCd
+                        }
+                        .clickable { onScanPairQr() },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Default.QrCode2,
+                            contentDescription = null,
+                            tint = AppTokens.Accent,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.empty_pair_title),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = AppTokens.TextBase,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = stringResource(R.string.empty_pair_sub),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = AppTokens.TextMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = AppTokens.Accent,
+                            modifier = Modifier.size(16.dp),
+                        )
                     }
-                } else {
-                    stringResource(R.string.status_offline_detail)
-                },
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = AppMono),
-                color = if (isConnected) AppTokens.TextMuted else AppTokens.Danger,
-            )
+                }
+            }
 
             Spacer(Modifier.height(20.dp))
 
@@ -179,10 +258,10 @@ fun WorkspaceEmptyState(
                 color = AppTokens.TextFaint,
             )
             Spacer(Modifier.height(8.dp))
-            PromptRow(stringResource(R.string.empty_browse), "What can you tell me about this Ubuntu PC?", onSuggestionClick)
-            PromptRow(stringResource(R.string.empty_build_site), "Create a small website with HTML and CSS in a folder on the Desktop", onSuggestionClick)
-            PromptRow(stringResource(R.string.empty_logs), "Show the last 30 lines of the agent-bridge journal", onSuggestionClick)
-            PromptRow(stringResource(R.string.empty_explain_file), "Explain a file in ~/agent-bridge", onSuggestionClick)
+            PromptRow(stringResource(R.string.empty_suggest_services), "Check the PC services and tell me anything that is offline.", onSuggestionClick)
+            PromptRow(stringResource(R.string.empty_suggest_stats), "Summarize current system load, memory, disk, uptime and temperatures.", onSuggestionClick)
+            PromptRow(stringResource(R.string.empty_suggest_models), "List the loaded Ollama model and say which model is best for tool work.", onSuggestionClick)
+            PromptRow(stringResource(R.string.empty_suggest_cleanup), "Find the largest files in my home folder and suggest what to clean up.", onSuggestionClick)
             if (canContinueTask) {
                 PromptRow(stringResource(R.string.empty_continue), "", onClick = { onContinueTask() })
             }
@@ -198,11 +277,16 @@ private fun EmptyActionTile(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        onClick = onClick,
         color = AppTokens.SurfaceBase,
         shape = RoundedCornerShape(10.dp),
         border = BorderStroke(1.dp, AppTokens.BorderSubtle),
-        modifier = modifier,
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .semantics {
+                role = Role.Button
+                contentDescription = title
+            }
+            .clickable { onClick() },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
@@ -231,6 +315,7 @@ private fun PromptRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(8.dp))
             .clickable { onClick(prompt) }
             .padding(horizontal = 4.dp, vertical = 10.dp),

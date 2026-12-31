@@ -28,13 +28,21 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Card
@@ -46,6 +54,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -64,6 +73,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -80,6 +90,7 @@ import com.example.mylocalai.model.ChatMessage
 import com.example.mylocalai.model.ToolResultDto
 import com.example.mylocalai.ui.theme.AppMono
 import com.example.mylocalai.ui.theme.AppTokens
+import com.example.mylocalai.util.ChatThinking
 
 /** Extract distinct absolute PC file paths from agent prose, for inline preview chips. */
 internal fun extractMentionedFilePaths(text: String): List<String> {
@@ -120,12 +131,15 @@ fun ChatMessageItem(
     onResendPrompt: (String) -> Unit = {},
     terminalTheme: String = "Dracula",
     modelName: String? = null,
+    effectiveCtx: Int = 8192,
+    thinkOpen: Boolean = false,
     onToggleThinking: (String) -> Unit,
     onToggleAction: (String) -> Unit,
     onFileClick: (String) -> Unit = {},
     onOpenInBrowser: (String) -> Unit = {},
     onRetryClick: () -> Unit = {},
     onRetryStrongClick: (String) -> Unit = {},
+    onDeepRetryClick: () -> Unit = {},
     onDeleteClick: (String) -> Unit = {},
     onReviewClick: (String) -> Unit = {},
     onUndoWrite: (String, String) -> Unit = { _, _ -> },
@@ -200,7 +214,7 @@ fun ChatMessageItem(
         ) {
             Column(modifier = Modifier.padding(if (isUser) 12.dp else 0.dp)) {
                 if (!isUser) {
-                    AssistantMeta(message)
+                    AssistantMeta(message, effectiveCtx)
                     Spacer(Modifier.size(6.dp))
                 }
 
@@ -220,32 +234,53 @@ fun ChatMessageItem(
                 if (!isUser && message.thinking.isNotBlank()) {
                     ThinkingBlock(
                         thinkingText = message.thinking,
-                        isExpanded = message.isThinkingExpanded,
+                        isExpanded = message.isThinkingExpanded || thinkOpen,
+                        isLive = ChatThinking.isLive(message),
                         onToggle = { onToggleThinking(message.id) }
                     )
                 }
 
                 // 3. Main Message Content
                 if (isUser) {
+                    var showFullUserMessage by rememberSaveable("${message.id}-full-user") { mutableStateOf(false) }
+                    val fold = remember(message.content) { ChatThinking.shouldFoldUserMessage(message.content) }
+                    val displayedUserText = if (fold && !showFullUserMessage) {
+                        ChatThinking.userMessagePreview(message.content) + "…"
+                    } else {
+                        message.content
+                    }
                     SelectionContainer {
                         Text(
-                            text = message.content,
+                            text = displayedUserText,
                             style = MaterialTheme.typography.bodyLarge,
                             color = Color.White
+                        )
+                    }
+                    if (fold) {
+                        Text(
+                            text = if (showFullUserMessage) "Show less" else
+                                stringResource(R.string.show_full_message, message.content.length),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                            color = Color.White.copy(alpha = 0.8f),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { showFullUserMessage = !showFullUserMessage }
+                                .padding(horizontal = 2.dp, vertical = 8.dp),
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         TextButton(
                             onClick = { onCopyClick(message.content) },
-                            modifier = Modifier.padding(top = 2.dp)
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) { Text(stringResource(R.string.chip_copy), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f)) }
                         TextButton(
                             onClick = { onEditClick(message.content) },
-                            modifier = Modifier.padding(top = 2.dp)
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) { Text(stringResource(R.string.chip_edit), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.8f)) }
                         TextButton(
                             onClick = { onDeleteClick(message.id) },
-                            modifier = Modifier.padding(top = 2.dp)
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) { Text(stringResource(R.string.chip_delete), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f)) }
                     }
                 } else {
@@ -263,10 +298,10 @@ fun ChatMessageItem(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                AssistChip(modifier = Modifier.heightIn(min = 44.dp), onClick = { onCopyClick(message.content) }, label = { Text(stringResource(R.string.chip_copy)) })
-                                AssistChip(modifier = Modifier.heightIn(min = 44.dp), onClick = { onShareMessage(message.content) }, label = { Text(stringResource(R.string.chip_share)) })
-                                AssistChip(modifier = Modifier.heightIn(min = 44.dp), onClick = { onReviewClick(message.id) }, label = { Text(stringResource(R.string.chip_review)) })
-                                AssistChip(modifier = Modifier.heightIn(min = 44.dp), onClick = onRegenerateClick, label = { Text(stringResource(R.string.chip_regenerate)) })
+                                AssistChip(modifier = Modifier.heightIn(min = 48.dp), onClick = { onCopyClick(message.content) }, label = { Text(stringResource(R.string.chip_copy)) })
+                                AssistChip(modifier = Modifier.heightIn(min = 48.dp), onClick = { onShareMessage(message.content) }, label = { Text(stringResource(R.string.chip_share)) })
+                                AssistChip(modifier = Modifier.heightIn(min = 48.dp), onClick = { onReviewClick(message.id) }, label = { Text(stringResource(R.string.chip_review)) })
+                                AssistChip(modifier = Modifier.heightIn(min = 48.dp), onClick = onRegenerateClick, label = { Text(stringResource(R.string.chip_regenerate)) })
                             }
                         }
 
@@ -280,14 +315,29 @@ fun ChatMessageItem(
                             ) {
                                 AssistChip(
                                     onClick = { onRetryStrongClick(message.id) },
-                                    label = { Text("↻ " + stringResource(R.string.chip_retry_cloud), style = MaterialTheme.typography.labelMedium) }
+                                    label = { Text(stringResource(R.string.chip_retry_cloud), style = MaterialTheme.typography.labelMedium) },
+                                    leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                )
+                                AssistChip(
+                                    onClick = onDeepRetryClick,
+                                    modifier = Modifier.minimumInteractiveComponentSize().heightIn(min = 48.dp),
+                                    label = { Text("Deep retry", style = MaterialTheme.typography.labelMedium) },
+                                    leadingIcon = { Icon(Icons.Default.Psychology, contentDescription = null, modifier = Modifier.size(16.dp)) },
                                 )
                                 AssistChip(
                                     onClick = onRetryClick,
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                     label = {
                                         Text(
-                                            text = if (isTimeout) "⚠️ Restore Prompt (Caution)" else "🔄 Edit & Retry",
+                                            text = if (isTimeout) "Restore Prompt (Caution)" else "Edit & Retry",
                                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = if (isTimeout) Icons.Default.WarningAmber else Icons.Default.EditNote,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
                                         )
                                     },
                                     colors = AssistChipDefaults.assistChipColors(
@@ -338,19 +388,37 @@ fun ChatMessageItem(
                                 AssistChip(onClick = onRetryClick, label = { Text("Restore last prompt") })
                                 AssistChip(
                                     onClick = { onRetryStrongClick(message.id) },
-                                    label = { Text("↻ " + stringResource(R.string.chip_retry_cloud)) }
+                                    label = { Text(stringResource(R.string.chip_retry_cloud)) },
+                                    leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                )
+                                AssistChip(
+                                    onClick = onDeepRetryClick,
+                                    modifier = Modifier.minimumInteractiveComponentSize().heightIn(min = 48.dp),
+                                    label = { Text("Deep retry", style = MaterialTheme.typography.labelMedium) },
+                                    leadingIcon = { Icon(Icons.Default.Psychology, contentDescription = null, modifier = Modifier.size(16.dp)) },
                                 )
                             }
                         }
                     }
                     // Queued prompts wait their turn; the placeholder shows its position.
                     if (!message.isStreaming && message.queuePosition != null) {
-                        Text(
-                            text = "⏳ " + stringResource(R.string.chip_queued, message.queuePosition),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = AppTokens.Warning,
-                            modifier = Modifier.padding(vertical = 6.dp)
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(vertical = 6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Schedule,
+                                contentDescription = null,
+                                tint = AppTokens.Warning,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.chip_queued, message.queuePosition),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = AppTokens.Warning,
+                            )
+                        }
                     }
                     // Single authoritative job progress — rendered even while the content is empty.
                     if (message.isStreaming && message.jobStatus != null) {
@@ -389,15 +457,21 @@ fun ChatMessageItem(
                                 modifier = Modifier.clickable { onFileClick(path) }
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.Description,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.size(14.dp),
+                                    )
                                     Text(
-                                        text = "📄 ${path.substringAfterLast('/')}",
+                                        text = path.substringAfterLast('/'),
                                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp)
+                                        modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 4.dp)
                                     )
                                     IconButton(
                                         onClick = { onCopyClick(path) },
-                                        modifier = Modifier.size(40.dp)
+                                        modifier = Modifier.size(48.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.ContentCopy,
@@ -407,12 +481,20 @@ fun ChatMessageItem(
                                         )
                                     }
                                     if (path.endsWith(".html", true) || path.endsWith(".htm", true)) {
+                                        Icon(
+                                            imageVector = Icons.Default.Language,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.size(14.dp),
+                                        )
                                         Text(
-                                            text = "🌐 Open",
+                                            text = " Open",
                                             style = MaterialTheme.typography.labelSmall,
                                             modifier = Modifier
-                                                .padding(end = 8.dp, top = 4.dp, bottom = 4.dp)
+                                                .heightIn(min = 48.dp)
+                                                .clip(RoundedCornerShape(6.dp))
                                                 .clickable { onOpenInBrowser(path) }
+                                                .padding(horizontal = 8.dp, vertical = 10.dp)
                                         )
                                     }
                                 }
@@ -444,7 +526,7 @@ fun ChatMessageItem(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 6.dp)
-                                .heightIn(min = 44.dp)
+                                .heightIn(min = 48.dp)
                                 .clickable { toolsExpanded = !toolsExpanded }
                                 .semantics(mergeDescendants = true) {
                                     role = Role.Button
@@ -516,7 +598,7 @@ private fun MessageTimestamp(message: ChatMessage, isUser: Boolean) {
         color = if (isUser) Color.White.copy(alpha = 0.65f) else AppTokens.TextFaint,
         modifier = Modifier
             .padding(top = 6.dp)
-            .heightIn(min = 44.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(6.dp))
             .clickable { showRelative = !showRelative }
             .padding(horizontal = 2.dp, vertical = 2.dp),
@@ -617,19 +699,21 @@ private fun AssistantRail(message: ChatMessage, modifier: Modifier = Modifier) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AssistantMeta(message: ChatMessage) {
-    Row(
+private fun AssistantMeta(message: ChatMessage, effectiveCtx: Int = 8192) {
+    val metaStyle = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono)
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
             text = stringResource(R.string.assistant_label).uppercase(),
-            style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+            style = metaStyle,
             color = AppTokens.TextFaint,
         )
         if (message.isStreaming) {
-            Spacer(Modifier.width(6.dp))
             CircularProgressIndicator(
                 modifier = Modifier.size(9.dp),
                 strokeWidth = 1.2.dp,
@@ -637,50 +721,47 @@ private fun AssistantMeta(message: ChatMessage) {
             )
         }
         message.elapsedSeconds?.let { seconds ->
-            Spacer(Modifier.width(8.dp))
             Text(
                 text = "took " + formatDuration(seconds),
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                style = metaStyle,
                 color = AppTokens.TextFaint,
             )
         }
         message.modelUsed?.takeIf { it.isNotBlank() }?.let { model ->
-            Spacer(Modifier.width(8.dp))
             Text(
-                text = model.removePrefix("hf.co/mradermacher/").removeSuffix(":latest").take(40),
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                text = com.example.mylocalai.util.ChatModelSelection.shortName(model),
+                style = metaStyle,
                 color = AppTokens.TextFaint,
+                maxLines = 1,
             )
         }
         if (message.toolResults.isNotEmpty()) {
-            Spacer(Modifier.width(8.dp))
             Text(
                 text = "${message.toolResults.size} ${if (message.toolResults.size == 1) "tool" else "tools"}",
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                style = metaStyle,
                 color = AppTokens.TextFaint,
             )
         }
         message.tokenCount?.takeIf { it > 0 }?.let { tokens ->
-            Spacer(Modifier.width(8.dp))
+            val ctx = effectiveCtx.takeIf { it > 0 } ?: 8192
             Text(
-                text = "$tokens tok",
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
-                color = AppTokens.TextFaint,
+                text = if (tokens <= ctx) stringResource(R.string.context_used, tokens, ctx)
+                else "$tokens tok",
+                style = metaStyle,
+                color = if (tokens > ctx * 0.85) AppTokens.Warning else AppTokens.TextFaint,
             )
         }
         message.jobStatus?.takeIf { it.isNotBlank() }?.let { status ->
-            Spacer(Modifier.width(8.dp))
             Text(
                 text = status.uppercase(),
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                style = metaStyle,
                 color = AppTokens.Warning.copy(alpha = 0.9f),
             )
         }
-        Spacer(Modifier.weight(1f))
         if (message.queuePosition != null) {
             Text(
                 text = "#${message.queuePosition}",
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                style = metaStyle,
                 color = AppTokens.Warning,
             )
         }
@@ -711,7 +792,11 @@ private fun ToolResultCard(
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
             Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                Text("🔧 ${result.tool}", fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Build, contentDescription = null, tint = AppTokens.AccentSoft, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(result.tool, fontWeight = FontWeight.Bold)
+                }
                 val status = when {
                     result.timed_out == true -> "Timed out"
                     result.exit_code != null -> "exit ${result.exit_code}"
@@ -722,7 +807,7 @@ private fun ToolResultCard(
             // Inline unified diff for write_file overwrites (collapsible, color-coded).
             result.diff?.takeIf(String::isNotBlank)?.let { diffText ->
                 Text(
-                    text = if (diffExpanded) "📝 Diff ▴ Hide" else "📝 Diff ▾ Show",
+                    text = if (diffExpanded) "Diff ▴ Hide" else "Diff ▾ Show",
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = 6.dp).clickable { diffExpanded = !diffExpanded }
@@ -737,9 +822,9 @@ private fun ToolResultCard(
                     ) {
                         diffText.lineSequence().forEach { line ->
                             val lineColor = when {
-                                line.startsWith("+") && !line.startsWith("+++") -> Color(0xFF4ADE80)
-                                line.startsWith("-") && !line.startsWith("---") -> Color(0xFFF87171)
-                                line.startsWith("@@") -> Color(0xFF7DD3FC)
+                                line.startsWith("+") && !line.startsWith("+++") -> AppTokens.AccentText
+                                line.startsWith("-") && !line.startsWith("---") -> AppTokens.Danger
+                                line.startsWith("@@") -> AppTokens.Warning
                                 else -> MaterialTheme.colorScheme.onSurfaceVariant
                             }
                             Text(
@@ -793,7 +878,13 @@ private fun ToolResultCard(
                         if (path.endsWith(".html", true) || path.endsWith(".htm", true)) {
                             AssistChip(
                                 onClick = { onOpenInBrowser(path) },
-                                label = { Text("🌐 Open in browser") }
+                                label = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.Language, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Open in browser")
+                                    }
+                                }
                             )
                         }
                     }
@@ -828,7 +919,7 @@ fun AgentTerminalBlock(
             .fillMaxWidth()
             .padding(bottom = 8.dp)
             .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF0D1117))
+            .background(AppTokens.BgDeep)
             .padding(8.dp)
     ) {
         // Dark Mode Terminal Header
@@ -843,7 +934,7 @@ fun AgentTerminalBlock(
                 Icon(
                     imageVector = Icons.Default.Terminal,
                     contentDescription = "Agent Terminal",
-                    tint = Color(0xFF7EE787),
+                    tint = AppTokens.AccentText,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -853,19 +944,19 @@ fun AgentTerminalBlock(
                         fontFamily = AppMono,
                         fontWeight = FontWeight.Bold
                     ),
-                    color = Color(0xFF7EE787)
+                    color = AppTokens.AccentText
                 )
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
                     onClick = { onCopyLogs(actionSummaryText) },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.ContentCopy,
                         contentDescription = "Copy Terminal Logs",
-                        tint = Color(0xFF8B949E),
+                        tint = AppTokens.TextMuted,
                         modifier = Modifier.size(14.dp)
                     )
                 }
@@ -873,7 +964,7 @@ fun AgentTerminalBlock(
                 Icon(
                     imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                     contentDescription = if (isExpanded) "Collapse Terminal" else "Expand Terminal",
-                    tint = Color(0xFF8B949E),
+                    tint = AppTokens.TextMuted,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -899,7 +990,7 @@ fun AgentTerminalBlock(
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp
                             ),
-                            color = Color(0xFFA6E3A1)
+                            color = AppTokens.AccentSoft
                         )
                     }
                 }
@@ -914,15 +1005,26 @@ fun AgentTerminalBlock(
                         for (file in detectedFilesList) {
                             Surface(
                                 shape = CircleShape,
-                                color = Color(0xFF21262D),
+                                color = AppTokens.SurfaceRaised,
                                 modifier = Modifier.clickable { onFileClick(file) }
                             ) {
-                                Text(
-                                    text = "📄 ${file.substringAfterLast('/')}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
-                                    color = Color(0xFF58A6FF),
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Description,
+                                        contentDescription = null,
+                                        tint = AppTokens.AccentText,
+                                        modifier = Modifier.size(12.dp),
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = file.substringAfterLast('/'),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                                        color = AppTokens.AccentText,
+                                    )
+                                }
                             }
                         }
                     }
@@ -936,45 +1038,62 @@ fun AgentTerminalBlock(
 fun ThinkingBlock(
     thinkingText: String,
     isExpanded: Boolean,
-    onToggle: () -> Unit
+    onToggle: () -> Unit,
+    isLive: Boolean = false,
 ) {
+    val clean = remember(thinkingText) { thinkingText.trim() }
+    val thinkingCd = stringResource(R.string.cd_thinking)
+    val thinkingState = stringResource(
+        if (isExpanded) R.string.state_expanded else R.string.state_collapsed,
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF14141F))
-            .padding(8.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(AppTokens.SurfaceBase)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onToggle() }
-                .semantics(mergeDescendants = true) {
+                .heightIn(min = 48.dp)
+                .semantics {
                     role = Role.Button
-                    stateDescription = if (isExpanded) "Expanded" else "Collapsed"
-                },
+                    contentDescription = thinkingCd
+                    stateDescription = thinkingState
+                }
+                .clickable { onToggle() }
+                .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                 Icon(
                     imageVector = Icons.Default.Psychology,
-                    contentDescription = "Thinking Process",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
+                    contentDescription = stringResource(R.string.cd_thinking),
+                    tint = AppTokens.Mauve,
+                    modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "Thinking Process",
+                    text = ChatThinking.label(isLive),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    color = AppTokens.TextBase,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = ChatThinking.meta(clean.length, isLive),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                    color = if (isLive) AppTokens.Info else AppTokens.TextFaint,
+                    maxLines = 1,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
             Icon(
                 imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                contentDescription = if (isExpanded) "Collapse" else "Expand",
-                tint = MaterialTheme.colorScheme.primary,
+                contentDescription = null,
+                tint = AppTokens.TextMuted,
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -986,15 +1105,19 @@ fun ThinkingBlock(
         ) {
             SelectionContainer {
                 Text(
-                    text = thinkingText.trim(),
+                    text = clean,
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontFamily = AppMono,
                         fontStyle = FontStyle.Italic,
                         fontSize = 12.sp,
                         lineHeight = 16.sp
                     ),
-                    color = Color(0xFFA6ADC8),
-                    modifier = Modifier.padding(top = 8.dp)
+                    color = AppTokens.TextMuted,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 10.dp, end = 10.dp, bottom = 10.dp)
                 )
             }
         }
@@ -1008,12 +1131,31 @@ private fun ChatDebugChips(actionSummaryText: String) {
     val model = lines.firstOrNull { it.startsWith("Model used:") }?.removePrefix("Model used:")?.trim()
     val route = lines.firstOrNull { it.startsWith("Route:") }?.removePrefix("Route:")?.trim()
     val grounded = lines.firstOrNull { it.startsWith("Grounded by tool:") }?.removePrefix("Grounded by tool:")?.trim()?.toBooleanStrictOrNull()
-    if (model == null && route == null && grounded == null) return
+    val steps: List<String> = remember(actionSummaryText) {
+        actionSummaryText.lines().map { it.trim() }
+            .filter { ChatThinking.stepKind(it) != null }
+            .takeLast(4)
+    }
+    if (model == null && route == null && grounded == null && steps.isEmpty()) return
     FlowRow(
         modifier = Modifier.padding(bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        steps.forEach { step ->
+            val isVerified = ChatThinking.stepKind(step) == "verified"
+            Surface(shape = RoundedCornerShape(999.dp), color = (
+                if (isVerified) AppTokens.Success else AppTokens.Warning).copy(alpha = 0.14f)) {
+                Text(
+                    text = step.take(110),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono),
+                    color = if (isVerified) AppTokens.Success else AppTokens.Warning,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         if (grounded == true) {
             Surface(shape = RoundedCornerShape(999.dp), color = AppTokens.Success.copy(alpha = 0.14f)) {
                 Text(stringResource(R.string.verified_by_tool), modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall.copy(fontFamily = AppMono), color = AppTokens.Success)

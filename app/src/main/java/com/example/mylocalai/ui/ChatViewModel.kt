@@ -122,9 +122,12 @@ data class ChatUiState(
     val sessions: List<ChatSessionSummary> = emptyList(),
     val sessionSearchQuery: String = "",
     val messages: List<ChatMessage> = emptyList(),
-    val availableModels: List<String> = listOf("qwen3.5:4b", "huihui-qwen3.5-4b-abliterated:latest", "qwen2.5-coder:1.5b", "llama3.2:3b"),
+    val availableModels: List<String> = PreferencesRepository.DEFAULT_MODEL_CHAIN,
     val modelSizes: Map<String, Long> = emptyMap(),
-    val selectedModel: String = "qwen3.5:4b",
+    val modelCatalog: Map<String, com.example.mylocalai.model.ModelCatalogInfo> = emptyMap(),
+    val selectedModel: String = PreferencesRepository.DEFAULT_SELECTED_MODEL,
+    val thinkOpen: Boolean = false,
+    val thinkEffort: String = PreferencesRepository.DEFAULT_THINK_EFFORT,
     val agentEngine: AgentEngine = AgentEngine.HERMES,
     val availableAgents: List<AgentInfo> = emptyList(),
     val hermesAvailable: Boolean = false,
@@ -837,9 +840,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val savedNotifyTasks = preferencesRepository.notifyTasksFlow.first()
             val savedAllowedTools = preferencesRepository.allowedToolsFlow.first()
             val savedLanguage = LocaleHelper.getLanguage(getApplication())
+            val savedThinkOpen = preferencesRepository.thinkOpenFlow.first()
+            val savedThinkEffort = preferencesRepository.thinkEffortFlow.first()
 
             _uiState.update { state ->
                 state.copy(
+                    thinkOpen = savedThinkOpen,
+                    thinkEffort = savedThinkEffort,
                     connectionMode = savedMode,
                     agentBaseUrl = savedAgentUrl,
                     pureChatBaseUrl = savedPureChatUrl,
@@ -999,13 +1006,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     cachedModels = finalModelsList
                     lastTagsFetchMs = System.currentTimeMillis()
 
-                    val chainPick = PreferencesRepository.DEFAULT_MODEL_CHAIN.firstOrNull { it in finalModelsList }
-                    val preselected = when {
-                        !finalModelsList.contains(state.selectedModel) ->
-                            chainPick ?: finalModelsList.firstOrNull() ?: PreferencesRepository.DEFAULT_SELECTED_MODEL
-                        state.selectedModel == "qwen2.5-coder:1.5b" && finalModelsList.contains("qwen3.5:4b") -> "qwen3.5:4b"
-                        else -> state.selectedModel
-                    }
+                    val preselected = com.example.mylocalai.util.ChatModelSelection.resolve(
+                        state.selectedModel,
+                        finalModelsList,
+                    )
 
                     state.copy(
                         availableModels = finalModelsList,
@@ -1014,7 +1018,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
                 val sizes = chatRepository.fetchModelSizes(targetUrl, refresh).getOrDefault(emptyMap())
-                if (sizes.isNotEmpty()) _uiState.update { it.copy(modelSizes = sizes) }
+                val catalog = chatRepository.fetchModelCatalog(targetUrl, refresh).getOrDefault(emptyMap())
+                if (sizes.isNotEmpty() || catalog.isNotEmpty()) {
+                    _uiState.update {
+                        it.copy(
+                            modelSizes = if (sizes.isNotEmpty()) sizes else catalog.mapValues { entry -> entry.value.sizeBytes },
+                            modelCatalog = catalog,
+                        )
+                    }
+                }
                 recordBridgeResult(true)
                 _uiState.update { it.copy(isCheckingConnection = false) }
                 preferencesRepository.saveSelectedModel(_uiState.value.selectedModel)
@@ -1033,17 +1045,28 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             runCatching { chatRepository.getAgents(targetUrl) }
                 .onSuccess { response ->
                     val hermes = response.agents.firstOrNull { it.id == "hermes" || it.backend == "hermes" }
+                    val available = hermes?.available == true
                     _uiState.update {
                         it.copy(
                             availableAgents = response.agents,
-                            hermesAvailable = hermes?.available == true,
+                            hermesAvailable = available,
                             hermesModel = hermes?.model.orEmpty(),
+                            agentEngine = if (!available && it.agentEngine == AgentEngine.HERMES) {
+                                AgentEngine.BRIDGE
+                            } else it.agentEngine,
                         )
                     }
                 }
                 .onFailure {
                     // Older bridges have no /api/agents: Hermes is simply unavailable.
-                    _uiState.update { it.copy(availableAgents = emptyList(), hermesAvailable = false, hermesModel = "") }
+                    _uiState.update {
+                        it.copy(
+                            availableAgents = emptyList(),
+                            hermesAvailable = false,
+                            hermesModel = "",
+                            agentEngine = if (it.agentEngine == AgentEngine.HERMES) AgentEngine.BRIDGE else it.agentEngine,
+                        )
+                    }
                 }
         }
     }
@@ -2276,12 +2299,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         "system" -> "s"
                         else -> "a"
                     }
-                    val text = if (m.content.isNotBlank()) m.content else (m.actionSummary ?: "")
+                    val text = if (m.content.isNotBlank()) m.content else m.actionSummary
                     if (text.isBlank()) return@forEach
                     msgs.put(org.json.JSONObject().apply {
                         put("r", r)
                         put("t", text)
                         put("ts", m.createdAt)
+                        if (r == "a") com.example.mylocalai.util.CommandCenterChatStoreLogic.putThinking(this, m.thinking)
                         val metaText = listOfNotNull(
                             m.modelUsed?.takeIf { it.isNotBlank() }?.let { it.removePrefix("hf.co/mradermacher/").removeSuffix(":latest").take(40) },
                             m.elapsedSeconds?.takeIf { it > 0 }?.let { "${it}s" },
@@ -2384,6 +2408,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             val ts = m.optLong("ts", updated + i)
                             add(ChatMessage(
                                 role = role, content = text, createdAt = ts,
+                                thinking = com.example.mylocalai.util.CommandCenterChatStoreLogic.getThinking(m),
                                 modelUsed = m.optString("modelUsed").takeIf { it.isNotBlank() },
                                 tokenCount = m.optInt("tokenCount").takeIf { it > 0 },
                                 verifiedByTool = if (m.has("verifiedByTool")) m.optBoolean("verifiedByTool") else null,
@@ -2974,6 +2999,25 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         sendMessage()
     }
 
+    /** Re-run the failed/blocked prompt with high reasoning effort on the current installed model. */
+    fun retryWithHighReasoning(messageId: String) {
+        if (_uiState.value.isStreaming) return
+        val messages = _uiState.value.messages
+        val index = messages.indexOfFirst { it.id == messageId }
+        if (index < 0) return
+        val prompt = messages.take(index).lastOrNull { it.role == "user" }?.content?.trim()
+        if (prompt.isNullOrBlank()) return
+        _uiState.update { state ->
+            state.copy(
+                inputText = prompt,
+                thinkEffort = "high",
+                agentChatRetryKey = null,
+                agentChatRetryBaseUrl = null,
+            )
+        }
+        sendMessage()
+    }
+
     fun regenerateLastAssistant() {
         if (_uiState.value.isStreaming) return
         val messages = _uiState.value.messages
@@ -3258,6 +3302,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             content = "",
             thinking = "",
             actionSummary = "",
+            isThinkingExpanded = currentState.thinkOpen,
             queuePosition = null,
             isStreaming = true,
             latestEvent = engineLabel,
@@ -3290,7 +3335,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
         )
         val baseUrl = _uiState.value.activeBaseUrl
-        val model = _uiState.value.selectedModel
+        val model = com.example.mylocalai.util.ChatModelSelection.resolve(
+            _uiState.value.selectedModel,
+            _uiState.value.availableModels,
+        )
         val systemPrompt = _uiState.value.systemPrompt
         val mode = _uiState.value.connectionMode
         val retryKey = _uiState.value.agentChatRetryKey
@@ -3325,6 +3373,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         allowed_tools = _uiState.value.allowedTools.toList().sorted(),
                         language = _uiState.value.language.takeIf { it != LocaleHelper.LANG_SYSTEM }
                             ?: java.util.Locale.getDefault().language,
+                        think = _uiState.value.thinkEffort.takeIf { it != "auto" },
                     )
                     val requestFingerprint = agentChatRequestFingerprint(chatRequest)
                     val previousRequest = if (retryKey == null) null else preferencesRepository.getPendingAgentChatRequests()
@@ -3375,6 +3424,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             model = model,
                             prompt = apiText,
                             tool_mode = "direct",
+                            think = _uiState.value.thinkEffort.takeIf { it != "auto" },
                             system_prompt = systemPrompt,
                             messages = historyForApi.map { message ->
                                 mapOf("role" to message.role, "content" to message.content)
@@ -3516,9 +3566,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
         val assistantText = response.assistant_text?.takeIf { it.isNotBlank() }
             ?: response.message?.content.orEmpty()
-        val failedTools = response.tool_results.filter { result ->
-            !result.error.isNullOrBlank() || result.timed_out == true || (result.exit_code != null && result.exit_code != 0)
-        }
+        val failedTools = response.tool_results.filter(com.example.mylocalai.util.ChatThinking::toolResultFailed)
         val toolFailureSummary = failedTools.joinToString("\n") { result ->
             val reason = result.error?.takeIf(String::isNotBlank)
                 ?: if (result.timed_out == true) "timed out" else "exit code ${result.exit_code}"
@@ -3589,6 +3637,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 messages = currentState.messages.map { message ->
                     if (message.id == assistantMsgId) message.copy(
                         content = AgentAnswerSanitizer.sanitize(finalText),
+                        thinking = com.example.mylocalai.util.ChatThinking.mergeStreamedAndFinal(
+                            message.thinking,
+                            com.example.mylocalai.util.ChatThinking.fromResponse(response),
+                        ),
+                        isThinkingExpanded = message.isThinkingExpanded || currentState.thinkOpen,
                         actionSummary = if (isFirstResponse && requestIdForMarker.isNotBlank())
                             appendLine(responseDetails, "Response rendered: $requestIdForMarker")
                         else responseDetails,
@@ -3682,6 +3735,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 var eventCursor = resume?.eventCursor ?: 0L
                 var lastTokenEventId = 0L
+                var lastThinkingEventId = 0L
                 var consecutiveFailures = 0
                 var localElapsedBaseMs = resume?.startedAtMs?.takeIf { it > 0 }
                 while (true) {
@@ -3698,14 +3752,21 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     // Drain live SSE progress events.
                     while (true) {
                         val event = sseEvents.tryReceive().getOrNull() ?: break
-                        if (event.event_type == "token") {
-                            // SSE replays from the beginning on reconnect; ignore replayed tokens.
-                            if (event.event_id > lastTokenEventId) {
-                                lastTokenEventId = event.event_id
-                                appendTokenToAssistant(assistantMsgId, event.message)
+                        when (event.event_type) {
+                            "token" -> {
+                                // SSE replays from the beginning on reconnect; ignore replayed tokens.
+                                if (event.event_id > lastTokenEventId) {
+                                    lastTokenEventId = event.event_id
+                                    appendTokenToAssistant(assistantMsgId, event.message)
+                                }
                             }
-                        } else {
-                            appendAsyncEventLine(assistantMsgId, event, seenAsyncEventIds)
+                            "thinking" -> {
+                                if (event.event_id > lastThinkingEventId) {
+                                    lastThinkingEventId = event.event_id
+                                    appendThinkingToAssistant(assistantMsgId, event.message)
+                                }
+                            }
+                            else -> appendAsyncEventLine(assistantMsgId, event, seenAsyncEventIds)
                         }
                     }
                     val status = try {
@@ -3785,6 +3846,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                     if (msg.id == assistantMsgId) msg.copy(
                                         delegatedTaskId = taskId,
                                         delegatedSummary = delegatedSummary,
+                                        thinking = com.example.mylocalai.util.ChatThinking.mergeStreamedAndFinal(
+                                            msg.thinking,
+                                            com.example.mylocalai.util.ChatThinking.fromResponse(response),
+                                        ),
                                         jobStatus = null,
                                     ) else msg
                                 })
@@ -3819,13 +3884,20 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             try {
                                 val page = chatRepository.getAgentChatJobEvents(baseUrl, requestId, eventCursor)
                                 page.events.filter { it.event_id > eventCursor }.forEach { event ->
-                                    if (event.event_type == "token") {
-                                        if (event.event_id > lastTokenEventId) {
-                                            lastTokenEventId = event.event_id
-                                            appendTokenToAssistant(assistantMsgId, event.message)
+                                    when (event.event_type) {
+                                        "token" -> {
+                                            if (event.event_id > lastTokenEventId) {
+                                                lastTokenEventId = event.event_id
+                                                appendTokenToAssistant(assistantMsgId, event.message)
+                                            }
                                         }
-                                    } else {
-                                        appendAsyncEventLine(assistantMsgId, event, seenAsyncEventIds)
+                                        "thinking" -> {
+                                            if (event.event_id > lastThinkingEventId) {
+                                                lastThinkingEventId = event.event_id
+                                                appendThinkingToAssistant(assistantMsgId, event.message)
+                                            }
+                                        }
+                                        else -> appendAsyncEventLine(assistantMsgId, event, seenAsyncEventIds)
                                     }
                                 }
                                 if (page.next_after_id > eventCursor) {
@@ -4036,6 +4108,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 var eventCursor = resume?.eventCursor ?: 0L
                 var lastTokenEventId = 0L
+                var lastThinkingEventId = 0L
                 var consecutiveFailures = 0
                 var localElapsedBaseMs = resume?.startedAtMs?.takeIf { it > 0 }
                 while (true) {
@@ -4050,13 +4123,20 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     while (true) {
                         val event = sseEvents.tryReceive().getOrNull() ?: break
-                        if (event.event_type == "token") {
-                            if (event.event_id > lastTokenEventId) {
-                                lastTokenEventId = event.event_id
-                                appendTokenToAssistant(assistantMsgId, event.message)
+                        when (event.event_type) {
+                            "token" -> {
+                                if (event.event_id > lastTokenEventId) {
+                                    lastTokenEventId = event.event_id
+                                    appendTokenToAssistant(assistantMsgId, event.message)
+                                }
                             }
-                        } else {
-                            applyPureChatEvent(assistantMsgId, event, seenEventIds)
+                            "thinking" -> {
+                                if (event.event_id > lastThinkingEventId) {
+                                    lastThinkingEventId = event.event_id
+                                    appendThinkingToAssistant(assistantMsgId, event.message)
+                                }
+                            }
+                            else -> applyPureChatEvent(assistantMsgId, event, seenEventIds)
                         }
                     }
                     val status = try {
@@ -4098,6 +4178,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                     messages = state.messages.map { msg ->
                                         if (msg.id == assistantMsgId) msg.copy(
                                             content = answer,
+                                            thinking = com.example.mylocalai.util.ChatThinking.mergeStreamedAndFinal(
+                                                msg.thinking,
+                                                com.example.mylocalai.util.ChatThinking.fromResponse(status.response),
+                                            ),
                                             isStreaming = false,
                                             isJobFailure = false,
                                             jobStatus = null,
@@ -4134,13 +4218,20 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             try {
                                 val page = chatRepository.getAgentChatJobEvents(baseUrl, requestId, eventCursor)
                                 page.events.filter { it.event_id > eventCursor }.forEach { event ->
-                                    if (event.event_type == "token") {
-                                        if (event.event_id > lastTokenEventId) {
-                                            lastTokenEventId = event.event_id
-                                            appendTokenToAssistant(assistantMsgId, event.message)
+                                    when (event.event_type) {
+                                        "token" -> {
+                                            if (event.event_id > lastTokenEventId) {
+                                                lastTokenEventId = event.event_id
+                                                appendTokenToAssistant(assistantMsgId, event.message)
+                                            }
                                         }
-                                    } else {
-                                        applyPureChatEvent(assistantMsgId, event, seenEventIds)
+                                        "thinking" -> {
+                                            if (event.event_id > lastThinkingEventId) {
+                                                lastThinkingEventId = event.event_id
+                                                appendThinkingToAssistant(assistantMsgId, event.message)
+                                            }
+                                        }
+                                        else -> applyPureChatEvent(assistantMsgId, event, seenEventIds)
                                     }
                                 }
                                 if (page.next_after_id > eventCursor) {
@@ -4205,9 +4296,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private fun applyPureChatEvent(assistantMsgId: String, event: AsyncChatJobEvent, seenIds: MutableSet<Long>) {
         if (event.event_id > 0 && !seenIds.add(event.event_id)) return
         if (event.event_type == "token") return
+        if (event.event_type == "thinking") {
+            appendThinkingToAssistant(assistantMsgId, event.message)
+            return
+        }
         val message = event.message.takeIf(String::isNotBlank)
         if (message == null) return
-        if (event.event_type in setOf("progress", "model_step")) {
+        if (com.example.mylocalai.util.ChatThinking.isRepairOrVerificationEvent(event.event_type)) {
+            appendAsyncEventLine(assistantMsgId, event.copy(event_id = 0L), mutableSetOf())
+        } else if (event.event_type in setOf("progress", "model_step")) {
             applyPureChatProgress(assistantMsgId, message.take(160))
         }
     }
@@ -4421,10 +4518,24 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun appendThinkingToAssistant(assistantMsgId: String, delta: String) {
+        if (delta.isEmpty()) return
+        _uiState.update { state ->
+            state.copy(messages = state.messages.map { msg ->
+                if (msg.id == assistantMsgId) {
+                    msg.copy(
+                        thinking = com.example.mylocalai.util.ChatThinking.appendDelta(msg.thinking, delta),
+                        isThinkingExpanded = msg.isThinkingExpanded || state.thinkOpen,
+                    )
+                } else msg
+            })
+        }
+    }
+
     private fun appendAsyncEventLine(assistantMsgId: String, event: AsyncChatJobEvent, seenIds: MutableSet<Long>) {
         if (event.event_id > 0 && !seenIds.add(event.event_id)) return
-        // Streamed answer fragments belong in the message body, never in the action summary.
-        if (event.event_type == "token") return
+        // Streamed answer fragments and thinking belong in their own fields, never in the action summary.
+        if (event.event_type == "token" || event.event_type == "thinking") return
         // Heartbeats and job lifecycle lines are noise in the tool log. Heartbeats only
         // update the single progress header; tool/verification events stay in the log.
         if (event.event_type in setOf("model_step", "accepted", "started", "completed")) {
@@ -4450,6 +4561,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             "model_step" -> "Model step"
             "tool_started" -> "Tool started"
             "tool_result" -> "Tool finished"
+            "repair" -> "↻ Self-check"
+            "verification" -> "✓ Verified"
             "verification_started" -> "Verifying"
             "verification_result" -> "Verification result"
             "completed" -> "Job completed"
@@ -4934,16 +5047,49 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         return words.joinToString(" ").replaceFirstChar { it.uppercase() }
     }
 
+    /** Global collapsed/expanded reasoning preference, matching Command Center's cc_think_open_v1. */
     fun toggleThinkingExpanded(messageId: String) {
+        val current = _uiState.value
+        val currentlyOpen = current.thinkOpen ||
+            current.messages.firstOrNull { it.id == messageId }?.isThinkingExpanded == true
+        val nextOpen = !currentlyOpen
         _uiState.update { currentState ->
-            val updated = currentState.messages.map { msg ->
-                if (msg.id == messageId) {
-                    msg.copy(isThinkingExpanded = !msg.isThinkingExpanded)
-                } else {
-                    msg
+            currentState.copy(
+                thinkOpen = nextOpen,
+                messages = currentState.messages.map { msg ->
+                    msg.copy(isThinkingExpanded = nextOpen)
+                },
+            )
+        }
+        viewModelScope.launch { runCatching { preferencesRepository.saveThinkOpen(nextOpen) } }
+    }
+
+    fun selectThinkEffort(effort: String) {
+        _uiState.update { it.copy(thinkEffort = effort) }
+        viewModelScope.launch { runCatching { preferencesRepository.saveThinkEffort(effort) } }
+    }
+
+    /** Apply verified QR pairing endpoints and refresh server capabilities immediately. */
+    fun applyPairing(bridge: String, pureChat: String, portal: String) {
+        viewModelScope.launch {
+            runCatching {
+                preferencesRepository.saveAgentBaseUrl(bridge)
+                preferencesRepository.savePureChatBaseUrl(pureChat)
+                if (com.example.mylocalai.util.PairingQrParser.isAllowedUrl(portal)) {
+                    preferencesRepository.saveCommandCenterUrl(portal)
                 }
             }
-            currentState.copy(messages = updated)
+            _uiState.update {
+                it.copy(
+                    agentBaseUrl = bridge,
+                    pureChatBaseUrl = pureChat,
+                    commandCenterUrl = if (com.example.mylocalai.util.PairingQrParser.isAllowedUrl(portal)) portal else it.commandCenterUrl,
+                )
+            }
+            fetchModels(refresh = true)
+            fetchAgents()
+            pullFromCommandCenter(manual = false)
+            _uiState.update { it.copy(errorMessage = "Paired with Command Center and Agent Bridge.") }
         }
     }
 
